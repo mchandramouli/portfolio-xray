@@ -50,11 +50,13 @@ def main() -> None:
         st.info("Nothing matches these filters.")
         return
 
-    drill_tab, coverage_tab = st.tabs(["Allocation", "Coverage"])
+    drill_tab, coverage_tab, classify_tab = st.tabs(["Allocation", "Coverage", "Classify"])
     with drill_tab:
         drill(df)
     with coverage_tab:
         coverage(conn, df, cfg)
+    with classify_tab:
+        classify(conn)
 
 
 def drill(df) -> None:
@@ -170,6 +172,88 @@ def coverage(conn, df, cfg) -> None:
     if counts:
         st.subheader("Review queue")
         st.write({k: v for k, v in sorted(counts.items())})
+
+
+ROW_FIELDS = [
+    "asset_class", "weight", "region", "market_type", "cap", "style", "sector", "bond_type",
+    "maturity_bucket", "alt_type",
+]  # fmt: skip
+
+
+def rows_from_editor(frame) -> list[dict]:
+    """Rows the user filled in; empty cells are left out."""
+    out = []
+    for rec in frame.to_dict("records"):
+        row = {k: v for k, v in rec.items() if v is not None and v == v and str(v).strip() != ""}
+        if row.get("asset_class"):
+            out.append(row)
+    return out
+
+
+def classify(conn) -> None:
+    """Classify Unclassified holdings. The one place the UI writes: it saves an entry to
+    overrides.yaml and reclassifies current snapshots through `classifying.py`."""
+    import pandas as pd
+
+    from portfolio_xray import cli
+    from portfolio_xray.classifying import holding_key, save_and_reclassify
+    from portfolio_xray.config import ConfigError
+    from portfolio_xray.models import AssetClass
+
+    if msg := st.session_state.pop("classify_msg", None):
+        st.success(msg)
+    held = q.unclassified_holdings(conn)
+    if held.empty:
+        st.info("Nothing is Unclassified.")
+        return
+    held["value"] = held["value_cents"].map(q.fmt_money)
+    st.dataframe(held[["symbol", "cusip", "description", "value", "reason"]], hide_index=True)
+
+    names = [
+        f"{r.symbol or r.cusip or '-'} | {r.description} | {q.fmt_money(int(r.value_cents))}"
+        for r in held.itertuples()
+    ]
+    pick = st.selectbox("Holding", range(len(names)), format_func=names.__getitem__, key="cl_pick")
+    mode = st.radio("Classify by", ["Proxy ticker", "Rows"], horizontal=True, key="cl_mode")
+    status = st.selectbox("Status", ["confirmed", "estimate"], key="cl_status")
+    proxy, rows = None, None
+    if mode == "Proxy ticker":
+        proxy = st.text_input("Public fund ticker to classify it as", key="cl_proxy").strip()
+    else:
+        st.caption(
+            "Asset classes: " + ", ".join(a.value for a in AssetClass if a.value != "Unclassified")
+        )
+        rows = rows_from_editor(
+            st.data_editor(
+                pd.DataFrame([{f: None for f in ROW_FIELDS} | {"weight": 1.0}]),
+                num_rows="dynamic",
+                hide_index=True,
+                key="cl_rows",
+            )  # fmt: skip
+        )
+    if st.button("Save", key="cl_save"):
+        r = held.iloc[pick]
+        key, value = holding_key(r["symbol"], r["cusip"], r["description"])
+        if mode == "Proxy ticker" and not proxy or mode == "Rows" and not rows:
+            st.error("Enter a proxy ticker, or at least one row with an asset class.")
+            return
+        ctx = cli.make_context(DATA_DIR)
+        try:
+            res = save_and_reclassify(
+                ctx.repo, ctx.classifier, cli.overrides_path(ctx), key, value,
+                proxy=proxy or None, rows=rows, status=status,
+            )  # fmt: skip
+        except ConfigError as e:
+            st.error(f"Not saved: {e}")
+            return
+        finally:
+            ctx.repo.close()
+        st.session_state["classify_msg"] = f"Saved {value}. " + (
+            f"Still Unclassified: {res.reason}" if res.still_unclassified else "Classified."
+        )
+        st.session_state["path"] = []
+        st.session_state["nav"] += 1
+        st.rerun()
 
 
 main()

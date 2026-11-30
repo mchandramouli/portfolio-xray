@@ -27,9 +27,12 @@ app = typer.Typer(help="Portfolio X-Ray", no_args_is_help=True, add_completion=F
 accounts_app = typer.Typer(help="Manage accounts", no_args_is_help=True)
 review_app = typer.Typer(help="Work the review queue", no_args_is_help=True)
 app.add_typer(accounts_app, name="accounts")
+classify_app = typer.Typer(help="Classify Unclassified holdings", no_args_is_help=True)
 app.add_typer(review_app, name="review")
+app.add_typer(classify_app, name="classify")
 
 DATA_DIR_ENV = "PORTFOLIO_DATA_DIR"
+FIXTURE_ENV = "PORTFOLIO_PROVIDER_FIXTURE"  # tests: answer provider lookups from a recorded file
 DataDir = typer.Option(None, "--data-dir", help="Data folder (default ./data)", envvar=DATA_DIR_ENV)
 
 
@@ -49,6 +52,8 @@ def make_context(data_dir: Path | None, salt: SaltStore | None = None, raw_fetch
     """Wire the app. Tests pass a fixed salt and a recorded fetcher; real use gets the
     keychain salt and live yfinance (tickers only)."""
     root = Path(data_dir or "data")
+    if raw_fetch is None and os.environ.get(FIXTURE_ENV):
+        raw_fetch = json.loads(Path(os.environ[FIXTURE_ENV]).read_text()).get
     try:
         config = load_config(root / "config" / "config.yaml")
         overrides = load_overrides(root / "config" / "overrides.yaml")
@@ -226,6 +231,80 @@ def review_resolve(item_id: int, data_dir: Path = DataDir):
 def review_dismiss(item_id: int, data_dir: Path = DataDir):
     """Dismiss. For a held snapshot this discards it."""
     _act(item_id, "dismissed", data_dir)
+
+
+# --- classify ----------------------------------------------------------------------------
+def overrides_path(ctx: Context) -> Path:
+    return ctx.data_dir / "config" / "overrides.yaml"
+
+
+def parse_row(text: str) -> dict:
+    """`asset_class=US Equity,region=US,cap=Large,weight=0.5` -> a row dict."""
+    row: dict = {}
+    for part in text.split(","):
+        k, sep, v = part.partition("=")
+        if not sep or not k.strip():
+            raise typer.BadParameter(f"expected key=value pairs, got {part!r}")
+        row[k.strip()] = v.strip()
+    if "weight" in row:
+        try:
+            row["weight"] = float(row["weight"])
+        except ValueError:
+            raise typer.BadParameter(f"weight must be a number, got {row['weight']!r}") from None
+    return row
+
+
+@classify_app.command("list")
+def classify_list(data_dir: Path = DataDir):
+    """List current Unclassified holdings with value and reason."""
+    from .ui import queries as q
+
+    ctx = _ctx(data_dir)
+    df = q.unclassified_holdings(ctx.repo.conn)
+    for r in df.itertuples():
+        ident = r.symbol or r.cusip or "-"
+        typer.echo(f"{ident:<10} {_fmt(int(r.value_cents)):>16}  {r.description}  [{r.reason}]")
+    total = int(df["value_cents"].sum()) if len(df) else 0
+    typer.echo(f"{len(df)} holding(s), {_fmt(total)}")
+
+
+@classify_app.command("set")
+def classify_set(
+    symbol: str = typer.Option(None, "--symbol"),
+    cusip: str = typer.Option(None, "--cusip"),
+    description: str = typer.Option(None, "--description"),
+    proxy: str = typer.Option(None, "--proxy", help="Public fund ticker to classify it as"),
+    row: list[str] = typer.Option(
+        [], "--row", help="asset_class=...,region=...,weight=...; repeat for more rows"
+    ),
+    status: str = typer.Option("confirmed", "--status", help="confirmed | estimate"),
+    data_dir: Path = DataDir,
+):
+    """Save an override and reclassify current snapshots; no re-import."""
+    from .classifying import save_and_reclassify
+    from .config import ConfigError
+
+    given = [
+        (k, v) for k, v in (("symbol", symbol), ("cusip", cusip), ("description", description)) if v
+    ]
+    if len(given) != 1 or bool(proxy) == bool(row):
+        typer.echo(
+            "give exactly one of --symbol/--cusip/--description and one of --proxy/--row", err=True
+        )
+        raise typer.Exit(2)
+    ctx = _ctx(data_dir)
+    key, value = given[0]
+    try:
+        res = save_and_reclassify(
+            ctx.repo, ctx.classifier, overrides_path(ctx), key, value,
+            proxy=proxy, rows=[parse_row(r) for r in row], status=status,
+        )  # fmt: skip
+    except ConfigError as e:
+        typer.echo(f"not saved: {e}", err=True)
+        raise typer.Exit(2) from None
+    typer.echo(f"saved; {res.snapshots} snapshot(s) reclassified")
+    if res.still_unclassified:
+        typer.echo(f"still unclassified: {res.reason}")
 
 
 # --- ui ---------------------------------------------------------------------------------

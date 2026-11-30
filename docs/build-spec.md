@@ -59,12 +59,14 @@ portfolio-xray/
     classify/
       precedence.py            # manual → lookthrough → fund_level → heuristic → unclassified
       overrides.py
+      overrides_file.py        # atomic write of one entry into overrides.yaml
       fund_level.py            # category lookup table, asset-class and sector splits
       equity.py                # region, cap, style, sector
       bonds.py                 # bond type, maturity, CD and bond description parsing
       reference_sets.py        # cap and style from reference ETFs  (Phase 2)
     exposure.py                # allocation, largest-remainder rounding, reconciliation
     review.py                  # review queue
+    classifying.py             # Classify screen and `classify set`: save entry, reclassify current snapshots
     importer.py                # the one import path: detect, parse, snapshot, classify, build
     secrets.py                 # salt and API keys: OS keychain, else an owner-only file (Phase 3)
     sync.py                    # one-shot orchestration, run report (Phase 3)

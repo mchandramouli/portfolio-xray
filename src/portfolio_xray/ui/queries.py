@@ -149,6 +149,19 @@ def estimate_share(df: pd.DataFrame) -> tuple[int, int]:
     return int(df.loc[df["estimate"] == 1, "value_cents"].sum()), int(df["value_cents"].sum())
 
 
+def unclassified_holdings(conn: sqlite3.Connection) -> pd.DataFrame:
+    """Current Unclassified holdings, one row per security across accounts, biggest first."""
+    return pd.read_sql_query(
+        "SELECT p.symbol, p.cusip, p.description, MIN(e.note) AS reason, "
+        "SUM(e.value_cents) AS value_cents, COUNT(DISTINCT cs.account_key) AS accounts "
+        "FROM exposures e JOIN positions p ON p.position_id = e.position_id "
+        "JOIN v_current_snapshots cs ON cs.snapshot_id = e.snapshot_id "
+        "WHERE e.method = 'unclassified' "
+        "GROUP BY p.symbol, p.cusip, p.description ORDER BY value_cents DESC, p.description",
+        conn,
+    )
+
+
 def unclassified_reasons(conn: sqlite3.Connection) -> pd.DataFrame:
     """Why each current Unclassified holding is unclassified, with its value."""
     return pd.read_sql_query(
