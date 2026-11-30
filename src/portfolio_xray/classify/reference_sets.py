@@ -91,7 +91,18 @@ class ReferenceIndex:
     def __init__(self, repo: Repo):
         self.repo = repo
         self._cache: dict[str, Placement] = {}
-        self.has_sets = bool(repo.reference_set_names())
+        self._has = False
+
+    @property
+    def has_sets(self) -> bool:
+        if not self._has:
+            self._has = bool(self.repo.reference_set_names())
+        return self._has
+
+    def reset(self) -> None:
+        """Forget cached placements (after the sets were rebuilt)."""
+        self._cache.clear()
+        self._has = False
 
     def placements(self, security_ids: list[str]) -> dict[str, Placement]:
         todo = [s for s in dict.fromkeys(security_ids) if s not in self._cache]

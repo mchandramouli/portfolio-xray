@@ -358,3 +358,50 @@ Suffixes that were needed (count of found names): `.T` Tokyo 41, `.F` Frankfurt 
 
 ## Verdict
 No review stop: share of dollars resolved is 94.7% (VXUS) and 96.8% (AVDE), above 80%.
+
+
+# Phase 2 summary
+
+Tasks 2.1 to 2.13 built 2026-11-30, one commit each. **Review point.**
+
+## What was built
+- `http.py`: one client, per-host headers and limits, record and replay. The SEC contact goes to SEC hosts only; with no contact no SEC request is made.
+- `sec/tickers.py`, `sec/nport.py`: ticker to series; per-series filing feed (proved in 2.1, no CIK scan); parse into `fund_filings` and `fund_holdings`, each period kept.
+- `figi.py`: equity rows only, CUSIP then ISIN, US listing preferred, share-class FIGI as the ID, misses cached. Also tickers (direct stocks) and CUSIPs (direct bonds).
+- `lookthrough.py`: normalization, Other row, lending collateral, cash sweeps, fund-of-funds to depth 3, bond grouping, per-row dates.
+- `classify/reference_sets.py`, `classify/lookthrough_parts.py`: US membership, cap and style from reference ETFs; region order; bond types and the Mortgage label; direct bonds through OpenFIGI.
+- `exposure.py`: signed allocation for negative Other rows; `portfolio rebuild`.
+- UI: Top names, Overlap, and look-through additions to Coverage. Progress on stderr for slow steps.
+- Phase 2 tables in `0001_init.sql`.
+
+## Results
+- **Tests:** 532 pass (364 at the end of Phase 1b), `ruff check` clean, all offline. Browser test covers the two new views.
+- **Totals reproduced** in the live run: all four files equal their statement totals; 37,996 exposure rows; 0 positions fail reconciliation.
+- **2.1 international check:** VXUS 94.7% and AVDE 96.8% of dollars to a share-class FIGI; 89% of a 200-name sample to a Yahoo ticker; per-series lookup works (details above).
+- **Share of dollars by method, per sample file** (live run, with `overrides.401k.example.yaml`):
+
+| File | lookthrough | proxy | manual | heuristic | fund_level | unclassified |
+|---|---|---|---|---|---|---|
+| Fidelity 401(k) | 0.0% | 36.5% | 54.8% | 0.0% | 0.0% | 8.7% |
+| Wealthscape | 34.0% | 0.0% | 0.0% | 60.2% | 5.9% | 0.0% |
+| Wealthfront | 80.2% | 0.0% | 0.0% | 17.0% | 2.8% | 0.0% |
+| Wells Fargo | 99.5% | 0.0% | 0.0% | 0.0% | 0.5% | 0.0% |
+| **All four** | **32.3%** | **3.9%** | **5.8%** | **52.0%** | **5.1%** | **0.9%** |
+
+- **Exit check (2.13):** lookthrough + proxy + manual is **42.0% of all dollars**, which misses 90% as written. Direct stocks are 52.0% of the portfolio and are `heuristic` (now with reference-set region, cap and style). Of fund dollars it is 84.8%; excluding Alternatives funds, which are never looked through, 97.5%. Reviewer to say which denominator was meant.
+- **Unclassified:** 4.2% before, 0.9% now (`BTC LPATH IDX 2030 M` only, $101,109; `LINIX` is not in the SEC fund file, so its proxy cannot be looked through).
+- **Cold start: 82 minutes** (4,934 s, 1,087 requests) for all four files, with no OpenFIGI key. This is the main open problem; see deviations.
+- **Reference sets:** `us` 3,442 names (VTI names to ~97% of weight); cap and style sets 151 to 599 names each.
+
+## Deviations
+All in `deviations.md` under Phase 2: the US set covers ~97% of VTI; signed allocation; `rebuild` scope; look-through only with a contact; synthetic collateral fixture; the 10% flag cannot show for Alternatives funds; UI choices; the unmet exit-check reading; cold start; unstored recording.
+
+## Could not verify
+- **Lending collateral on real data.** No filing of about 60 sampled reported a collateral row as `Y`; the fixture is synthetic.
+- **The 10% flag in a normal import.** It fires on PCRIX (-16.9%) only when expanded; PCRIX is Alternatives, so a real import never expands it.
+- **Foreign names:** about 9% of a 200-name sample had no Yahoo ticker (Taiwan and India worst), so sector is Unknown for them. Cap and style for foreign names come from the fund category.
+- **Offline coverage of the full run.** The 82-minute run is not stored; offline tests cover a subset.
+- **First-use reference build inside an import** was tested with stubs; the live run built the sets by calling the builder directly.
+- **Fund-of-funds beyond VFFVX** (depth 2 or 3 on real data) and **funds with a CUSIP-less child** are untested.
+- **Rate limit and 429 handling** against the live OpenFIGI: none occurred, so the retry path ran only on stubs.
+- **Git history:** commits 0.2 to 0.8 still hold the SEC contact. Not touched; nothing pushed; no remote. Every Phase 2 diff was scanned for the contact and for email addresses; none found.
