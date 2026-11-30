@@ -46,7 +46,7 @@ portfolio-xray/
       mcp.py                   # McpSource, McpAdapter            (Phase 3)
     accounts.py                # identity, hashing, naming, close, duplicates
     snapshots.py               # statement semantics, current view, drop guard
-    http.py                    # one client: rate limit, User-Agent, record/replay
+    http.py                    # one client: per-host headers and rate limits, record/replay (Phase 2)
     providers/
       base.py                  # SecurityDataProvider protocol
       yfinance_provider.py
@@ -82,6 +82,21 @@ portfolio-xray/
 - `classify/` and `lookthrough.py` read cached data through `db/repo.py`; they do not fetch.
 - `ui/` reads through `ui/queries.py` only and never writes, except to trigger an import/sync and resolve review items.
 - All SQL is in `db/repo.py` and `ui/queries.py`.
+
+## Network rules
+| Host | Headers | Limit |
+|---|---|---|
+| `sec.gov`, `data.sec.gov` | User-Agent from `sec_user_agent` in config. No request is made if it is unset | 10 requests a second at most; the spike used about 7 |
+| `api.openfigi.com` | Generic client name. Optional API key from the keychain | 10 identifiers per request, 25 requests a minute without a key |
+| Data provider (Yahoo) | The library's own | About 0.34 s per ticker, sequential |
+
+- Headers are set per host inside `http.py`. No caller passes a User-Agent.
+- The SEC contact is never a literal in code, a fixture, a log line or a commit.
+- Recorded fixtures are stored without request headers.
+- OpenFIGI results are recorded per request, and misses are stored as well as hits.
+
+## Spike code
+`spike/` and `tests/test_spike_*.py` are throwaway. They are deleted in task 1.15, when the real UI replaces the prototype. Until then the spike tests need the `spike` dependency group. The recorded fixtures in `tests/fixtures/{nport,figi,yfinance}/` are kept.
 
 ## Storage conventions
 - **Money:** integer cents (`*_cents`). `Decimal` in Python, never `float`.
@@ -145,7 +160,7 @@ CREATE TABLE positions (
 );
 
 CREATE TABLE securities (
-  security_id  TEXT PRIMARY KEY,              -- FIGI, else "CUSIP:…", else "TICKER:…"
+  security_id  TEXT PRIMARY KEY,              -- share-class FIGI, else composite FIGI, else "CUSIP:…", else "TICKER:…"
   figi TEXT, ticker TEXT, cusip TEXT, isin TEXT,
   name         TEXT,
   security_type TEXT,
@@ -225,9 +240,11 @@ CREATE TABLE fund_holdings (
   name           TEXT NOT NULL,
   cusip TEXT, isin TEXT,
   value_cents    INTEGER NOT NULL,
-  bucket         TEXT NOT NULL,               -- included | derivative_short | lending_collateral
-  weight         REAL,                        -- normalized; NULL when excluded
+  bucket         TEXT NOT NULL,               -- included | other | lending_collateral
+  weight         REAL,                        -- value / (included + other); NULL for lending_collateral
   asset_category TEXT, issuer_category TEXT, country TEXT, maturity_date TEXT,
+  payoff_profile TEXT,                        -- 'other' = has a derivative element, or payoff is not Long
+  child_series_id TEXT,                       -- set when the row is a registered fund to look through
   PRIMARY KEY (filing_id, line_no)
 );
 
@@ -257,7 +274,7 @@ CREATE TABLE reference_sets (                 -- rebuilt when a reference ETF fi
 |---|---|
 | `manual` | As given in `overrides.yaml`: one row, or several with weights |
 | `proxy` | The rows the proxy ticker would produce (look-through or fund-level), scaled to this position's value. `source_holding` stays the real holding |
-| `lookthrough` | One row per resolved underlying security, plus one "Other (N names)" row and one "Other/Derivatives" row per fund where they apply |
+| `lookthrough` | One row per resolved underlying stock; one row per bond group (bond type × maturity bucket × region) with no underlying security; plus one "Other (N names)" row and one "Other/Derivatives" row per fund where they apply. `data_as_of` is the date of the filing each row came from |
 | `fund_level` | No underlying security. The fund's value is split by `asset_classes`; the equity slice is split again by `sector_weightings`. Region, cap, style and bond type come from the category lookup table |
 | `heuristic` | One row. Phase 1 only: direct stocks get cap from fixed breakpoints (large > $10B, mid $2–10B, small < $2B) and style "Blend", until reference sets arrive in Phase 2 |
 | `unclassified` | One row at full value, asset class "Unclassified" |
@@ -356,12 +373,12 @@ The fixture has two sections (cash and ETFs). Other sections (stocks, mutual fun
 Columns used in the ETFs section: Description, Symbol, Last Price ($), Market Value, Shares, Total Cost.
 
 ### Symbol normalization
-Brokers and data providers write some symbols differently (`BRKB` at Wealthscape, `BRK.B` at Wealthfront, `BRK-B` at Yahoo). The same security held at two brokers must resolve to one `security_id`. `Position.symbol` keeps the broker's form. Each provider maps it to its own form through one function, backed by a small alias table that the user can extend in `overrides.yaml`.
+Brokers and data providers write some symbols differently (`BRKB` at Wealthscape, `BRK.B` at Wealthfront, `BRK/B` at OpenFIGI, `BRK-B` at Yahoo). The same security held at two brokers must resolve to one `security_id`. `Position.symbol` keeps the broker's form. Each provider maps it to its own form through one function, backed by a small alias table that the user can extend in `overrides.yaml`.
 
 ## Config files (`data/config/`)
 | File | Content |
 |---|---|
-| `config.yaml` | `keep_processed`, `stale_account_days`, `mixed_dates_days`, `drop_guard_pct`, `cd_short_as_cash`, `sec_user_agent`, `llm_enabled` |
+| `config.yaml` | `keep_processed`, `stale_account_days`, `mixed_dates_days`, `drop_guard_pct`, `cd_short_as_cash`, `stable_value_as`, `sec_user_agent` (contact for SEC requests; no default), `llm_enabled`. The optional OpenFIGI key is in the keychain, not here |
 | `sources.yaml` | MCP and API sources, tool allowlists, mappings |
 | `overrides.yaml` | Manual classifications keyed by symbol, CUSIP or description |
 | `targets.yaml` | Target allocation weights |

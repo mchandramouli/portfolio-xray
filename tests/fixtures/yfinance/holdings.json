@@ -1,0 +1,4208 @@
+{
+ "AAPL": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Apple Inc.",
+   "marketCap": 5210368901120,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "Apple Inc."
+  }
+ },
+ "ABBV": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "AbbVie Inc.",
+   "marketCap": 515931832320,
+   "quoteType": "EQUITY",
+   "sector": "Healthcare",
+   "shortName": "AbbVie Inc."
+  }
+ },
+ "ABT": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Abbott Laboratories",
+   "marketCap": 187170930688,
+   "quoteType": "EQUITY",
+   "sector": "Healthcare",
+   "shortName": "Abbott Laboratories"
+  }
+ },
+ "ACN": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "Ireland",
+   "longName": "Accenture plc",
+   "marketCap": 142863941632,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "Accenture plc"
+  }
+ },
+ "ADI": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Analog Devices, Inc.",
+   "marketCap": 167006044160,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "Analog Devices, Inc."
+  }
+ },
+ "ADP": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Automatic Data Processing, Inc.",
+   "marketCap": 126097997824,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "Automatic Data Processing, Inc."
+  }
+ },
+ "AFL": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Aflac Incorporated",
+   "marketCap": 63032725504,
+   "quoteType": "EQUITY",
+   "sector": "Financial Services",
+   "shortName": "AFLAC Incorporated"
+  }
+ },
+ "AMD": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Advanced Micro Devices, Inc.",
+   "marketCap": 702641537024,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "Advanced Micro Devices, Inc."
+  }
+ },
+ "AMGN": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Amgen Inc.",
+   "marketCap": 256435306496,
+   "quoteType": "EQUITY",
+   "sector": "Healthcare",
+   "shortName": "Amgen Inc."
+  }
+ },
+ "AMZN": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Amazon.com, Inc.",
+   "marketCap": 2747834564608,
+   "quoteType": "EQUITY",
+   "sector": "Consumer Cyclical",
+   "shortName": "Amazon.com, Inc."
+  }
+ },
+ "ANET": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Arista Networks, Inc.",
+   "marketCap": 220754296832,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "Arista Networks, Inc."
+  }
+ },
+ "APH": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Amphenol Corporation",
+   "marketCap": 185540296704,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "Amphenol Corporation"
+  }
+ },
+ "APP": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "AppLovin Corporation",
+   "marketCap": 132267081728,
+   "quoteType": "EQUITY",
+   "sector": "Communication Services",
+   "shortName": "Applovin Corporation"
+  }
+ },
+ "ARCIX": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.17860001,
+    "cashPosition": 0.3418,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.5151,
+    "preferredPosition": 0.0,
+    "stockPosition": -0.0354
+   },
+   "overview_category": "Commodities Broad Basket",
+   "sector_weightings": {},
+   "top_holdings": {}
+  },
+  "info": {
+   "category": null,
+   "country": null,
+   "longName": "AQR Risk-Balanced Commodities Strategy I",
+   "marketCap": null,
+   "quoteType": "MUTUALFUND",
+   "sector": null,
+   "shortName": "AQR Risk-Balanced Commodities F"
+  }
+ },
+ "ARW": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Arrow Electronics, Inc.",
+   "marketCap": 8849081344,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "Arrow Electronics, Inc."
+  }
+ },
+ "ATO": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Atmos Energy Corporation",
+   "marketCap": 29473683456,
+   "quoteType": "EQUITY",
+   "sector": "Utilities",
+   "shortName": "Atmos Energy Corporation"
+  }
+ },
+ "AVDE": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": -0.0018000001,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0016,
+    "preferredPosition": 0.0,
+    "stockPosition": 1.0001999
+   },
+   "overview_category": "Foreign Large Blend",
+   "sector_weightings": {
+    "basic_materials": 0.1033,
+    "communication_services": 0.040900003,
+    "consumer_cyclical": 0.0959,
+    "consumer_defensive": 0.054899998,
+    "energy": 0.082600005,
+    "financial_services": 0.25190002,
+    "healthcare": 0.065,
+    "industrials": 0.1823,
+    "realestate": 0.0127,
+    "technology": 0.0726,
+    "utilities": 0.038
+   },
+   "top_holdings": {
+    "ALV.DE": 0.0055936,
+    "ASML": 0.012476,
+    "BBVA": 0.0057377,
+    "BHP": 0.0054595,
+    "BP": 0.0057024998,
+    "HSBC": 0.0068063005,
+    "NESN.SW": 0.0067636003,
+    "ROP.SW": 0.010648101,
+    "SHEL": 0.010252399,
+    "UBSG.SW": 0.0056794
+   }
+  },
+  "info": {
+   "category": "Foreign Large Blend",
+   "country": null,
+   "longName": "Avantis International Equity ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "Avantis International Equity ET"
+  }
+ },
+ "AVEM": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0011,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0001,
+    "stockPosition": 0.9988
+   },
+   "overview_category": "Diversified Emerging Mkts",
+   "sector_weightings": {
+    "basic_materials": 0.0653,
+    "communication_services": 0.0533,
+    "consumer_cyclical": 0.0801,
+    "consumer_defensive": 0.031600002,
+    "energy": 0.045900002,
+    "financial_services": 0.21100001,
+    "healthcare": 0.0334,
+    "industrials": 0.077199996,
+    "realestate": 0.0167,
+    "technology": 0.3635,
+    "utilities": 0.0217
+   },
+   "top_holdings": {
+    "000660.KQ": 0.0489463,
+    "00939": 0.010759899,
+    "0700.HK": 0.0151999,
+    "2317.TW": 0.0072533,
+    "2330.TW": 0.0593186,
+    "2454.TW": 0.0093553,
+    "2881.TW": 0.0062078,
+    "BABA": 0.0070692003,
+    "TSM": 0.0652958
+   }
+  },
+  "info": {
+   "category": "Diversified Emerging Mkts",
+   "country": null,
+   "longName": "Avantis Emerging Markets Equity ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "Avantis Emerging Markets Equity"
+  }
+ },
+ "AVGO": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Broadcom Inc.",
+   "marketCap": 1490995511296,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "Broadcom Inc."
+  }
+ },
+ "AVUV": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.001,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.999
+   },
+   "overview_category": "Small Value",
+   "sector_weightings": {
+    "basic_materials": 0.048899997,
+    "communication_services": 0.0249,
+    "consumer_cyclical": 0.201,
+    "consumer_defensive": 0.0572,
+    "energy": 0.16219999,
+    "financial_services": 0.276,
+    "healthcare": 0.044,
+    "industrials": 0.1101,
+    "realestate": 0.0062,
+    "technology": 0.066599995,
+    "utilities": 0.0029
+   },
+   "top_holdings": {
+    "ANF": 0.007817,
+    "CROX": 0.0077261003,
+    "GATX": 0.0095882,
+    "LEA": 0.0071157003,
+    "LYFT": 0.0076252003,
+    "M": 0.0077077,
+    "MATX": 0.0094724,
+    "MUR": 0.0074169,
+    "SM": 0.0084853,
+    "VSAT": 0.0077984
+   }
+  },
+  "info": {
+   "category": "Small Value",
+   "country": null,
+   "longName": "Avantis US Small Cap Value ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "Avantis U.S. Small Cap Value ET"
+  }
+ },
+ "AWK": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "American Water Works Company, Inc.",
+   "marketCap": 30614331392,
+   "quoteType": "EQUITY",
+   "sector": "Utilities",
+   "shortName": "American Water Works Company, I"
+  }
+ },
+ "AXP": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "American Express Company",
+   "marketCap": 212162641920,
+   "quoteType": "EQUITY",
+   "sector": "Financial Services",
+   "shortName": "American Express Company"
+  }
+ },
+ "BA": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "The Boeing Company",
+   "marketCap": 132529332224,
+   "quoteType": "EQUITY",
+   "sector": "Industrials",
+   "shortName": "Boeing Company (The)"
+  }
+ },
+ "BAC": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Bank of America Corporation",
+   "marketCap": 338593251328,
+   "quoteType": "EQUITY",
+   "sector": "Financial Services",
+   "shortName": "Bank of America Corporation"
+  }
+ },
+ "BDX": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Becton, Dickinson and Company",
+   "marketCap": 59469119488,
+   "quoteType": "EQUITY",
+   "sector": "Healthcare",
+   "shortName": "Becton, Dickinson and Company"
+  }
+ },
+ "BKNG": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Booking Holdings Inc.",
+   "marketCap": 111845228544,
+   "quoteType": "EQUITY",
+   "sector": "Consumer Cyclical",
+   "shortName": "Booking Holdings Inc. Common St"
+  }
+ },
+ "BLK": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "BlackRock, Inc.",
+   "marketCap": 180205944832,
+   "quoteType": "EQUITY",
+   "sector": "Financial Services",
+   "shortName": "BlackRock, Inc."
+  }
+ },
+ "BMY": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Bristol-Myers Squibb Company",
+   "marketCap": 124934529024,
+   "quoteType": "EQUITY",
+   "sector": "Healthcare",
+   "shortName": "Bristol-Myers Squibb Company"
+  }
+ },
+ "BR": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Broadridge Financial Solutions, Inc.",
+   "marketCap": 21127114752,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "Broadridge Financial Solutions,"
+  }
+ },
+ "BRK-B": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Berkshire Hathaway Inc.",
+   "marketCap": 1233899487232,
+   "quoteType": "EQUITY",
+   "sector": "Financial Services",
+   "shortName": "Berkshire Hathaway Inc. New"
+  }
+ },
+ "BRO": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Brown & Brown, Inc.",
+   "marketCap": 25998006272,
+   "quoteType": "EQUITY",
+   "sector": "Financial Services",
+   "shortName": "Brown & Brown, Inc."
+  }
+ },
+ "C": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Citigroup Inc.",
+   "marketCap": 191325077504,
+   "quoteType": "EQUITY",
+   "sector": "Financial Services",
+   "shortName": "Citigroup, Inc."
+  }
+ },
+ "CB": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "Switzerland",
+   "longName": "Chubb Limited",
+   "marketCap": 145579819008,
+   "quoteType": "EQUITY",
+   "sector": "Financial Services",
+   "shortName": "Chubb Limited"
+  }
+ },
+ "CBSH": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Commerce Bancshares, Inc.",
+   "marketCap": 7666709504,
+   "quoteType": "EQUITY",
+   "sector": "Financial Services",
+   "shortName": "Commerce Bancshares, Inc."
+  }
+ },
+ "CEG": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Constellation Energy Corporation",
+   "marketCap": 83717988352,
+   "quoteType": "EQUITY",
+   "sector": "Utilities",
+   "shortName": "Constellation Energy Corporatio"
+  }
+ },
+ "CHD": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Church & Dwight Co., Inc.",
+   "marketCap": 26581929984,
+   "quoteType": "EQUITY",
+   "sector": "Consumer Defensive",
+   "shortName": "Church & Dwight Company, Inc."
+  }
+ },
+ "CL": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Colgate-Palmolive Company",
+   "marketCap": 79301271552,
+   "quoteType": "EQUITY",
+   "sector": "Consumer Defensive",
+   "shortName": "Colgate-Palmolive Company"
+  }
+ },
+ "CME": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "CME Group Inc.",
+   "marketCap": 112069099520,
+   "quoteType": "EQUITY",
+   "sector": "Financial Services",
+   "shortName": "CME Group Inc."
+  }
+ },
+ "CMG": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Chipotle Mexican Grill, Inc.",
+   "marketCap": 47208865792,
+   "quoteType": "EQUITY",
+   "sector": "Consumer Cyclical",
+   "shortName": "Chipotle Mexican Grill, Inc."
+  }
+ },
+ "CMS": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "CMS Energy Corporation",
+   "marketCap": 22518321152,
+   "quoteType": "EQUITY",
+   "sector": "Utilities",
+   "shortName": "CMS Energy Corporation"
+  }
+ },
+ "COF": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Capital One Financial Corporation",
+   "marketCap": 111241527296,
+   "quoteType": "EQUITY",
+   "sector": "Financial Services",
+   "shortName": "Capital One Financial Corporati"
+  }
+ },
+ "COST": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Costco Wholesale Corporation",
+   "marketCap": 486471860224,
+   "quoteType": "EQUITY",
+   "sector": "Consumer Defensive",
+   "shortName": "Costco Wholesale Corporation"
+  }
+ },
+ "CRWD": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "CrowdStrike Holdings, Inc.",
+   "marketCap": 223845564416,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "CrowdStrike Holdings, Inc."
+  }
+ },
+ "CSCO": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Cisco Systems, Inc.",
+   "marketCap": 382575181824,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "Cisco Systems, Inc."
+  }
+ },
+ "CTAS": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Cintas Corporation",
+   "marketCap": 90763427840,
+   "quoteType": "EQUITY",
+   "sector": "Industrials",
+   "shortName": "Cintas Corporation"
+  }
+ },
+ "CVS": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "CVS Health Corporation",
+   "marketCap": 105697361920,
+   "quoteType": "EQUITY",
+   "sector": "Healthcare",
+   "shortName": "CVS Health Corporation"
+  }
+ },
+ "CVX": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Chevron Corporation",
+   "marketCap": 414543839232,
+   "quoteType": "EQUITY",
+   "sector": "Energy",
+   "shortName": "Chevron Corporation"
+  }
+ },
+ "DE": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Deere & Company",
+   "marketCap": 176399728640,
+   "quoteType": "EQUITY",
+   "sector": "Industrials",
+   "shortName": "Deere & Company"
+  }
+ },
+ "DG": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Dollar General Corporation",
+   "marketCap": 30630432768,
+   "quoteType": "EQUITY",
+   "sector": "Consumer Defensive",
+   "shortName": "Dollar General Corporation"
+  }
+ },
+ "DGRO": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0026,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9974
+   },
+   "overview_category": "Large Value",
+   "sector_weightings": {
+    "basic_materials": 0.0232,
+    "communication_services": 0.0014,
+    "consumer_cyclical": 0.061100002,
+    "consumer_defensive": 0.1269,
+    "energy": 0.059899997,
+    "financial_services": 0.1928,
+    "healthcare": 0.17799999,
+    "industrials": 0.1026,
+    "realestate": 0.0,
+    "technology": 0.183,
+    "utilities": 0.071
+   },
+   "top_holdings": {
+    "AAPL": 0.030428,
+    "ABBV": 0.0304831,
+    "AVGO": 0.0239901,
+    "HD": 0.0206561,
+    "JNJ": 0.0278214,
+    "JPM": 0.026562901,
+    "MSFT": 0.030432,
+    "PG": 0.0242247,
+    "PM": 0.0226947,
+    "XOM": 0.0332806
+   }
+  },
+  "info": {
+   "category": "Large Value",
+   "country": null,
+   "longName": "iShares Core Dividend Growth ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "iShares Core Dividend Growth ET"
+  }
+ },
+ "DGRW": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0004,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0005,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9991
+   },
+   "overview_category": "Large Blend",
+   "sector_weightings": {
+    "basic_materials": 0.028900001,
+    "communication_services": 0.1009,
+    "consumer_cyclical": 0.0732,
+    "consumer_defensive": 0.0719,
+    "energy": 0.0575,
+    "financial_services": 0.0875,
+    "healthcare": 0.1417,
+    "industrials": 0.1011,
+    "realestate": 0.0,
+    "technology": 0.3355,
+    "utilities": 0.0017
+   },
+   "top_holdings": {
+    "AAPL": 0.044724103,
+    "ABBV": 0.0235742,
+    "HD": 0.025449,
+    "JNJ": 0.024469,
+    "KO": 0.0323758,
+    "META": 0.0314934,
+    "MSFT": 0.078085296,
+    "NVDA": 0.078916304,
+    "UNH": 0.0277935,
+    "XOM": 0.021213701
+   }
+  },
+  "info": {
+   "category": "Large Blend",
+   "country": null,
+   "longName": "WisdomTree U.S. Quality Dividend Growth Fund",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "WisdomTree U.S. Quality Dividen"
+  }
+ },
+ "DHR": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Danaher Corporation",
+   "marketCap": 161031176192,
+   "quoteType": "EQUITY",
+   "sector": "Healthcare",
+   "shortName": "Danaher Corporation"
+  }
+ },
+ "DIS": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "The Walt Disney Company",
+   "marketCap": 217329696768,
+   "quoteType": "EQUITY",
+   "sector": "Communication Services",
+   "shortName": "Walt Disney Company (The)"
+  }
+ },
+ "DODGX": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0094,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9907
+   },
+   "overview_category": "Large Value",
+   "sector_weightings": {
+    "basic_materials": 0.030299999,
+    "communication_services": 0.1082,
+    "consumer_cyclical": 0.0497,
+    "consumer_defensive": 0.020399999,
+    "energy": 0.040599998,
+    "financial_services": 0.17899999,
+    "healthcare": 0.2591,
+    "industrials": 0.1096,
+    "realestate": 0.0148,
+    "technology": 0.17809999,
+    "utilities": 0.010199999
+   },
+   "top_holdings": {
+    "2330.TW": 0.0371006,
+    "AMZN": 0.032341298,
+    "GOOGL": 0.0246359,
+    "HUM": 0.022695601,
+    "JCI": 0.0319821,
+    "META": 0.0283728,
+    "MSFT": 0.0359991,
+    "OXY": 0.0220297,
+    "RTX": 0.0350344,
+    "SCHW": 0.041785
+   }
+  },
+  "info": {
+   "category": null,
+   "country": null,
+   "longName": "Dodge & Cox Stock I",
+   "marketCap": null,
+   "quoteType": "MUTUALFUND",
+   "sector": null,
+   "shortName": "Dodge & Cox Stock Fund"
+  }
+ },
+ "DVHIX": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.9945,
+    "cashPosition": 0.0053,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.0002
+   },
+   "overview_category": null,
+   "sector_weightings": {},
+   "top_holdings": {}
+  },
+  "info": {
+   "category": null,
+   "country": null,
+   "longName": "Nomura National Hi-Yld Muni Bd Instl",
+   "marketCap": null,
+   "quoteType": "MUTUALFUND",
+   "sector": null,
+   "shortName": "Delaware High Yield Municipal B"
+  }
+ },
+ "ECL": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Ecolab Inc.",
+   "marketCap": 87413399552,
+   "quoteType": "EQUITY",
+   "sector": "Basic Materials",
+   "shortName": "Ecolab Inc."
+  }
+ },
+ "ECSWX": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.47849998,
+    "cashPosition": 0.3687,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.1528,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.0
+   },
+   "overview_category": "Commodities Broad Basket",
+   "sector_weightings": {},
+   "top_holdings": {}
+  },
+  "info": {
+   "category": null,
+   "country": null,
+   "longName": "Embark Commodity Strategy Institutional",
+   "marketCap": null,
+   "quoteType": "MUTUALFUND",
+   "sector": null,
+   "shortName": null
+  }
+ },
+ "ELV": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Elevance Health, Inc.",
+   "marketCap": 84957495296,
+   "quoteType": "EQUITY",
+   "sector": "Healthcare",
+   "shortName": "Elevance Health, Inc."
+  }
+ },
+ "ESCWX": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0098,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9902
+   },
+   "overview_category": "Small Blend",
+   "sector_weightings": {
+    "basic_materials": 0.0207,
+    "communication_services": 0.0369,
+    "consumer_cyclical": 0.1236,
+    "consumer_defensive": 0.0509,
+    "energy": 0.0511,
+    "financial_services": 0.1459,
+    "healthcare": 0.1299,
+    "industrials": 0.1904,
+    "realestate": 0.0293,
+    "technology": 0.2076,
+    "utilities": 0.0137
+   },
+   "top_holdings": {
+    "DORM": 0.010044101,
+    "FCNCA": 0.008375499,
+    "FIBK": 0.012540701,
+    "FTAI": 0.0082595,
+    "LAUR": 0.0083665,
+    "PAYC": 0.010725501,
+    "RDNT": 0.011954401,
+    "SIMO": 0.0165844,
+    "SNEX": 0.0083983,
+    "WK": 0.0106188
+   }
+  },
+  "info": {
+   "category": null,
+   "country": null,
+   "longName": "Embark Small Cap Equity Institutional",
+   "marketCap": null,
+   "quoteType": "MUTUALFUND",
+   "sector": null,
+   "shortName": null
+  }
+ },
+ "ETHA": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0,
+    "convertiblePosition": 0.0,
+    "otherPosition": 1.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.0
+   },
+   "overview_category": "Digital Assets",
+   "sector_weightings": {},
+   "top_holdings": {}
+  },
+  "info": {
+   "category": "Digital Assets",
+   "country": null,
+   "longName": "iShares Ethereum Trust ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "iShares Ethereum Trust ETF"
+  }
+ },
+ "FAD": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.001,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9989
+   },
+   "overview_category": "Mid-Cap Growth",
+   "sector_weightings": {
+    "basic_materials": 0.0308,
+    "communication_services": 0.025,
+    "consumer_cyclical": 0.09,
+    "consumer_defensive": 0.02,
+    "energy": 0.0155,
+    "financial_services": 0.091800004,
+    "healthcare": 0.2243,
+    "industrials": 0.15560001,
+    "realestate": 0.0378,
+    "technology": 0.3066,
+    "utilities": 0.0025
+   },
+   "top_holdings": {
+    "A": 0.0047079,
+    "EXPD": 0.0048118997,
+    "EXPE": 0.0048078,
+    "ILMN": 0.0047464003,
+    "MEDP": 0.0048611,
+    "NTAP": 0.0046563,
+    "NTRA": 0.0047246,
+    "OKTA": 0.0047514997,
+    "P": 0.0046983003,
+    "SN": 0.0051991
+   }
+  },
+  "info": {
+   "category": "Mid-Cap Growth",
+   "country": null,
+   "longName": "First Trust Multi Cap Growth AlphaDEX Fund",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "First Trust Multi Cap Growth Al"
+  }
+ },
+ "FDX": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "FedEx Corporation",
+   "marketCap": 72976523264,
+   "quoteType": "EQUITY",
+   "sector": "Industrials",
+   "shortName": "FedEx Corporation"
+  }
+ },
+ "FELG": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0078,
+    "convertiblePosition": 0.0,
+    "otherPosition": -0.0002,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9924
+   },
+   "overview_category": "Large Growth",
+   "sector_weightings": {
+    "basic_materials": 0.0057,
+    "communication_services": 0.138,
+    "consumer_cyclical": 0.0659,
+    "consumer_defensive": 0.0013,
+    "energy": 0.002,
+    "financial_services": 0.0584,
+    "healthcare": 0.0678,
+    "industrials": 0.0799,
+    "realestate": 0.0005,
+    "technology": 0.5801,
+    "utilities": 0.0004
+   },
+   "top_holdings": {
+    "AAPL": 0.0895667,
+    "AVGO": 0.0452562,
+    "GOOG": 0.0264833,
+    "GOOGL": 0.0658558,
+    "LLY": 0.041507803,
+    "META": 0.034833502,
+    "MSFT": 0.0548006,
+    "MU": 0.0359619,
+    "NVDA": 0.1539095,
+    "TSLA": 0.030841
+   }
+  },
+  "info": {
+   "category": "Large Growth",
+   "country": null,
+   "longName": "Fidelity Enhanced Large Cap Growth ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "Fidelity Enhanced Large Cap Gro"
+  }
+ },
+ "FENI": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0091,
+    "convertiblePosition": 0.0,
+    "otherPosition": -0.0007,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9917
+   },
+   "overview_category": "Foreign Large Blend",
+   "sector_weightings": {
+    "basic_materials": 0.038399998,
+    "communication_services": 0.0431,
+    "consumer_cyclical": 0.0555,
+    "consumer_defensive": 0.0552,
+    "energy": 0.0496,
+    "financial_services": 0.2622,
+    "healthcare": 0.1158,
+    "industrials": 0.2014,
+    "realestate": 0.0073,
+    "technology": 0.133,
+    "utilities": 0.0385
+   },
+   "top_holdings": {
+    "6098.T": 0.0130405,
+    "6758.T": 0.0120962,
+    "6857.T": 0.0123218,
+    "8306.T": 0.0115183,
+    "ASML.AS": 0.0310707,
+    "IBE.MC": 0.01224,
+    "NESN.SW": 0.0166878,
+    "NOVN.SW": 0.0147794,
+    "ROP.SW": 0.0186847,
+    "UBSG.SW": 0.0116417
+   }
+  },
+  "info": {
+   "category": "Foreign Large Blend",
+   "country": null,
+   "longName": "Fidelity Enhanced International ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "Fidelity Enhanced International"
+  }
+ },
+ "FMDE": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0191,
+    "convertiblePosition": 0.0,
+    "otherPosition": -0.0083,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9893
+   },
+   "overview_category": "Mid-Cap Blend",
+   "sector_weightings": {
+    "basic_materials": 0.0335,
+    "communication_services": 0.0143,
+    "consumer_cyclical": 0.1087,
+    "consumer_defensive": 0.031,
+    "energy": 0.0638,
+    "financial_services": 0.1304,
+    "healthcare": 0.13270001,
+    "industrials": 0.1725,
+    "realestate": 0.056500003,
+    "technology": 0.213,
+    "utilities": 0.0437
+   },
+   "top_holdings": {
+    "ALL": 0.010489699,
+    "AME": 0.0088409,
+    "F": 0.008251,
+    "LHX": 0.0095836995,
+    "MPC": 0.0131308995,
+    "NUE": 0.0096731,
+    "OXY": 0.0087348,
+    "SNOW": 0.0094127
+   }
+  },
+  "info": {
+   "category": "Mid-Cap Blend",
+   "country": null,
+   "longName": "Fidelity Enhanced Mid Cap Core ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "Fidelity Enhanced Mid Cap Core "
+  }
+ },
+ "FRFHF": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "Canada",
+   "longName": "Fairfax Financial Holdings Limited",
+   "marketCap": 39044718592,
+   "quoteType": "EQUITY",
+   "sector": "Financial Services",
+   "shortName": "Fairfax Financial Holdings Ltd."
+  }
+ },
+ "FRT": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Federal Realty Investment Trust",
+   "marketCap": 9908876288,
+   "quoteType": "EQUITY",
+   "sector": "Real Estate",
+   "shortName": "Federal Realty Investment Trust"
+  }
+ },
+ "FTSM": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.77769995,
+    "cashPosition": 0.2223,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.0
+   },
+   "overview_category": "Ultrashort Bond",
+   "sector_weightings": {
+    "basic_materials": 0.0,
+    "communication_services": 0.0,
+    "consumer_cyclical": 0.0,
+    "consumer_defensive": 0.0,
+    "energy": 0.0,
+    "financial_services": 0.0,
+    "healthcare": 0.0,
+    "industrials": 0.0,
+    "realestate": 1.0,
+    "technology": 0.0,
+    "utilities": 0.0
+   },
+   "top_holdings": {}
+  },
+  "info": {
+   "category": "Ultrashort Bond",
+   "country": null,
+   "longName": "First Trust Enhanced Short Maturity ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "First Trust Enhanced Short Matu"
+  }
+ },
+ "GBIL": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.48680001,
+    "cashPosition": 0.5132,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.0
+   },
+   "overview_category": "Ultrashort Bond",
+   "sector_weightings": {},
+   "top_holdings": {}
+  },
+  "info": {
+   "category": "Ultrashort Bond",
+   "country": null,
+   "longName": "Goldman Sachs Access Treasury 0-1 Year ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "Goldman Sachs Access Treasury 0"
+  }
+ },
+ "GD": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "General Dynamics Corporation",
+   "marketCap": 98188484608,
+   "quoteType": "EQUITY",
+   "sector": "Industrials",
+   "shortName": "General Dynamics Corporation"
+  }
+ },
+ "GE": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "GE Aerospace",
+   "marketCap": 334744027136,
+   "quoteType": "EQUITY",
+   "sector": "Industrials",
+   "shortName": "GE Aerospace"
+  }
+ },
+ "GEV": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "GE Vernova Inc.",
+   "marketCap": 194619703296,
+   "quoteType": "EQUITY",
+   "sector": "Industrials",
+   "shortName": "GE Vernova Inc."
+  }
+ },
+ "GILD": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Gilead Sciences, Inc.",
+   "marketCap": 219539931136,
+   "quoteType": "EQUITY",
+   "sector": "Healthcare",
+   "shortName": "Gilead Sciences, Inc."
+  }
+ },
+ "GM": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "General Motors Company",
+   "marketCap": 71870406656,
+   "quoteType": "EQUITY",
+   "sector": "Consumer Cyclical",
+   "shortName": "General Motors Company"
+  }
+ },
+ "GOOG": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Alphabet Inc.",
+   "marketCap": 3349377187840,
+   "quoteType": "EQUITY",
+   "sector": "Communication Services",
+   "shortName": "Alphabet Inc."
+  }
+ },
+ "GS": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "The Goldman Sachs Group, Inc.",
+   "marketCap": 234459824128,
+   "quoteType": "EQUITY",
+   "sector": "Financial Services",
+   "shortName": "Goldman Sachs Group, Inc. (The)"
+  }
+ },
+ "GSIMX": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.060300004,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9397
+   },
+   "overview_category": "Foreign Large Growth",
+   "sector_weightings": {
+    "basic_materials": 0.0,
+    "communication_services": 0.0168,
+    "consumer_cyclical": 0.0,
+    "consumer_defensive": 0.2847,
+    "energy": 0.206,
+    "financial_services": 0.1462,
+    "healthcare": 0.0862,
+    "industrials": 0.0465,
+    "realestate": 0.0,
+    "technology": 0.0336,
+    "utilities": 0.17989999
+   },
+   "top_holdings": {
+    "AZN.L": 0.0350717,
+    "BATS.L": 0.0474429,
+    "CB": 0.046510503,
+    "ENB.TO": 0.0297477,
+    "FGTXX": 0.058266602,
+    "IBE.MC": 0.0365217,
+    "NESN.SW": 0.0306937,
+    "NOVN.SW": 0.0382104,
+    "PM": 0.0710942,
+    "TTE.PA": 0.041533697
+   }
+  },
+  "info": {
+   "category": null,
+   "country": null,
+   "longName": "Goldman Sachs GQG Ptnrs Intl Opps Instl",
+   "marketCap": null,
+   "quoteType": "MUTUALFUND",
+   "sector": null,
+   "shortName": "Goldman Sachs GQG Partners Inte"
+  }
+ },
+ "GSLC": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0067000003,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9933
+   },
+   "overview_category": "Large Blend",
+   "sector_weightings": {
+    "basic_materials": 0.015,
+    "communication_services": 0.084,
+    "consumer_cyclical": 0.096499994,
+    "consumer_defensive": 0.0585,
+    "energy": 0.036199998,
+    "financial_services": 0.113199994,
+    "healthcare": 0.108100004,
+    "industrials": 0.0739,
+    "realestate": 0.0115,
+    "technology": 0.3843,
+    "utilities": 0.0188
+   },
+   "top_holdings": {
+    "AAPL": 0.0763335,
+    "AMZN": 0.032834303,
+    "AVGO": 0.0206073,
+    "GOOG": 0.0149087,
+    "GOOGL": 0.0237809,
+    "JPM": 0.0120092,
+    "LLY": 0.0150825,
+    "META": 0.0201521,
+    "MSFT": 0.055166002,
+    "NVDA": 0.074924596
+   }
+  },
+  "info": {
+   "category": "Large Blend",
+   "country": null,
+   "longName": "Goldman Sachs ActiveBeta U.S. Large Cap Equity ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "Goldman Sachs ActiveBeta U.S. L"
+  }
+ },
+ "GSMTX": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.9832,
+    "cashPosition": 0.0168,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.0
+   },
+   "overview_category": "Muni National Interm",
+   "sector_weightings": {},
+   "top_holdings": {
+    "FTIXX": 0.0074648
+   }
+  },
+  "info": {
+   "category": null,
+   "country": null,
+   "longName": "Goldman Sachs Dynamic Municipal Inc Inst",
+   "marketCap": null,
+   "quoteType": "MUTUALFUND",
+   "sector": null,
+   "shortName": "Goldman Sachs Municipal Income "
+  }
+ },
+ "GWW": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "W.W. Grainger, Inc.",
+   "marketCap": 67031773184,
+   "quoteType": "EQUITY",
+   "sector": "Industrials",
+   "shortName": "W.W. Grainger, Inc."
+  }
+ },
+ "HD": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "The Home Depot, Inc.",
+   "marketCap": 361372188672,
+   "quoteType": "EQUITY",
+   "sector": "Consumer Cyclical",
+   "shortName": "Home Depot, Inc. (The)"
+  }
+ },
+ "HEFA": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0066000004,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0015,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9919
+   },
+   "overview_category": "Foreign Large Blend",
+   "sector_weightings": {
+    "basic_materials": 0.056999996,
+    "communication_services": 0.0461,
+    "consumer_cyclical": 0.0719,
+    "consumer_defensive": 0.069,
+    "energy": 0.0435,
+    "financial_services": 0.25120002,
+    "healthcare": 0.11,
+    "industrials": 0.18270001,
+    "realestate": 0.0156,
+    "technology": 0.1155,
+    "utilities": 0.0374
+   },
+   "top_holdings": {
+    "EFA": 0.9994499,
+    "XTSLA": 0.0006388
+   }
+  },
+  "info": {
+   "category": "Foreign Large Blend",
+   "country": null,
+   "longName": "iShares Currency Hedged MSCI EAFE ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "iShares Currency Hedged MSCI EA"
+  }
+ },
+ "IAU": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0,
+    "convertiblePosition": 0.0,
+    "otherPosition": 1.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.0
+   },
+   "overview_category": "Commodities Focused",
+   "sector_weightings": {},
+   "top_holdings": {}
+  },
+  "info": {
+   "category": "Commodities Focused",
+   "country": null,
+   "longName": "iShares Gold Trust",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "iShares Gold Trust Shares"
+  }
+ },
+ "IBIT": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0,
+    "convertiblePosition": 0.0,
+    "otherPosition": 1.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.0
+   },
+   "overview_category": "Digital Assets",
+   "sector_weightings": {},
+   "top_holdings": {}
+  },
+  "info": {
+   "category": "Digital Assets",
+   "country": null,
+   "longName": "iShares Bitcoin Trust ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "iShares Bitcoin Trust ETF"
+  }
+ },
+ "IBM": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "International Business Machines Corporation",
+   "marketCap": 234465574912,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "International Business Machines"
+  }
+ },
+ "ICE": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Intercontinental Exchange, Inc.",
+   "marketCap": 99750641664,
+   "quoteType": "EQUITY",
+   "sector": "Financial Services",
+   "shortName": "Intercontinental Exchange Inc."
+  }
+ },
+ "IEFA": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0058999998,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0015,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9925
+   },
+   "overview_category": "Foreign Large Blend",
+   "sector_weightings": {
+    "basic_materials": 0.0623,
+    "communication_services": 0.0464,
+    "consumer_cyclical": 0.0801,
+    "consumer_defensive": 0.0673,
+    "energy": 0.0429,
+    "financial_services": 0.2333,
+    "healthcare": 0.1066,
+    "industrials": 0.1893,
+    "realestate": 0.0271,
+    "technology": 0.1092,
+    "utilities": 0.0354
+   },
+   "top_holdings": {
+    "8306.T": 0.0093606,
+    "ASML.AS": 0.0245276,
+    "AZN.L": 0.011318999,
+    "HSBA.L": 0.0117428005,
+    "NESN.SW": 0.0106110005,
+    "NOVN.SW": 0.0119156,
+    "ROP.SW": 0.0137633,
+    "SAP.DE": 0.0095707,
+    "SHEL.L": 0.0125248,
+    "SIE.DE": 0.0086118
+   }
+  },
+  "info": {
+   "category": "Foreign Large Blend",
+   "country": null,
+   "longName": "iShares Core MSCI EAFE ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "iShares Core MSCI EAFE ETF"
+  }
+ },
+ "IEMG": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0025,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0001,
+    "stockPosition": 0.9974
+   },
+   "overview_category": "Diversified Emerging Mkts",
+   "sector_weightings": {
+    "basic_materials": 0.057600003,
+    "communication_services": 0.056700002,
+    "consumer_cyclical": 0.081,
+    "consumer_defensive": 0.0295,
+    "energy": 0.0363,
+    "financial_services": 0.19610001,
+    "healthcare": 0.036,
+    "industrials": 0.072399996,
+    "realestate": 0.016,
+    "technology": 0.3987,
+    "utilities": 0.0197
+   },
+   "top_holdings": {
+    "000660.KQ": 0.0456854,
+    "005930.KQ": 0.0613859,
+    "005935": 0.0081409,
+    "00939": 0.008564101,
+    "0700.HK": 0.0233586,
+    "2317.TW": 0.0071821,
+    "2330.TW": 0.1393971,
+    "2454.TW": 0.0134924995,
+    "9988.HK": 0.016122399,
+    "HDFCBANK.NS": 0.0064973
+   }
+  },
+  "info": {
+   "category": "Diversified Emerging Mkts",
+   "country": null,
+   "longName": "iShares Core MSCI Emerging Markets ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "iShares Core MSCI Emerging Mark"
+  }
+ },
+ "IJR": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0021,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9979
+   },
+   "overview_category": "Small Blend",
+   "sector_weightings": {
+    "basic_materials": 0.045100003,
+    "communication_services": 0.0342,
+    "consumer_cyclical": 0.1292,
+    "consumer_defensive": 0.0473,
+    "energy": 0.0657,
+    "financial_services": 0.1701,
+    "healthcare": 0.11350001,
+    "industrials": 0.1531,
+    "realestate": 0.0744,
+    "technology": 0.14930001,
+    "utilities": 0.018
+   },
+   "top_holdings": {
+    "GKOS": 0.0079789,
+    "LTH": 0.0048771,
+    "MTCH": 0.0054119,
+    "PAYC": 0.0057953,
+    "PTGX": 0.0053363,
+    "RHP": 0.0051747,
+    "SM": 0.0054682,
+    "TGTX": 0.0049408,
+    "VSAT": 0.0060406,
+    "XTSLA": 0.0118606
+   }
+  },
+  "info": {
+   "category": "Small Blend",
+   "country": null,
+   "longName": "iShares Core S&P Small-Cap ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "iShares Core S&P Small-Cap ETF"
+  }
+ },
+ "INTC": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Intel Corporation",
+   "marketCap": 305080991744,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "Intel Corporation"
+  }
+ },
+ "INTF": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0055,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9945
+   },
+   "overview_category": "Foreign Large Blend",
+   "sector_weightings": {
+    "basic_materials": 0.0629,
+    "communication_services": 0.040799998,
+    "consumer_cyclical": 0.0896,
+    "consumer_defensive": 0.059499998,
+    "energy": 0.056399997,
+    "financial_services": 0.26389998,
+    "healthcare": 0.090299994,
+    "industrials": 0.1707,
+    "realestate": 0.023,
+    "technology": 0.1042,
+    "utilities": 0.038599998
+   },
+   "top_holdings": {
+    "8306.T": 0.0103722,
+    "ABBN.SW": 0.0092184,
+    "ASML.AS": 0.023009801,
+    "AZN.L": 0.0095918,
+    "BHP.AX": 0.0091059,
+    "HSBA.L": 0.0101781,
+    "NESN.SW": 0.0099169,
+    "NOVN.SW": 0.022466399,
+    "ROP.SW": 0.0121915,
+    "RY": 0.0120073
+   }
+  },
+  "info": {
+   "category": "Foreign Large Blend",
+   "country": null,
+   "longName": "iShares International Equity Factor ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "iShares International Equity Fa"
+  }
+ },
+ "ISRG": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Intuitive Surgical, Inc.",
+   "marketCap": 149119188992,
+   "quoteType": "EQUITY",
+   "sector": "Healthcare",
+   "shortName": "Intuitive Surgical, Inc."
+  }
+ },
+ "ITOT": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.002,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9979
+   },
+   "overview_category": "Large Blend",
+   "sector_weightings": {
+    "basic_materials": 0.0185,
+    "communication_services": 0.078200005,
+    "consumer_cyclical": 0.0919,
+    "consumer_defensive": 0.0466,
+    "energy": 0.040799998,
+    "financial_services": 0.1233,
+    "healthcare": 0.108100004,
+    "industrials": 0.0877,
+    "realestate": 0.0223,
+    "technology": 0.36200002,
+    "utilities": 0.020599999
+   },
+   "top_holdings": {
+    "AAPL": 0.06853,
+    "AMZN": 0.0321301,
+    "AVGO": 0.021133201,
+    "GOOG": 0.0180369,
+    "GOOGL": 0.0223518,
+    "LLY": 0.0154469,
+    "META": 0.018473601,
+    "MSFT": 0.0527952,
+    "NVDA": 0.0674702,
+    "TSLA": 0.015339499
+   }
+  },
+  "info": {
+   "category": "Large Blend",
+   "country": null,
+   "longName": "iShares Core S&P Total U.S. Stock Market ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "iShares Core S&P Total U.S. Sto"
+  }
+ },
+ "ITW": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Illinois Tool Works Inc.",
+   "marketCap": 80752590848,
+   "quoteType": "EQUITY",
+   "sector": "Industrials",
+   "shortName": "Illinois Tool Works Inc."
+  }
+ },
+ "JKHY": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Jack Henry & Associates, Inc.",
+   "marketCap": 12673042432,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "Jack Henry & Associates, Inc."
+  }
+ },
+ "JNJ": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Johnson & Johnson",
+   "marketCap": 663238082560,
+   "quoteType": "EQUITY",
+   "sector": "Healthcare",
+   "shortName": "Johnson & Johnson"
+  }
+ },
+ "JPM": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "JPMorgan Chase & Co.",
+   "marketCap": 857655672832,
+   "quoteType": "EQUITY",
+   "sector": "Financial Services",
+   "shortName": "JP Morgan Chase & Co."
+  }
+ },
+ "KLAC": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "KLA Corporation",
+   "marketCap": 183535288320,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "KLA Corporation"
+  }
+ },
+ "KO": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "The Coca-Cola Company",
+   "marketCap": 419005300736,
+   "quoteType": "EQUITY",
+   "sector": "Consumer Defensive",
+   "shortName": "Coca-Cola Company (The)"
+  }
+ },
+ "LBTYA": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "Bermuda",
+   "longName": "Liberty Global Ltd.",
+   "marketCap": 3513380352,
+   "quoteType": "EQUITY",
+   "sector": "Communication Services",
+   "shortName": "Liberty Global Ltd."
+  }
+ },
+ "LBTYK": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "Bermuda",
+   "longName": "Liberty Global Ltd.",
+   "marketCap": 3443578112,
+   "quoteType": "EQUITY",
+   "sector": "Communication Services",
+   "shortName": "Liberty Global Ltd."
+  }
+ },
+ "LEN": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Lennar Corporation",
+   "marketCap": 20480831488,
+   "quoteType": "EQUITY",
+   "sector": "Consumer Cyclical",
+   "shortName": "Lennar Corporation"
+  }
+ },
+ "LHX": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "L3Harris Technologies, Inc.",
+   "marketCap": 49546153984,
+   "quoteType": "EQUITY",
+   "sector": "Industrials",
+   "shortName": "L3Harris Technologies, Inc."
+  }
+ },
+ "LIN": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United Kingdom",
+   "longName": "Linde plc",
+   "marketCap": 244512604160,
+   "quoteType": "EQUITY",
+   "sector": "Basic Materials",
+   "shortName": "Linde plc"
+  }
+ },
+ "LLY": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Eli Lilly and Company",
+   "marketCap": 1240255561728,
+   "quoteType": "EQUITY",
+   "sector": "Healthcare",
+   "shortName": "Eli Lilly and Company"
+  }
+ },
+ "LMT": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Lockheed Martin Corporation",
+   "marketCap": 139961090048,
+   "quoteType": "EQUITY",
+   "sector": "Industrials",
+   "shortName": "Lockheed Martin Corporation"
+  }
+ },
+ "LOW": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Lowe's Companies, Inc.",
+   "marketCap": 132665401344,
+   "quoteType": "EQUITY",
+   "sector": "Consumer Cyclical",
+   "shortName": "Lowe's Companies, Inc."
+  }
+ },
+ "MA": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Mastercard Incorporated",
+   "marketCap": 581039620096,
+   "quoteType": "EQUITY",
+   "sector": "Financial Services",
+   "shortName": "Mastercard Incorporated"
+  }
+ },
+ "MBGL": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Mobility Global, Inc.",
+   "marketCap": 6952017408,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "Mobility Global Inc."
+  }
+ },
+ "MCD": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "McDonald's Corporation",
+   "marketCap": 199468892160,
+   "quoteType": "EQUITY",
+   "sector": "Consumer Cyclical",
+   "shortName": "McDonald's Corporation"
+  }
+ },
+ "MCK": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "McKesson Corporation",
+   "marketCap": 124192120832,
+   "quoteType": "EQUITY",
+   "sector": "Healthcare",
+   "shortName": "McKesson Corporation"
+  }
+ },
+ "MDIZX": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.021,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.97900003
+   },
+   "overview_category": "Foreign Large Blend",
+   "sector_weightings": {
+    "basic_materials": 0.107,
+    "communication_services": 0.0332,
+    "consumer_cyclical": 0.0621,
+    "consumer_defensive": 0.066599995,
+    "energy": 0.0434,
+    "financial_services": 0.23629999,
+    "healthcare": 0.0849,
+    "industrials": 0.1542,
+    "realestate": 0.0054,
+    "technology": 0.19,
+    "utilities": 0.016900001
+   },
+   "top_holdings": {
+    "MEMJX": 0.16585039,
+    "MGRDX": 0.1494207,
+    "MIDLX": 0.100563005,
+    "MINJX": 0.1513916,
+    "MKVHX": 0.15213661,
+    "MRSKX": 0.2771388
+   }
+  },
+  "info": {
+   "category": null,
+   "country": null,
+   "longName": "MFS Intl Diversification R6",
+   "marketCap": null,
+   "quoteType": "MUTUALFUND",
+   "sector": null,
+   "shortName": "MFS International Diversificati"
+  }
+ },
+ "MDLZ": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Mondelez International, Inc.",
+   "marketCap": 85785862144,
+   "quoteType": "EQUITY",
+   "sector": "Consumer Defensive",
+   "shortName": "Mondelez International, Inc."
+  }
+ },
+ "MDT": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "Ireland",
+   "longName": "Medtronic plc",
+   "marketCap": 122042556416,
+   "quoteType": "EQUITY",
+   "sector": "Healthcare",
+   "shortName": "Medtronic plc."
+  }
+ },
+ "MGA": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "Canada",
+   "longName": "Magna International Inc.",
+   "marketCap": 16198061056,
+   "quoteType": "EQUITY",
+   "sector": "Consumer Cyclical",
+   "shortName": "Magna International, Inc."
+  }
+ },
+ "MGV": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0005,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.00090000004,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9986
+   },
+   "overview_category": "Large Value",
+   "sector_weightings": {
+    "basic_materials": 0.0217,
+    "communication_services": 0.0315,
+    "consumer_cyclical": 0.0405,
+    "consumer_defensive": 0.1167,
+    "energy": 0.0734,
+    "financial_services": 0.2308,
+    "healthcare": 0.1885,
+    "industrials": 0.12149999,
+    "realestate": 0.0098,
+    "technology": 0.1479,
+    "utilities": 0.0178
+   },
+   "top_holdings": {
+    "ABBV": 0.0243519,
+    "BRK-B": 0.0359606,
+    "COST": 0.020978,
+    "CVX": 0.0206578,
+    "JNJ": 0.0307664,
+    "JPM": 0.041867,
+    "MU": 0.0466945,
+    "PG": 0.0175502,
+    "WMT": 0.0252626,
+    "XOM": 0.0362653
+   }
+  },
+  "info": {
+   "category": "Large Value",
+   "country": null,
+   "longName": "Vanguard Morningstar Mega Cap Value ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "Vanguard Morningstar Mega Cap V"
+  }
+ },
+ "MO": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Altria Group, Inc.",
+   "marketCap": 127901663232,
+   "quoteType": "EQUITY",
+   "sector": "Consumer Defensive",
+   "shortName": "Altria Group, Inc."
+  }
+ },
+ "MPC": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Marathon Petroleum Corporation",
+   "marketCap": 97967161344,
+   "quoteType": "EQUITY",
+   "sector": "Energy",
+   "shortName": "Marathon Petroleum Corporation"
+  }
+ },
+ "MRK": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Merck & Co., Inc.",
+   "marketCap": 348388524032,
+   "quoteType": "EQUITY",
+   "sector": "Healthcare",
+   "shortName": "Merck & Company, Inc."
+  }
+ },
+ "MS": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Morgan Stanley",
+   "marketCap": 267092934656,
+   "quoteType": "EQUITY",
+   "sector": "Financial Services",
+   "shortName": "Morgan Stanley"
+  }
+ },
+ "MSFT": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Microsoft Corporation",
+   "marketCap": 3660000002048,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "Microsoft Corporation"
+  }
+ },
+ "MSI": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Motorola Solutions, Inc.",
+   "marketCap": 90078887936,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "Motorola Solutions, Inc."
+  }
+ },
+ "MU": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Micron Technology, Inc.",
+   "marketCap": 734245748736,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "Micron Technology, Inc."
+  }
+ },
+ "NEE": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "NextEra Energy, Inc.",
+   "marketCap": 178166153216,
+   "quoteType": "EQUITY",
+   "sector": "Utilities",
+   "shortName": "NextEra Energy, Inc."
+  }
+ },
+ "NEM": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Newmont Corporation",
+   "marketCap": 111058583552,
+   "quoteType": "EQUITY",
+   "sector": "Basic Materials",
+   "shortName": "Newmont Corporation"
+  }
+ },
+ "NFLX": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Netflix, Inc.",
+   "marketCap": 250198441984,
+   "quoteType": "EQUITY",
+   "sector": "Communication Services",
+   "shortName": "Netflix, Inc."
+  }
+ },
+ "NJR": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "New Jersey Resources Corporation",
+   "marketCap": 5736019968,
+   "quoteType": "EQUITY",
+   "sector": "Utilities",
+   "shortName": "NewJersey Resources Corporation"
+  }
+ },
+ "NOW": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "ServiceNow, Inc.",
+   "marketCap": 96318701568,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "ServiceNow, Inc."
+  }
+ },
+ "NUE": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Nucor Corporation",
+   "marketCap": 57754419200,
+   "quoteType": "EQUITY",
+   "sector": "Basic Materials",
+   "shortName": "Nucor Corporation"
+  }
+ },
+ "NVDA": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "NVIDIA Corporation",
+   "marketCap": 3633882071040,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "NVIDIA Corporation"
+  }
+ },
+ "O": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Realty Income Corporation",
+   "marketCap": 57707106304,
+   "quoteType": "EQUITY",
+   "sector": "Real Estate",
+   "shortName": "Realty Income Corporation"
+  }
+ },
+ "OBSIX": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0312,
+    "convertiblePosition": 0.0,
+    "otherPosition": -0.0072000003,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.976
+   },
+   "overview_category": "Small Growth",
+   "sector_weightings": {
+    "basic_materials": 0.0113,
+    "communication_services": 0.0062,
+    "consumer_cyclical": 0.1176,
+    "consumer_defensive": 0.0042,
+    "energy": 0.0378,
+    "financial_services": 0.0346,
+    "healthcare": 0.1873,
+    "industrials": 0.176,
+    "realestate": 0.0,
+    "technology": 0.425,
+    "utilities": 0.0
+   },
+   "top_holdings": {
+    "AAOI": 0.0558674,
+    "BTSG": 0.025209,
+    "CRDO": 0.0820218,
+    "DOCN": 0.042582404,
+    "HNGE": 0.0214852,
+    "MTSI": 0.0193893,
+    "RMBS": 0.020402,
+    "SITM": 0.027767701,
+    "SN": 0.0268344
+   }
+  },
+  "info": {
+   "category": null,
+   "country": null,
+   "longName": "Oberweis Small-Cap Opportunities Instl",
+   "marketCap": null,
+   "quoteType": "MUTUALFUND",
+   "sector": null,
+   "shortName": "Oberweis Small-Cap Opportunitie"
+  }
+ },
+ "ORCL": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Oracle Corporation",
+   "marketCap": 334000062464,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "Oracle Corporation"
+  }
+ },
+ "ORNYX": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.9448,
+    "cashPosition": 0.0545,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0004,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.00029999999
+   },
+   "overview_category": null,
+   "sector_weightings": {
+    "basic_materials": 0.0,
+    "communication_services": 0.0,
+    "consumer_cyclical": 0.2514,
+    "consumer_defensive": 0.0,
+    "energy": 0.0,
+    "financial_services": 0.0,
+    "healthcare": 0.0,
+    "industrials": 0.7486,
+    "realestate": 0.0,
+    "technology": 0.0,
+    "utilities": 0.0
+   },
+   "top_holdings": {}
+  },
+  "info": {
+   "category": null,
+   "country": null,
+   "longName": "Invesco Rochester Municipal Opps Y",
+   "marketCap": null,
+   "quoteType": "MUTUALFUND",
+   "sector": null,
+   "shortName": "Invesco Rochester Municipal Opp"
+  }
+ },
+ "OUSM": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0017,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9983
+   },
+   "overview_category": "Small Blend",
+   "sector_weightings": {
+    "basic_materials": 0.0081,
+    "communication_services": 0.045900002,
+    "consumer_cyclical": 0.14140001,
+    "consumer_defensive": 0.047199998,
+    "energy": 0.0046,
+    "financial_services": 0.1958,
+    "healthcare": 0.1031,
+    "industrials": 0.2475,
+    "realestate": 0.0,
+    "technology": 0.1743,
+    "utilities": 0.0322
+   },
+   "top_holdings": {
+    "AOS": 0.0216873,
+    "BMI": 0.023136599,
+    "CHE": 0.020234698,
+    "CON": 0.0230213,
+    "DOX": 0.020325799,
+    "EHC": 0.0218985,
+    "HAS": 0.0222583,
+    "LECO": 0.0215211,
+    "NYT": 0.020531299,
+    "SWKS": 0.0203327
+   }
+  },
+  "info": {
+   "category": "Small Blend",
+   "country": null,
+   "longName": "ALPS O'Shares U.S. Small-Cap Quality Dividend ETF Shares",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "ALPS O'Shares U.S. Small-Cap Qu"
+  }
+ },
+ "PANW": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Palo Alto Networks, Inc.",
+   "marketCap": 301109968896,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "Palo Alto Networks, Inc."
+  }
+ },
+ "PAYX": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Paychex, Inc.",
+   "marketCap": 42051973120,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "Paychex, Inc."
+  }
+ },
+ "PEP": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "PepsiCo, Inc.",
+   "marketCap": 197052366848,
+   "quoteType": "EQUITY",
+   "sector": "Consumer Defensive",
+   "shortName": "Pepsico, Inc."
+  }
+ },
+ "PFE": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Pfizer Inc.",
+   "marketCap": 162559836160,
+   "quoteType": "EQUITY",
+   "sector": "Healthcare",
+   "shortName": "Pfizer, Inc."
+  }
+ },
+ "PG": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "The Procter & Gamble Company",
+   "marketCap": 400651976704,
+   "quoteType": "EQUITY",
+   "sector": "Consumer Defensive",
+   "shortName": "Procter & Gamble Company (The)"
+  }
+ },
+ "PGR": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "The Progressive Corporation",
+   "marketCap": 138151165952,
+   "quoteType": "EQUITY",
+   "sector": "Financial Services",
+   "shortName": "Progressive Corporation (The)"
+  }
+ },
+ "PH": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Parker-Hannifin Corporation",
+   "marketCap": 115045670912,
+   "quoteType": "EQUITY",
+   "sector": "Industrials",
+   "shortName": "Parker-Hannifin Corporation"
+  }
+ },
+ "PIMIX": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 1.5825,
+    "cashPosition": -0.5834,
+    "convertiblePosition": 0.0001,
+    "otherPosition": -0.0027,
+    "preferredPosition": 0.0002,
+    "stockPosition": 0.0032
+   },
+   "overview_category": "Multisector Bond",
+   "sector_weightings": {
+    "basic_materials": 0.0,
+    "communication_services": 0.26319999,
+    "consumer_cyclical": 0.0,
+    "consumer_defensive": 0.0,
+    "energy": 0.0,
+    "financial_services": 0.020399999,
+    "healthcare": 0.0,
+    "industrials": 0.0,
+    "realestate": 0.4123,
+    "technology": 0.3042,
+    "utilities": 0.0
+   },
+   "top_holdings": {}
+  },
+  "info": {
+   "category": null,
+   "country": null,
+   "longName": "PIMCO Income Instl",
+   "marketCap": null,
+   "quoteType": "MUTUALFUND",
+   "sector": null,
+   "shortName": "PIMCO Income Fund Institutional"
+  }
+ },
+ "PKW": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0013,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9987
+   },
+   "overview_category": "Mid-Cap Value",
+   "sector_weightings": {
+    "basic_materials": 0.010199999,
+    "communication_services": 0.017,
+    "consumer_cyclical": 0.120799996,
+    "consumer_defensive": 0.0294,
+    "energy": 0.1029,
+    "financial_services": 0.3789,
+    "healthcare": 0.0851,
+    "industrials": 0.0885,
+    "realestate": 0.0037,
+    "technology": 0.16350001,
+    "utilities": 0.0
+   },
+   "top_holdings": {
+    "ADBE": 0.0314959,
+    "BAC": 0.0399922,
+    "C": 0.0399206,
+    "CRM": 0.0587702,
+    "JCI": 0.0307781,
+    "MPC": 0.039217997,
+    "SCHW": 0.0434805,
+    "TRV": 0.0266742,
+    "VLO": 0.0358538,
+    "WFC": 0.0459833
+   }
+  },
+  "info": {
+   "category": "Mid-Cap Value",
+   "country": null,
+   "longName": "Invesco BuyBack Achievers ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "Invesco BuyBack Achievers ETF"
+  }
+ },
+ "PLD": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Prologis, Inc.",
+   "marketCap": 123429797888,
+   "quoteType": "EQUITY",
+   "sector": "Real Estate",
+   "shortName": "Prologis, Inc."
+  }
+ },
+ "PLSRX": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.9573,
+    "cashPosition": 0.0208,
+    "convertiblePosition": 0.0023999999,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0195,
+    "stockPosition": 0.0
+   },
+   "overview_category": "Multisector Bond",
+   "sector_weightings": {
+    "basic_materials": 0.0,
+    "communication_services": 0.0,
+    "consumer_cyclical": 0.4663,
+    "consumer_defensive": 0.0,
+    "energy": 0.0,
+    "financial_services": 0.2698,
+    "healthcare": 0.0,
+    "industrials": 0.26389998,
+    "realestate": 0.0,
+    "technology": 0.0,
+    "utilities": 0.0
+   },
+   "top_holdings": {}
+  },
+  "info": {
+   "category": null,
+   "country": null,
+   "longName": "Aristotle Strategic Income I",
+   "marketCap": null,
+   "quoteType": "MUTUALFUND",
+   "sector": null,
+   "shortName": "Pacific Funds Strategic Income "
+  }
+ },
+ "PLTR": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Palantir Technologies Inc.",
+   "marketCap": 414843207680,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "Palantir Technologies Inc."
+  }
+ },
+ "PM": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Philip Morris International Inc.",
+   "marketCap": 292715528192,
+   "quoteType": "EQUITY",
+   "sector": "Consumer Defensive",
+   "shortName": "Philip Morris International Inc"
+  }
+ },
+ "PPG": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "PPG Industries, Inc.",
+   "marketCap": 27585990656,
+   "quoteType": "EQUITY",
+   "sector": "Basic Materials",
+   "shortName": "PPG Industries, Inc."
+  }
+ },
+ "PSX": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Phillips 66",
+   "marketCap": 94444314624,
+   "quoteType": "EQUITY",
+   "sector": "Energy",
+   "shortName": "Phillips 66"
+  }
+ },
+ "PWCDF": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "Canada",
+   "longName": "Power Corporation of Canada",
+   "marketCap": 41348374528,
+   "quoteType": "EQUITY",
+   "sector": "Financial Services",
+   "shortName": "Power Corp. of Canada"
+  }
+ },
+ "QCOM": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "QUALCOMM Incorporated",
+   "marketCap": 191818907648,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "QUALCOMM Incorporated"
+  }
+ },
+ "QDSRX": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.095,
+    "cashPosition": 0.3423,
+    "convertiblePosition": 0.0392,
+    "otherPosition": 0.3522,
+    "preferredPosition": -0.0004,
+    "stockPosition": 0.1717
+   },
+   "overview_category": "Multistrategy",
+   "sector_weightings": {
+    "basic_materials": 0.061100002,
+    "communication_services": 0.0475,
+    "consumer_cyclical": 0.1466,
+    "consumer_defensive": 0.065,
+    "energy": 0.0622,
+    "financial_services": 0.1733,
+    "healthcare": 0.078,
+    "industrials": 0.1716,
+    "realestate": 0.0153,
+    "technology": 0.1468,
+    "utilities": 0.0326
+   },
+   "top_holdings": {
+    "AQRRX": 0.2965517,
+    "QDARX": 0.1282897,
+    "QGMRX": 0.119827405,
+    "QMHRX": 0.13157779,
+    "QMNRX": 0.17678341,
+    "QSPRX": 0.1282496
+   }
+  },
+  "info": {
+   "category": null,
+   "country": null,
+   "longName": "AQR Diversifying Strategies R6",
+   "marketCap": null,
+   "quoteType": "MUTUALFUND",
+   "sector": null,
+   "shortName": "AQR Diversifying Strategies Fun"
+  }
+ },
+ "QLERX": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.1142,
+    "cashPosition": 0.5533,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.24149999,
+    "preferredPosition": 0.0007,
+    "stockPosition": 0.09020001
+   },
+   "overview_category": null,
+   "sector_weightings": {
+    "basic_materials": 0.051,
+    "communication_services": 0.0438,
+    "consumer_cyclical": 0.1299,
+    "consumer_defensive": 0.051599998,
+    "energy": 0.05,
+    "financial_services": 0.1736,
+    "healthcare": 0.0848,
+    "industrials": 0.19569999,
+    "realestate": 0.029000001,
+    "technology": 0.1466,
+    "utilities": 0.044
+   },
+   "top_holdings": {}
+  },
+  "info": {
+   "category": null,
+   "country": null,
+   "longName": "AQR Long-Short Equity R6",
+   "marketCap": null,
+   "quoteType": "MUTUALFUND",
+   "sector": null,
+   "shortName": "AQR Long-Short Equity Fund - Cl"
+  }
+ },
+ "QPTRQ": null,
+ "ROP": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Roper Technologies, Inc.",
+   "marketCap": 47978201088,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "Roper Technologies, Inc."
+  }
+ },
+ "RTX": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "RTX Corporation",
+   "marketCap": 267836948480,
+   "quoteType": "EQUITY",
+   "sector": "Industrials",
+   "shortName": "RTX Corporation"
+  }
+ },
+ "SBUX": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Starbucks Corporation",
+   "marketCap": 124042878976,
+   "quoteType": "EQUITY",
+   "sector": "Consumer Cyclical",
+   "shortName": "Starbucks Corporation"
+  }
+ },
+ "SCHF": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0031,
+    "cashPosition": 0.002,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0011,
+    "preferredPosition": 0.0001,
+    "stockPosition": 0.9936
+   },
+   "overview_category": "Foreign Large Blend",
+   "sector_weightings": {
+    "basic_materials": 0.0677,
+    "communication_services": 0.0358,
+    "consumer_cyclical": 0.0704,
+    "consumer_defensive": 0.060900003,
+    "energy": 0.056799997,
+    "financial_services": 0.2532,
+    "healthcare": 0.0767,
+    "industrials": 0.1703,
+    "realestate": 0.0189,
+    "technology": 0.15609999,
+    "utilities": 0.0332
+   },
+   "top_holdings": {
+    "000660.KQ": 0.0210206,
+    "005930.KQ": 0.0268397,
+    "ASML.AS": 0.0209674,
+    "AZN.L": 0.0096589,
+    "HSBA.L": 0.0101385,
+    "NESN.SW": 0.0091505,
+    "NOVN.SW": 0.0104739,
+    "RY": 0.0098314,
+    "SHEL.L": 0.0109084
+   }
+  },
+  "info": {
+   "category": "Foreign Large Blend",
+   "country": null,
+   "longName": "Schwab International Equity ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "Schwab International Equity ETF"
+  }
+ },
+ "SCHW": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "The Charles Schwab Corporation",
+   "marketCap": 162348285952,
+   "quoteType": "EQUITY",
+   "sector": "Financial Services",
+   "shortName": "Charles Schwab Corporation (The"
+  }
+ },
+ "SDVY": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0014,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9987
+   },
+   "overview_category": "Small Value",
+   "sector_weightings": {
+    "basic_materials": 0.0422,
+    "communication_services": 0.0308,
+    "consumer_cyclical": 0.0937,
+    "consumer_defensive": 0.048800003,
+    "energy": 0.0324,
+    "financial_services": 0.3443,
+    "healthcare": 0.0356,
+    "industrials": 0.2697,
+    "realestate": 0.0023999999,
+    "technology": 0.1001,
+    "utilities": 0.0
+   },
+   "top_holdings": {
+    "AIZ": 0.010113699,
+    "EWBC": 0.009734,
+    "FBP": 0.0099122,
+    "IPAR": 0.0100872,
+    "NHC": 0.0105222,
+    "OFG": 0.0098373005,
+    "RGA": 0.0105654,
+    "THG": 0.0103301,
+    "VRSN": 0.0099522,
+    "WSM": 0.0108392
+   }
+  },
+  "info": {
+   "category": "Small Value",
+   "country": null,
+   "longName": "First Trust SMID Cap Rising Dividend Achievers ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "First Trust SMID Cap Rising Div"
+  }
+ },
+ "SGOV": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 1.0,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.0
+   },
+   "overview_category": "Ultrashort Bond",
+   "sector_weightings": {},
+   "top_holdings": {}
+  },
+  "info": {
+   "category": "Ultrashort Bond",
+   "country": null,
+   "longName": "iShares 0-3 Month Treasury Bond ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "iShares 0-3 Month Treasury Bond"
+  }
+ },
+ "SHW": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "The Sherwin-Williams Company",
+   "marketCap": 87754448896,
+   "quoteType": "EQUITY",
+   "sector": "Basic Materials",
+   "shortName": "Sherwin-Williams Company (The)"
+  }
+ },
+ "SO": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "The Southern Company",
+   "marketCap": 110651367424,
+   "quoteType": "EQUITY",
+   "sector": "Utilities",
+   "shortName": "Southern Company (The)"
+  }
+ },
+ "SPGI": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "S&P Global Inc.",
+   "marketCap": 133713469440,
+   "quoteType": "EQUITY",
+   "sector": "Financial Services",
+   "shortName": "S&P Global Inc."
+  }
+ },
+ "SPHQ": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0004,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9996
+   },
+   "overview_category": "Large Blend",
+   "sector_weightings": {
+    "basic_materials": 0.024300002,
+    "communication_services": 0.0454,
+    "consumer_cyclical": 0.0588,
+    "consumer_defensive": 0.0896,
+    "energy": 0.0150999995,
+    "financial_services": 0.19610001,
+    "healthcare": 0.0388,
+    "industrials": 0.1707,
+    "realestate": 0.0,
+    "technology": 0.36110002,
+    "utilities": 0.0
+   },
+   "top_holdings": {
+    "AAPL": 0.0599298,
+    "COST": 0.043798998,
+    "CSCO": 0.0346774,
+    "GE": 0.034167398,
+    "GEV": 0.0369156,
+    "LRCX": 0.0333929,
+    "MA": 0.0661453,
+    "NFLX": 0.033136,
+    "PG": 0.0328179,
+    "V": 0.0649335
+   }
+  },
+  "info": {
+   "category": "Large Blend",
+   "country": null,
+   "longName": "Invesco S&P 500 Quality ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "Invesco S&P 500 Quality ETF"
+  }
+ },
+ "STX": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "Singapore",
+   "longName": "Seagate Technology Holdings plc",
+   "marketCap": 116998111232,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "Seagate Technology Holdings PLC"
+  }
+ },
+ "SYK": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Stryker Corporation",
+   "marketCap": 127253577728,
+   "quoteType": "EQUITY",
+   "sector": "Healthcare",
+   "shortName": "Stryker Corporation"
+  }
+ },
+ "THO": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "THOR Industries, Inc.",
+   "marketCap": 4119991296,
+   "quoteType": "EQUITY",
+   "sector": "Consumer Cyclical",
+   "shortName": "Thor Industries, Inc."
+  }
+ },
+ "TJX": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "The TJX Companies, Inc.",
+   "marketCap": 158143266816,
+   "quoteType": "EQUITY",
+   "sector": "Consumer Cyclical",
+   "shortName": "TJX Companies, Inc. (The)"
+  }
+ },
+ "TMO": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Thermo Fisher Scientific Inc.",
+   "marketCap": 253077159936,
+   "quoteType": "EQUITY",
+   "sector": "Healthcare",
+   "shortName": "Thermo Fisher Scientific Inc"
+  }
+ },
+ "TROIX": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0082,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0067000003,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.98510003
+   },
+   "overview_category": "Foreign Large Blend",
+   "sector_weightings": {
+    "basic_materials": 0.0531,
+    "communication_services": 0.056399997,
+    "consumer_cyclical": 0.060500003,
+    "consumer_defensive": 0.0683,
+    "energy": 0.056199998,
+    "financial_services": 0.25120002,
+    "healthcare": 0.09810001,
+    "industrials": 0.18,
+    "realestate": 0.0109,
+    "technology": 0.13430001,
+    "utilities": 0.031
+   },
+   "top_holdings": {
+    "2330.TW": 0.0188054,
+    "6098.T": 0.016639,
+    "8306.T": 0.0165358,
+    "ASML.AS": 0.034995798,
+    "AZN.L": 0.0177718,
+    "SAN.MC": 0.0140969,
+    "SHEL": 0.0185409,
+    "SIE.DE": 0.0208953,
+    "TTE.PA": 0.0174507,
+    "ULVR.L": 0.020383101
+   }
+  },
+  "info": {
+   "category": null,
+   "country": null,
+   "longName": "T. Rowe Price Overseas Stock I",
+   "marketCap": null,
+   "quoteType": "MUTUALFUND",
+   "sector": null,
+   "shortName": "T. Rowe Price Overseas Stock Fu"
+  }
+ },
+ "TSCO": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Tractor Supply Company",
+   "marketCap": 20748132352,
+   "quoteType": "EQUITY",
+   "sector": "Consumer Cyclical",
+   "shortName": "Tractor Supply Company"
+  }
+ },
+ "TSLA": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Tesla, Inc.",
+   "marketCap": 1581103185920,
+   "quoteType": "EQUITY",
+   "sector": "Consumer Cyclical",
+   "shortName": "Tesla, Inc."
+  }
+ },
+ "TSN": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Tyson Foods, Inc.",
+   "marketCap": 21774307328,
+   "quoteType": "EQUITY",
+   "sector": "Consumer Defensive",
+   "shortName": "Tyson Foods, Inc."
+  }
+ },
+ "TT": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "Ireland",
+   "longName": "Trane Technologies plc",
+   "marketCap": 88899969024,
+   "quoteType": "EQUITY",
+   "sector": "Industrials",
+   "shortName": "Trane Technologies plc"
+  }
+ },
+ "TXN": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Texas Instruments Incorporated",
+   "marketCap": 257546158080,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "Texas Instruments Incorporated"
+  }
+ },
+ "UBER": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Uber Technologies, Inc.",
+   "marketCap": 136051662848,
+   "quoteType": "EQUITY",
+   "sector": "Technology",
+   "shortName": "Uber Technologies, Inc."
+  }
+ },
+ "UNH": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "UnitedHealth Group Incorporated",
+   "marketCap": 314871316480,
+   "quoteType": "EQUITY",
+   "sector": "Healthcare",
+   "shortName": "UnitedHealth Group Incorporated"
+  }
+ },
+ "UNP": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Union Pacific Corporation",
+   "marketCap": 177021272064,
+   "quoteType": "EQUITY",
+   "sector": "Industrials",
+   "shortName": "Union Pacific Corporation"
+  }
+ },
+ "V": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Visa Inc.",
+   "marketCap": 801473101824,
+   "quoteType": "EQUITY",
+   "sector": "Financial Services",
+   "shortName": "Visa Inc."
+  }
+ },
+ "VB": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.014199999,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.00029999999,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9854
+   },
+   "overview_category": "Small Blend",
+   "sector_weightings": {
+    "basic_materials": 0.044499997,
+    "communication_services": 0.0295,
+    "consumer_cyclical": 0.1179,
+    "consumer_defensive": 0.0353,
+    "energy": 0.0477,
+    "financial_services": 0.1246,
+    "healthcare": 0.1443,
+    "industrials": 0.1711,
+    "realestate": 0.076,
+    "technology": 0.1753,
+    "utilities": 0.033800002
+   },
+   "top_holdings": {
+    "ATO": 0.0036111998,
+    "EME": 0.0037151,
+    "ILMN": 0.0044167,
+    "MRNA": 0.0049371,
+    "NTRA": 0.0070318,
+    "OKTA": 0.0043138997,
+    "P": 0.0049699,
+    "RVMD": 0.0048282,
+    "TWLO": 0.0039027,
+    "WSM": 0.0036892
+   }
+  },
+  "info": {
+   "category": "Small Blend",
+   "country": null,
+   "longName": "Vanguard Morningstar Small-Cap ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "Vanguard Morningstar Small-Cap "
+  }
+ },
+ "VGIT": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.9972,
+    "cashPosition": 0.0028,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.0
+   },
+   "overview_category": "Intermediate Government",
+   "sector_weightings": {},
+   "top_holdings": {}
+  },
+  "info": {
+   "category": "Intermediate Government",
+   "country": null,
+   "longName": "Vanguard Intermediate-Term Treasury Index Fund ETF Shares",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "Vanguard Intermediate-Term Trea"
+  }
+ },
+ "VIOG": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.006,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0016,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9924
+   },
+   "overview_category": "Small Growth",
+   "sector_weightings": {
+    "basic_materials": 0.030299999,
+    "communication_services": 0.027,
+    "consumer_cyclical": 0.1109,
+    "consumer_defensive": 0.0345,
+    "energy": 0.051999997,
+    "financial_services": 0.1428,
+    "healthcare": 0.16430001,
+    "industrials": 0.1758,
+    "realestate": 0.0717,
+    "technology": 0.1735,
+    "utilities": 0.0171
+   },
+   "top_holdings": {
+    "ALKS": 0.0091543,
+    "AWI": 0.0084606,
+    "ETSY": 0.0091387,
+    "FSS": 0.0082772,
+    "GKOS": 0.011638,
+    "PTGX": 0.011280299,
+    "RHP": 0.0109387,
+    "TGTX": 0.0104444,
+    "VSAT": 0.0127692,
+    "ZWS": 0.007959
+   }
+  },
+  "info": {
+   "category": "Small Growth",
+   "country": null,
+   "longName": "Vanguard S&P Small-Cap 600 Growth Index Fund ETF Shares",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "Vanguard S&P Small-Cap 600 Grow"
+  }
+ },
+ "VLO": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Valero Energy Corporation",
+   "marketCap": 91861745664,
+   "quoteType": "EQUITY",
+   "sector": "Energy",
+   "shortName": "Valero Energy Corporation"
+  }
+ },
+ "VO": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0013,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0004,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9984
+   },
+   "overview_category": "Mid-Cap Blend",
+   "sector_weightings": {
+    "basic_materials": 0.0383,
+    "communication_services": 0.0128999995,
+    "consumer_cyclical": 0.0911,
+    "consumer_defensive": 0.0509,
+    "energy": 0.093100004,
+    "financial_services": 0.14729999,
+    "healthcare": 0.0958,
+    "industrials": 0.18110001,
+    "realestate": 0.05,
+    "technology": 0.1577,
+    "utilities": 0.08180001
+   },
+   "top_holdings": {
+    "CEG": 0.008468401,
+    "HLT": 0.0077027,
+    "MPC": 0.011975501,
+    "MSI": 0.0077999,
+    "NET": 0.0086835,
+    "PSX": 0.0108215,
+    "PWR": 0.0089486,
+    "SLB": 0.0076478,
+    "VLO": 0.0110341,
+    "VRT": 0.0085829
+   }
+  },
+  "info": {
+   "category": "Mid-Cap Blend",
+   "country": null,
+   "longName": "Vanguard Morningstar Mid-Cap ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "Vanguard Morningstar Mid-Cap ET"
+  }
+ },
+ "VOD": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United Kingdom",
+   "longName": "Vodafone Group Public Limited Company",
+   "marketCap": 31509350400,
+   "quoteType": "EQUITY",
+   "sector": "Communication Services",
+   "shortName": "Vodafone Group Plc"
+  }
+ },
+ "VOO": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0007,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0005,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9989
+   },
+   "overview_category": "Large Blend",
+   "sector_weightings": {
+    "basic_materials": 0.0159,
+    "communication_services": 0.0842,
+    "consumer_cyclical": 0.092,
+    "consumer_defensive": 0.048800003,
+    "energy": 0.039100002,
+    "financial_services": 0.119899996,
+    "healthcare": 0.1026,
+    "industrials": 0.0761,
+    "realestate": 0.018,
+    "technology": 0.3825,
+    "utilities": 0.0209
+   },
+   "top_holdings": {
+    "AAPL": 0.076998904,
+    "AMZN": 0.036117002,
+    "AVGO": 0.0237499,
+    "GOOG": 0.020211302,
+    "GOOGL": 0.0251731,
+    "LLY": 0.0173647,
+    "META": 0.0207613,
+    "MSFT": 0.0593303,
+    "NVDA": 0.0758156,
+    "TSLA": 0.0172499
+   }
+  },
+  "info": {
+   "category": "Large Blend",
+   "country": null,
+   "longName": "Vanguard S&P 500 ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "Vanguard S&P 500 ETF"
+  }
+ },
+ "VRTX": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Vertex Pharmaceuticals Incorporated",
+   "marketCap": 135533641728,
+   "quoteType": "EQUITY",
+   "sector": "Healthcare",
+   "shortName": "Vertex Pharmaceuticals Incorpor"
+  }
+ },
+ "VTEB": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.9892,
+    "cashPosition": 0.0107,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.0001
+   },
+   "overview_category": "Muni National Interm",
+   "sector_weightings": {},
+   "top_holdings": {}
+  },
+  "info": {
+   "category": "Muni National Interm",
+   "country": null,
+   "longName": "Vanguard Tax-Exempt Bond Index Fund ETF Shares",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "Vanguard Tax-Exempt Bond ETF"
+  }
+ },
+ "VTI": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0036000002,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0002,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9962
+   },
+   "overview_category": "Large Blend",
+   "sector_weightings": {
+    "basic_materials": 0.0183,
+    "communication_services": 0.078600004,
+    "consumer_cyclical": 0.0916,
+    "consumer_defensive": 0.0468,
+    "energy": 0.040799998,
+    "financial_services": 0.123500004,
+    "healthcare": 0.1093,
+    "industrials": 0.0885,
+    "realestate": 0.0226,
+    "technology": 0.35900003,
+    "utilities": 0.0209
+   },
+   "top_holdings": {
+    "AAPL": 0.0691479,
+    "AMZN": 0.0320784,
+    "AVGO": 0.021328699,
+    "GOOG": 0.017934099,
+    "GOOGL": 0.0226121,
+    "LLY": 0.0165112,
+    "META": 0.018645,
+    "MSFT": 0.053281397,
+    "NVDA": 0.0644133,
+    "TSLA": 0.0155022
+   }
+  },
+  "info": {
+   "category": "Large Blend",
+   "country": null,
+   "longName": "Vanguard Morningstar Total Stock Market ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "Vanguard Morningstar Total Stoc"
+  }
+ },
+ "VTIP": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.92370003,
+    "cashPosition": 0.0763,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.0
+   },
+   "overview_category": "Short-Term Inflation-Protected Bond",
+   "sector_weightings": {},
+   "top_holdings": {}
+  },
+  "info": {
+   "category": "Short-Term Inflation-Protected Bond",
+   "country": null,
+   "longName": "Vanguard Short-Term Inflation-Protected Securities Index Fund ETF Shares",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "Vanguard Short-Term Inflation-P"
+  }
+ },
+ "VV": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0011999999,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0011999999,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9976
+   },
+   "overview_category": "Large Blend",
+   "sector_weightings": {
+    "basic_materials": 0.0148,
+    "communication_services": 0.0855,
+    "consumer_cyclical": 0.0888,
+    "consumer_defensive": 0.048600003,
+    "energy": 0.0399,
+    "financial_services": 0.12149999,
+    "healthcare": 0.1025,
+    "industrials": 0.078,
+    "realestate": 0.015700001,
+    "technology": 0.38549998,
+    "utilities": 0.0194
+   },
+   "top_holdings": {
+    "AAPL": 0.078895405,
+    "AMZN": 0.0365999,
+    "AVGO": 0.024335,
+    "GOOG": 0.0205015,
+    "GOOGL": 0.0257598,
+    "LLY": 0.0188388,
+    "META": 0.0212727,
+    "MSFT": 0.0607916,
+    "NVDA": 0.0734938,
+    "TSLA": 0.0176899
+   }
+  },
+  "info": {
+   "category": "Large Blend",
+   "country": null,
+   "longName": "Vanguard Morningstar Large-Cap ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "Vanguard Morningstar Large-Cap "
+  }
+ },
+ "VWO": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0418,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0036000002,
+    "preferredPosition": 0.0002,
+    "stockPosition": 0.9543
+   },
+   "overview_category": "Diversified Emerging Mkts",
+   "sector_weightings": {
+    "basic_materials": 0.069,
+    "communication_services": 0.0652,
+    "consumer_cyclical": 0.0954,
+    "consumer_defensive": 0.0344,
+    "energy": 0.0438,
+    "financial_services": 0.2047,
+    "healthcare": 0.041300002,
+    "industrials": 0.0736,
+    "realestate": 0.0222,
+    "technology": 0.3236,
+    "utilities": 0.026700001
+   },
+   "top_holdings": {
+    "00939": 0.0102071,
+    "01398": 0.0071446,
+    "0700.HK": 0.0270003,
+    "2317.TW": 0.0080003,
+    "2330.TW": 0.1532611,
+    "2454.TW": 0.015271,
+    "9988.HK": 0.020524198,
+    "HDFCBANK.NS": 0.0073905997,
+    "ICICIBANK.NS": 0.0069274004,
+    "RELIANCE.NS": 0.0072975997
+   }
+  },
+  "info": {
+   "category": "Diversified Emerging Mkts",
+   "country": null,
+   "longName": "Vanguard FTSE Emerging Markets Index Fund ETF Shares",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "Vanguard FTSE Emerging Markets "
+  }
+ },
+ "VXF": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.023,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.00029999999,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9767
+   },
+   "overview_category": "Mid-Cap Blend",
+   "sector_weightings": {
+    "basic_materials": 0.0397,
+    "communication_services": 0.0286,
+    "consumer_cyclical": 0.091000006,
+    "consumer_defensive": 0.028299998,
+    "energy": 0.0545,
+    "financial_services": 0.1481,
+    "healthcare": 0.1537,
+    "industrials": 0.1849,
+    "realestate": 0.0574,
+    "technology": 0.19549999,
+    "utilities": 0.0183
+   },
+   "top_holdings": {
+    "ALAB": 0.0049369,
+    "LNG": 0.008338099,
+    "MSTR": 0.005816,
+    "NET": 0.0110686,
+    "NTRA": 0.0072986,
+    "OKTA": 0.0042276997,
+    "RVMD": 0.0047608,
+    "SNOW": 0.012966501,
+    "SPCX": 0.0226341,
+    "SUNB": 0.0041862
+   }
+  },
+  "info": {
+   "category": "Mid-Cap Blend",
+   "country": null,
+   "longName": "Vanguard Extended Market Index Fund ETF Shares",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "Vanguard Extended Market ETF"
+  }
+ },
+ "VXUS": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0229,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0026,
+    "preferredPosition": 0.0001,
+    "stockPosition": 0.97440004
+   },
+   "overview_category": "Foreign Large Blend",
+   "sector_weightings": {
+    "basic_materials": 0.0692,
+    "communication_services": 0.0432,
+    "consumer_cyclical": 0.078600004,
+    "consumer_defensive": 0.0512,
+    "energy": 0.0533,
+    "financial_services": 0.2332,
+    "healthcare": 0.0756,
+    "industrials": 0.148,
+    "realestate": 0.0238,
+    "technology": 0.1935,
+    "utilities": 0.030299999
+   },
+   "top_holdings": {
+    "000660.KQ": 0.0135306,
+    "005930.KQ": 0.0175011,
+    "0700.HK": 0.0070858,
+    "2330.TW": 0.040242802,
+    "ASML.AS": 0.0140685,
+    "HSBA.L": 0.0068008,
+    "NOVN.SW": 0.0069728,
+    "ROP.SW": 0.0079665,
+    "RY": 0.0065934,
+    "SHEL.L": 0.0073229005
+   }
+  },
+  "info": {
+   "category": "Foreign Large Blend",
+   "country": null,
+   "longName": "Vanguard Total International Stock Index Fund ETF Shares",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "Vanguard Total International St"
+  }
+ },
+ "VZ": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Verizon Communications Inc.",
+   "marketCap": 197034213376,
+   "quoteType": "EQUITY",
+   "sector": "Communication Services",
+   "shortName": "Verizon Communications Inc."
+  }
+ },
+ "WAT": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Waters Corporation",
+   "marketCap": 90578468864,
+   "quoteType": "EQUITY",
+   "sector": "Healthcare",
+   "shortName": "Waters Corporation"
+  }
+ },
+ "WEC": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "WEC Energy Group, Inc.",
+   "marketCap": 39176404992,
+   "quoteType": "EQUITY",
+   "sector": "Utilities",
+   "shortName": "WEC Energy Group, Inc."
+  }
+ },
+ "WELL": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Welltower Inc.",
+   "marketCap": 183175053312,
+   "quoteType": "EQUITY",
+   "sector": "Real Estate",
+   "shortName": "Welltower Inc."
+  }
+ },
+ "WFC": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Wells Fargo & Company",
+   "marketCap": 246992240640,
+   "quoteType": "EQUITY",
+   "sector": "Financial Services",
+   "shortName": "Wells Fargo & Company"
+  }
+ },
+ "WM": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Waste Management, Inc.",
+   "marketCap": 98013028352,
+   "quoteType": "EQUITY",
+   "sector": "Industrials",
+   "shortName": "Waste Management, Inc."
+  }
+ },
+ "WMPXX": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": null,
+   "longName": "Allspring Funds Trust - Allspring Money Market Fund",
+   "marketCap": null,
+   "quoteType": "MONEYMARKET",
+   "sector": null,
+   "shortName": "Allspring Money Market Fund - P"
+  }
+ },
+ "WMT": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Walmart Inc.",
+   "marketCap": 1059459104768,
+   "quoteType": "EQUITY",
+   "sector": "Consumer Defensive",
+   "shortName": "Walmart Inc."
+  }
+ },
+ "WRB": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "W. R. Berkley Corporation",
+   "marketCap": 29464915968,
+   "quoteType": "EQUITY",
+   "sector": "Financial Services",
+   "shortName": "W.R. Berkley Corporation"
+  }
+ },
+ "XMHQ": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0011999999,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9987
+   },
+   "overview_category": "Mid-Cap Blend",
+   "sector_weightings": {
+    "basic_materials": 0.014400001,
+    "communication_services": 0.015,
+    "consumer_cyclical": 0.108100004,
+    "consumer_defensive": 0.0078,
+    "energy": 0.081,
+    "financial_services": 0.16549999,
+    "healthcare": 0.1505,
+    "industrials": 0.275,
+    "realestate": 0.0,
+    "technology": 0.18270001,
+    "utilities": 0.0
+   },
+   "top_holdings": {
+    "CSL": 0.024644,
+    "CW": 0.0226929,
+    "DOCU": 0.0237006,
+    "EVR": 0.0216958,
+    "EXEL": 0.0379602,
+    "FTI": 0.0426622,
+    "MANH": 0.0389118,
+    "MEDP": 0.038034,
+    "NVT": 0.0257532,
+    "UTHR": 0.0314319
+   }
+  },
+  "info": {
+   "category": "Mid-Cap Blend",
+   "country": null,
+   "longName": "Invesco S&P MidCap Quality ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "Invesco S&P MidCap Quality ETF"
+  }
+ },
+ "XMMO": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0005,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9995
+   },
+   "overview_category": "Mid-Cap Blend",
+   "sector_weightings": {
+    "basic_materials": 0.0324,
+    "communication_services": 0.0089,
+    "consumer_cyclical": 0.040999997,
+    "consumer_defensive": 0.0241,
+    "energy": 0.1498,
+    "financial_services": 0.0669,
+    "healthcare": 0.1693,
+    "industrials": 0.2047,
+    "realestate": 0.09020001,
+    "technology": 0.2034,
+    "utilities": 0.0095999995
+   },
+   "top_holdings": {
+    "ATI": 0.037698198,
+    "DINO": 0.028839,
+    "FTI": 0.0438674,
+    "JAZZ": 0.0232473,
+    "MKSI": 0.024376199,
+    "NVT": 0.023571601,
+    "ROIV": 0.039221898,
+    "RS": 0.022418,
+    "SNX": 0.0250111,
+    "UTHR": 0.026833301
+   }
+  },
+  "info": {
+   "category": "Mid-Cap Blend",
+   "country": null,
+   "longName": "Invesco S&P MidCap Momentum ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "Invesco S&P MidCap Momentum ETF"
+  }
+ },
+ "XPMSX": {
+  "fund": {
+   "asset_classes": {},
+   "overview_category": null,
+   "sector_weightings": {},
+   "top_holdings": {}
+  },
+  "info": {
+   "category": null,
+   "country": null,
+   "longName": "StepStone Private Markets",
+   "marketCap": null,
+   "quoteType": "MUTUALFUND",
+   "sector": null,
+   "shortName": "Conversus StepStone Private Mar"
+  }
+ },
+ "XSMO": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0007,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9993
+   },
+   "overview_category": "Small Blend",
+   "sector_weightings": {
+    "basic_materials": 0.0273,
+    "communication_services": 0.031600002,
+    "consumer_cyclical": 0.069299996,
+    "consumer_defensive": 0.042600002,
+    "energy": 0.091000006,
+    "financial_services": 0.1534,
+    "healthcare": 0.21290001,
+    "industrials": 0.0622,
+    "realestate": 0.1357,
+    "technology": 0.174,
+    "utilities": 0.0
+   },
+   "top_holdings": {
+    "ALKS": 0.017072901,
+    "GKOS": 0.027657298,
+    "INSW": 0.0193609,
+    "LGND": 0.0219246,
+    "MATX": 0.0179904,
+    "MSGK": 0.0179626,
+    "PTGX": 0.029329902,
+    "RHP": 0.0196267,
+    "VSAT": 0.044102103,
+    "VSXY": 0.0319253
+   }
+  },
+  "info": {
+   "category": "Small Blend",
+   "country": null,
+   "longName": "Invesco S&P SmallCap Momentum ETF",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "Invesco S&P SmallCap Momentum E"
+  }
+ },
+ "XYL": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Xylem Inc.",
+   "marketCap": 21984014336,
+   "quoteType": "EQUITY",
+   "sector": "Industrials",
+   "shortName": "Xylem Inc."
+  }
+ },
+ "ZTS": {
+  "fund": null,
+  "info": {
+   "category": null,
+   "country": "United States",
+   "longName": "Zoetis Inc.",
+   "marketCap": 33500766208,
+   "quoteType": "EQUITY",
+   "sector": "Healthcare",
+   "shortName": "Zoetis Inc."
+  }
+ }
+}

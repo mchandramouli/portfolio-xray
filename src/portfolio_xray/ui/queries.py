@@ -1,0 +1,210 @@
+"""Read-only queries for the UI. All UI SQL lives here; nothing in this module writes."""
+
+from __future__ import annotations
+
+import sqlite3
+from dataclasses import dataclass
+from datetime import date, timedelta
+from pathlib import Path
+
+import pandas as pd
+
+LEVELS = [
+    "asset_class", "region", "cap", "style", "sector", "underlying_name", "source_holding",
+]  # fmt: skip
+LEVEL_LABELS = {
+    "asset_class": "Asset class", "region": "Region", "cap": "Cap", "style": "Style",
+    "sector": "Sector", "underlying_name": "Underlying", "source_holding": "Source holding",
+}  # fmt: skip
+UNKNOWN = "Unknown"
+METHODS = ("manual", "proxy", "lookthrough", "fund_level", "heuristic", "unclassified")
+
+
+def connect_readonly(db_path: str | Path) -> sqlite3.Connection:
+    uri = f"file:{Path(db_path).resolve()}?mode=ro"
+    conn = sqlite3.connect(uri, uri=True)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+@dataclass(frozen=True)
+class Filters:
+    accounts: tuple[str, ...] = ()
+    account_types: tuple[str, ...] = ()
+    institutions: tuple[str, ...] = ()
+
+
+def _where(f: Filters) -> tuple[str, list]:
+    clauses, args = [], []
+    for col, vals in (
+        ("account_key", f.accounts), ("account_type", f.account_types),
+        ("institution", f.institutions),
+    ):  # fmt: skip
+        if vals:
+            if col == "account_type" and "Unknown type" in vals:
+                clauses.append(
+                    f"(account_type IN ({','.join('?' * len(vals))}) OR account_type IS NULL)"
+                )
+            else:
+                clauses.append(f"{col} IN ({','.join('?' * len(vals))})")
+            args += list(vals)
+    return (" WHERE " + " AND ".join(clauses)) if clauses else "", args
+
+
+def load_exposures(conn: sqlite3.Connection, f: Filters | None = None) -> pd.DataFrame:
+    """Current exposure rows (latest snapshot per open account), filtered."""
+    where, args = _where(f or Filters())
+    df = pd.read_sql_query(
+        "SELECT asset_class, region, market_type, cap, style, sector, underlying_name, "
+        "source_holding, method, value_cents, note, data_as_of, account_key, account_type, "
+        f"institution, label, statement_date FROM v_current_exposures{where}",
+        conn,
+        params=args,
+    )
+    for col in ("region", "market_type", "cap", "style", "sector"):
+        df[col] = df[col].fillna(UNKNOWN)
+    df["account_type"] = df["account_type"].fillna("Unknown type")
+    return df
+
+
+# --- pure drill logic (unit tested) -------------------------------------------------------
+def apply_path(df: pd.DataFrame, path: list[str]) -> pd.DataFrame:
+    for level, value in zip(LEVELS, path, strict=False):
+        df = df[df[level] == value]
+    return df
+
+
+def level_children(df: pd.DataFrame, path: list[str], level: str | None = None) -> pd.DataFrame:
+    """Groups one level below `path`, in cents, largest first. Negative rows sort last."""
+    level = level or LEVELS[len(path)]
+    sub = apply_path(df, path)
+    if sub.empty:
+        return pd.DataFrame(columns=[level, "value_cents"])
+    return (
+        sub.groupby(level, as_index=False)["value_cents"]
+        .sum()
+        .sort_values(["value_cents", level], ascending=[False, True], ignore_index=True)
+    )
+
+
+def effective_path(df: pd.DataFrame, path: list[str]) -> list[str]:
+    """Skip levels whose only value is Unknown, so bonds and cash do not step through empty
+    cap, style and sector levels. The path stays a list of real values."""
+    path = list(path)
+    while len(path) < len(LEVELS) - 1:
+        kids = level_children(df, path)
+        if len(kids) == 1 and kids.iloc[0, 0] == UNKNOWN:
+            path.append(UNKNOWN)
+        else:
+            break
+    return path
+
+
+def drill_down(df: pd.DataFrame, path: list[str], value: str) -> list[str]:
+    if len(path) >= len(LEVELS) - 1:
+        return list(path)
+    return effective_path(df, [*path, value])
+
+
+def drill_up(path: list[str], index: int) -> list[str]:
+    """Breadcrumb click: index 0 is the root; index i keeps the first i values."""
+    return list(path[: max(0, min(index, len(path)))])
+
+
+def breadcrumb(path: list[str]) -> list[tuple[str, int]]:
+    """(label, keep) pairs. Hidden Unknown steps are folded into the step before them."""
+    crumbs = [("All", 0)]
+    for i, v in enumerate(path, 1):
+        if v == UNKNOWN and i < len(path):
+            continue
+        crumbs.append((v, i))
+    return crumbs
+
+
+def next_level(df: pd.DataFrame, path: list[str]) -> str | None:
+    path = effective_path(df, path)
+    return LEVELS[len(path)] if len(path) < len(LEVELS) else None
+
+
+def fmt_money(cents: int) -> str:
+    sign = "-" if cents < 0 else ""
+    return f"{sign}${abs(cents) / 100:,.2f}"
+
+
+def pct(part: int, whole: int) -> str:
+    return f"{part / whole:.1%}" if whole else "0.0%"
+
+
+# --- coverage ----------------------------------------------------------------------------
+def method_share(df: pd.DataFrame) -> pd.DataFrame:
+    g = df.groupby("method", as_index=False)["value_cents"].sum()
+    total = int(g["value_cents"].sum())
+    g["share"] = g["value_cents"].map(lambda v: pct(int(v), total))
+    order = {m: i for i, m in enumerate(METHODS)}
+    return g.sort_values("method", key=lambda s: s.map(order)).reset_index(drop=True)
+
+
+def unclassified_reasons(conn: sqlite3.Connection) -> pd.DataFrame:
+    """Why each current Unclassified holding is unclassified, with its value."""
+    return pd.read_sql_query(
+        "SELECT e.source_holding AS holding, e.note AS reason, SUM(e.value_cents) AS value_cents, "
+        "cs.label AS account FROM v_current_exposures e "
+        "JOIN v_current_snapshots cs ON cs.snapshot_id = e.snapshot_id "
+        "WHERE e.method = 'unclassified' GROUP BY e.position_id ORDER BY value_cents DESC",
+        conn,
+    )
+
+
+def account_table(conn: sqlite3.Connection) -> pd.DataFrame:
+    return pd.read_sql_query(
+        "SELECT cs.label AS account, cs.institution, COALESCE(cs.account_type, 'Unknown type') "
+        "AS account_type, cs.statement_date, cs.date_source, cs.status, cs.cash_included, "
+        "(SELECT COALESCE(SUM(market_value_cents),0) FROM positions p "
+        " WHERE p.snapshot_id = cs.snapshot_id) AS value_cents "
+        "FROM v_current_snapshots cs ORDER BY cs.label",
+        conn,
+    )
+
+
+def account_options(conn: sqlite3.Connection) -> pd.DataFrame:
+    return pd.read_sql_query(
+        "SELECT account_key, label, institution, COALESCE(account_type, 'Unknown type') AS "
+        "account_type FROM v_current_snapshots ORDER BY label",
+        conn,
+    )
+
+
+def review_count(conn: sqlite3.Connection) -> dict[str, int]:
+    rows = conn.execute(
+        "SELECT kind, COUNT(*) AS n FROM review_items WHERE status = 'open' GROUP BY kind"
+    ).fetchall()
+    return {r["kind"]: r["n"] for r in rows}
+
+
+def warnings(conn: sqlite3.Connection, today: date, stale_days: int, mixed_days: int) -> list[str]:
+    out = []
+    accts = account_table(conn)
+    dates = []
+    for _, r in accts.iterrows():
+        d = date.fromisoformat(r["statement_date"])
+        dates.append(d)
+        if today - d > timedelta(days=stale_days):
+            out.append(f"Stale: {r['account']} last statement {d} ({(today - d).days} days ago)")
+        if r["status"] == "incomplete":
+            out.append(
+                f"Incomplete snapshot: {r['account']} (a row has no value or a total differs)"
+            )
+        if not r["cash_included"]:
+            out.append(f"Cash not included: {r['account']} (export has no cash balance)")
+        if r["date_source"] == "mtime":
+            out.append(f"Date from file modified time: {r['account']}")
+    if dates and (max(dates) - min(dates)).days > mixed_days:
+        out.append(
+            f"Mixed statement dates: {min(dates)} to {max(dates)} "
+            f"({(max(dates) - min(dates)).days} days apart); the total mixes dates"
+        )
+    return out
+
+
+def held_snapshots(conn: sqlite3.Connection) -> int:
+    return conn.execute("SELECT COUNT(*) FROM snapshots WHERE status = 'held'").fetchone()[0]

@@ -1,0 +1,360 @@
+"""All SQL for writing and reading app data lives here (and in ui/queries.py)."""
+
+from __future__ import annotations
+
+import sqlite3
+from datetime import UTC, datetime
+from pathlib import Path
+
+from .connection import connect
+from .migrate import migrate
+
+
+def now() -> str:
+    return datetime.now(UTC).isoformat(timespec="seconds")
+
+
+class Repo:
+    def __init__(self, conn: sqlite3.Connection):
+        self.conn = conn
+
+    @classmethod
+    def open(cls, path: str | Path) -> Repo:
+        conn = connect(path)
+        migrate(conn)
+        return cls(conn)
+
+    def close(self) -> None:
+        self.conn.close()
+
+    # --- generic -----------------------------------------------------------------
+    def tables(self) -> set[str]:
+        rows = self.conn.execute("SELECT name FROM sqlite_master WHERE type IN ('table','view')")
+        return {r[0] for r in rows}
+
+    # --- accounts ----------------------------------------------------------------
+    def get_account(self, account_key: str) -> sqlite3.Row | None:
+        return self.conn.execute(
+            "SELECT * FROM accounts WHERE account_key = ?", (account_key,)
+        ).fetchone()
+
+    def list_accounts(self) -> list[sqlite3.Row]:
+        return self.conn.execute("SELECT * FROM accounts ORDER BY institution, label").fetchall()
+
+    def insert_account(
+        self,
+        account_key: str,
+        institution: str,
+        label: str,
+        authoritative_source: str,
+        account_type: str | None = None,
+        number_hash: str | None = None,
+    ) -> None:
+        self.conn.execute(
+            "INSERT INTO accounts (account_key, institution, label, account_type, "
+            "authoritative_source, number_hash) VALUES (?, ?, ?, ?, ?, ?)",
+            (account_key, institution, label, account_type, authoritative_source, number_hash),
+        )
+        self.conn.commit()
+
+    def update_account(self, account_key: str, **fields: object) -> None:
+        allowed = {
+            "label",
+            "account_type",
+            "authoritative_source",
+            "status",
+            "closed_on",
+            "duplicate_of",
+        }
+        bad = set(fields) - allowed
+        if bad:
+            raise ValueError(f"cannot update {sorted(bad)}")
+        if not fields:
+            return
+        sets = ", ".join(f"{k} = ?" for k in fields)
+        self.conn.execute(
+            f"UPDATE accounts SET {sets} WHERE account_key = ?",  # noqa: S608 - keys whitelisted
+            (*fields.values(), account_key),
+        )
+        self.conn.commit()
+
+    # --- review queue -------------------------------------------------------------
+    def add_review_item(self, kind: str, ref: dict, dedupe: bool = True) -> int:
+        import json
+
+        payload = json.dumps(ref, sort_keys=True)
+        if dedupe:
+            row = self.conn.execute(
+                "SELECT item_id FROM review_items WHERE kind = ? AND ref = ? AND status = 'open'",
+                (kind, payload),
+            ).fetchone()
+            if row:
+                return row[0]
+        cur = self.conn.execute(
+            "INSERT INTO review_items (kind, ref, created_at) VALUES (?, ?, ?)",
+            (kind, payload, now()),
+        )
+        self.conn.commit()
+        return int(cur.lastrowid)
+
+    def list_review_items(self, status: str | None = "open", kind: str | None = None):
+        sql, args = "SELECT * FROM review_items WHERE 1=1", []
+        if status:
+            sql += " AND status = ?"
+            args.append(status)
+        if kind:
+            sql += " AND kind = ?"
+            args.append(kind)
+        return self.conn.execute(sql + " ORDER BY item_id", args).fetchall()
+
+    def set_review_status(self, item_id: int, status: str) -> bool:
+        if status not in ("open", "resolved", "dismissed"):
+            raise ValueError(status)
+        cur = self.conn.execute(
+            "UPDATE review_items SET status = ?, resolved_at = ? WHERE item_id = ?",
+            (status, None if status == "open" else now(), item_id),
+        )
+        self.conn.commit()
+        return cur.rowcount == 1
+
+    def resolve_review_where(self, kind: str, ref: dict, status: str = "resolved") -> int:
+        import json
+
+        cur = self.conn.execute(
+            "UPDATE review_items SET status = ?, resolved_at = ? "
+            "WHERE kind = ? AND ref = ? AND status = 'open'",
+            (status, now(), kind, json.dumps(ref, sort_keys=True)),
+        )
+        self.conn.commit()
+        return cur.rowcount
+
+    # --- account queries used by the account rules ---------------------------------
+    def accounts_by_number_hash(self, number_hash: str) -> list[sqlite3.Row]:
+        return self.conn.execute(
+            "SELECT * FROM accounts WHERE number_hash = ?", (number_hash,)
+        ).fetchall()
+
+    def latest_statement_dates(self) -> list[sqlite3.Row]:
+        """Per open account: its latest active/incomplete statement date."""
+        return self.conn.execute(
+            "SELECT a.account_key, a.label, a.institution, MAX(s.statement_date) AS statement_date "
+            "FROM accounts a JOIN snapshots s ON s.account_key = a.account_key "
+            "WHERE a.status = 'open' AND s.status IN ('active', 'incomplete') "
+            "GROUP BY a.account_key ORDER BY a.label"
+        ).fetchall()
+
+    def position_fingerprint(self, account_key: str) -> list[tuple[str, int]] | None:
+        """(identifier, value) pairs of the account's latest snapshot, sorted."""
+        row = self.conn.execute(
+            "SELECT snapshot_id FROM snapshots WHERE account_key = ? AND status IN "
+            "('active','incomplete') ORDER BY statement_date DESC LIMIT 1",
+            (account_key,),
+        ).fetchone()
+        if not row:
+            return None
+        rows = self.conn.execute(
+            "SELECT COALESCE(symbol, cusip, description) AS k, market_value_cents AS v "
+            "FROM positions WHERE snapshot_id = ?",
+            (row[0],),
+        ).fetchall()
+        return sorted((r["k"], r["v"] or 0) for r in rows)
+
+    # --- import files ---------------------------------------------------------------
+    def get_import_file(self, file_hash: str) -> sqlite3.Row | None:
+        return self.conn.execute(
+            "SELECT * FROM import_files WHERE file_hash = ?", (file_hash,)
+        ).fetchone()
+
+    def upsert_import_file(
+        self, file_hash: str, filename: str, source_id: str | None, status: str, error: str | None
+    ) -> None:
+        self.conn.execute(
+            "INSERT INTO import_files (file_hash, filename, source_id, status, error, imported_at) "
+            "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(file_hash) DO UPDATE SET "
+            "filename = excluded.filename, source_id = excluded.source_id, "
+            "status = excluded.status, error = excluded.error, imported_at = excluded.imported_at",
+            (file_hash, filename, source_id, status, error, now()),
+        )
+        self.conn.commit()
+
+    # --- snapshots ------------------------------------------------------------------
+    def get_snapshot(self, snapshot_id: int) -> sqlite3.Row | None:
+        return self.conn.execute(
+            "SELECT * FROM snapshots WHERE snapshot_id = ?", (snapshot_id,)
+        ).fetchone()
+
+    def find_snapshot(self, account_key: str, statement_date: str) -> sqlite3.Row | None:
+        return self.conn.execute(
+            "SELECT * FROM snapshots WHERE account_key = ? AND statement_date = ?",
+            (account_key, statement_date),
+        ).fetchone()
+
+    def list_snapshots(self, account_key: str) -> list[sqlite3.Row]:
+        return self.conn.execute(
+            "SELECT * FROM snapshots WHERE account_key = ? ORDER BY statement_date",
+            (account_key,),
+        ).fetchall()
+
+    def previous_snapshot(self, account_key: str, before_date: str) -> sqlite3.Row | None:
+        """The newest confirmed snapshot dated before `before_date`."""
+        return self.conn.execute(
+            "SELECT * FROM snapshots WHERE account_key = ? AND statement_date < ? "
+            "AND status IN ('active', 'incomplete') ORDER BY statement_date DESC LIMIT 1",
+            (account_key, before_date),
+        ).fetchone()
+
+    def snapshot_stats(self, snapshot_id: int) -> tuple[int, int]:
+        """(position count, total market value in cents)."""
+        row = self.conn.execute(
+            "SELECT COUNT(*), COALESCE(SUM(market_value_cents), 0) FROM positions "
+            "WHERE snapshot_id = ?",
+            (snapshot_id,),
+        ).fetchone()
+        return int(row[0]), int(row[1])
+
+    def delete_snapshot(self, snapshot_id: int, commit: bool = True) -> None:
+        self.conn.execute("DELETE FROM snapshots WHERE snapshot_id = ?", (snapshot_id,))
+        if commit:
+            self.conn.commit()
+
+    def insert_snapshot(
+        self,
+        account_key: str,
+        statement_date: str,
+        date_source: str,
+        source_id: str,
+        status: str,
+        cash_included: bool,
+        file_hash: str | None = None,
+        run_id: int | None = None,
+    ) -> int:
+        cur = self.conn.execute(
+            "INSERT INTO snapshots (account_key, statement_date, date_source, source_id, "
+            "file_hash, run_id, status, cash_included, imported_at) VALUES (?,?,?,?,?,?,?,?,?)",
+            (
+                account_key, statement_date, date_source, source_id, file_hash, run_id,
+                status, int(cash_included), now(),
+            ),
+        )  # fmt: skip
+        return int(cur.lastrowid)
+
+    def insert_position(self, snapshot_id: int, row: dict) -> int:
+        cols = (
+            "symbol", "cusip", "isin", "description", "security_type", "quantity", "price",
+            "market_value_cents", "currency", "cost_basis_cents", "flag", "raw_row",
+        )  # fmt: skip
+        cur = self.conn.execute(
+            f"INSERT INTO positions (snapshot_id, {', '.join(cols)}) "  # noqa: S608 - fixed names
+            f"VALUES (?, {', '.join('?' * len(cols))})",
+            (snapshot_id, *(row[c] for c in cols)),
+        )
+        return int(cur.lastrowid)
+
+    def set_snapshot_status(self, snapshot_id: int, status: str) -> None:
+        if status not in ("active", "held", "incomplete"):
+            raise ValueError(status)
+        self.conn.execute(
+            "UPDATE snapshots SET status = ? WHERE snapshot_id = ?", (status, snapshot_id)
+        )
+        self.conn.commit()
+
+    def commit(self) -> None:
+        self.conn.commit()
+
+    def rollback(self) -> None:
+        self.conn.rollback()
+
+    def positions_of(self, snapshot_id: int) -> list[sqlite3.Row]:
+        return self.conn.execute(
+            "SELECT * FROM positions WHERE snapshot_id = ? ORDER BY position_id", (snapshot_id,)
+        ).fetchall()
+
+    def current_positions(self) -> list[sqlite3.Row]:
+        """Positions of every open account's current snapshot."""
+        return self.conn.execute(
+            "SELECT p.*, cs.account_key FROM positions p "
+            "JOIN v_current_snapshots cs ON cs.snapshot_id = p.snapshot_id ORDER BY p.position_id"
+        ).fetchall()
+
+    # --- provider cache: securities and fund_profiles ---------------------------------
+    # A miss is cached too (name NULL, security_type 'UNKNOWN'), so it is not retried every run.
+    def get_security(self, security_id: str) -> sqlite3.Row | None:
+        return self.conn.execute(
+            "SELECT * FROM securities WHERE security_id = ?", (security_id,)
+        ).fetchone()
+
+    def put_security(self, security_id: str, **fields: object) -> None:
+        cols = ("figi", "ticker", "cusip", "isin", "name", "security_type", "country", "sector",
+                "market_cap", "maturity_date", "provider")  # fmt: skip
+        bad = set(fields) - set(cols)
+        if bad:
+            raise ValueError(f"unknown security fields {sorted(bad)}")
+        vals = [fields.get(c) for c in cols]
+        self.conn.execute(
+            f"INSERT INTO securities (security_id, {', '.join(cols)}, fetched_at) "  # noqa: S608
+            f"VALUES (?, {', '.join('?' * len(cols))}, ?) ON CONFLICT(security_id) DO UPDATE SET "
+            + ", ".join(f"{c} = excluded.{c}" for c in (*cols, "fetched_at")),
+            (security_id, *vals, now()),
+        )
+        self.conn.commit()
+
+    def get_fund_profile(self, fund_ticker: str) -> sqlite3.Row | None:
+        return self.conn.execute(
+            "SELECT * FROM fund_profiles WHERE fund_ticker = ?", (fund_ticker,)
+        ).fetchone()
+
+    def put_fund_profile(
+        self,
+        fund_ticker: str,
+        name: str | None,
+        category: str | None,
+        asset_classes: str | None,
+        sector_weightings: str | None,
+        top_holdings: str | None,
+    ) -> None:
+        self.conn.execute(
+            "INSERT INTO fund_profiles (fund_ticker, name, category, asset_classes, "
+            "sector_weightings, top_holdings, fetched_at) VALUES (?,?,?,?,?,?,?) "
+            "ON CONFLICT(fund_ticker) DO UPDATE SET name = excluded.name, "
+            "category = excluded.category, asset_classes = excluded.asset_classes, "
+            "sector_weightings = excluded.sector_weightings, top_holdings = excluded.top_holdings, "
+            "fetched_at = excluded.fetched_at",
+            (fund_ticker, name, category, asset_classes, sector_weightings, top_holdings, now()),
+        )
+        self.conn.commit()
+
+    # --- exposures -------------------------------------------------------------------
+    def delete_exposures(self, snapshot_id: int, commit: bool = False) -> None:
+        self.conn.execute("DELETE FROM exposures WHERE snapshot_id = ?", (snapshot_id,))
+        if commit:
+            self.conn.commit()
+
+    def insert_exposure(self, snapshot_id: int, position_id: int, row: dict) -> None:
+        cols = (
+            "source_holding", "security_id", "underlying_name", "asset_class", "region",
+            "market_type", "cap", "style", "sector", "bond_type", "maturity_bucket", "alt_type",
+            "method", "value_cents", "data_as_of", "note",
+        )  # fmt: skip
+        self.conn.execute(
+            f"INSERT INTO exposures (snapshot_id, position_id, {', '.join(cols)}) "  # noqa: S608
+            f"VALUES (?, ?, {', '.join('?' * len(cols))})",
+            (snapshot_id, position_id, *(row.get(c) for c in cols)),
+        )
+
+    def ensure_security_row(self, security_id: str, name: str | None) -> None:
+        """Exposure rows reference `securities`; make sure the row exists."""
+        self.conn.execute(
+            "INSERT OR IGNORE INTO securities (security_id, ticker, name) VALUES (?, ?, ?)",
+            (security_id, security_id.removeprefix("TICKER:"), name),
+        )
+
+    def reconciliation_failures(self, snapshot_id: int) -> list[sqlite3.Row]:
+        """Positions with a value whose exposure rows do not sum to it. Must be empty."""
+        return self.conn.execute(
+            "SELECT p.position_id, p.market_value_cents AS expected, "
+            "COALESCE(SUM(e.value_cents), 0) AS actual "
+            "FROM positions p LEFT JOIN exposures e ON e.position_id = p.position_id "
+            "WHERE p.snapshot_id = ? AND p.market_value_cents IS NOT NULL "
+            "GROUP BY p.position_id HAVING actual != expected",
+            (snapshot_id,),
+        ).fetchall()

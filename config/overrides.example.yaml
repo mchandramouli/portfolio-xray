@@ -1,0 +1,8 @@
+overrides:
+  - match: {description: "EXAMPLE 500 INDEX TRUST"}   # symbol, cusip or description
+    proxy: VOO
+  - match: {description: "EXAMPLE STABLE VALUE"}
+    rows:
+      - {asset_class: Cash, weight: 1.0}
+aliases:
+  BRKB: BRK-B

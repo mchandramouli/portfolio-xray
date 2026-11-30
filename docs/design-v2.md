@@ -31,6 +31,25 @@ Also new in v2:
 - Added after reviewing a real Wells Fargo Advisors export: file plugins cover Excel workbooks as well as CSV, including sectioned layouts, and parsed positions are reconciled against totals stated in the file.
 - Added after reviewing a real Fidelity 401(k) export: plan funds with no ticker are classified through a `proxy` public fund or a manual override.
 
+### Changes after the Phase 0 spike
+Evidence is in [spike-findings.md](spike-findings.md). Reviewed 2026-11-29.
+
+| Area | Change |
+|---|---|
+| Fund weights | Normalized over all non-collateral rows, so they sum to exactly 100%. "Other" rows are those with a derivative element or a payoff profile that is not Long |
+| Finding a filing | Filings are listed per company (CIK), not per fund. The fund's filing is found by scanning the CIK's filings for the matching series ID |
+| Identifiers | Equity rows only: CUSIP, then ISIN, preferring the US listing. The security ID is the share-class FIGI |
+| Bonds in funds | Not resolved one by one. Grouped by bond type, maturity and region |
+| Bond types | Added Agency MBS, Foreign Government and Securitized. Mortgage pools get their own maturity label |
+| Fund-of-funds | Detected by issuer category "registered fund". A fund's cash sweep is Cash and is not looked through |
+| US vs. international | Decided once per security: US index membership first, then filing country, then the data provider |
+| Fund category | Read from two provider fields. A fund with neither is Unclassified until look-through or an override |
+| Sector names | The provider's 11 sector names are the vocabulary |
+| UI | Levels with only "Unknown" are skipped; the chart is not clickable |
+| Privacy | The SEC contact address is sent to SEC hosts only and is never written into code |
+
+Not yet tested, and scheduled first in Phase 2: international funds (foreign listings), lending-collateral exclusion, a derivatives-heavy fund, and a fund with no filing.
+
 ## Goal
 Upload or pull holdings from all brokerage accounts and view the whole portfolio's allocation in an interactive drill-down, looking through funds to the underlying stocks and bonds.
 
@@ -179,23 +198,31 @@ sources:
 
 | Step | Source | Output |
 |---|---|---|
-| 1 | SEC `company_tickers_mf.json` | Fund ticker → CIK, series ID, class ID. Fallback: EDGAR series search |
-| 2 | SEC EDGAR N-PORT-P (public quarterly, ~60-day lag) | Every position: identifiers, value, asset category, issuer category, country, maturity |
-| 3 | Same, applied again (depth limit 3) | Funds that hold other funds resolved to underlying securities |
-| 4 | OpenFIGI (CUSIP/ISIN → FIGI, ticker, market sector) | One ID per security, matched across funds |
-| 5 | yfinance top 10 + fund category | Fallback where a fund has no N-PORT filing |
+| 1 | SEC `company_tickers_mf.json` | Fund ticker → CIK, series ID, class ID. Covers ETFs and mutual funds. Keyed on series ID, since one CIK holds many funds |
+| 2 | SEC submissions list for the CIK | The fund's latest N-PORT-P filing, found by fetching the CIK's filings for the period and matching the series ID. The accession → series map is cached |
+| 3 | The N-PORT-P filing (public quarterly, ~60-day lag) | Every position: identifiers, value, asset category, issuer category, country, maturity, payoff profile |
+| 4 | Same, applied again (depth limit 3) | Rows whose issuer category is "registered fund" are looked through, using the child fund's own latest filing. Short-term investment rows (a fund's cash sweep) are Cash and are not looked through |
+| 5 | OpenFIGI, equity rows only | One ID per security, matched across funds: the share-class FIGI. Lookup order: CUSIP, then ISIN, preferring the US listing. With no US listing the security keeps its ID and has no ticker |
+| 6 | Debt rows | Not resolved individually. Grouped by bond type, maturity bucket and region (see Other rules) |
+| 7 | yfinance top 10 + fund category | Fallback where a fund has no N-PORT filing |
+
+- **Funds not in the SEC file:** grantor trusts (gold, crypto) go to Alternatives. Unit investment trusts (e.g. `SPY`) have no filing and fall to step 7; the user can add a proxy.
+- **Child funds report on their own dates:** a target-date fund's children can be two months apart, so `data_as_of` is recorded on each exposure row.
 
 ### Normalizing fund weights
-- Weight = position value ÷ sum of included values, so each fund sums to 100%.
-- Included: long equity, debt, cash and short-term investments.
+- **Other rows:** a row with a derivative element, or a payoff profile that is not Long (e.g. short mortgage positions). They are netted into one "Other/Derivatives" row per fund, at reported value, which can be negative.
+- **Included rows:** every other row that is not securities-lending collateral: long equity, debt, cash and short-term investments.
+- **Weight** = row value ÷ (sum of included values + the netted "Other/Derivatives" value). Weights sum to exactly 100%.
 - Securities-lending collateral is excluded.
-- Derivatives and short positions are netted into one "Other/Derivatives" row per fund, at reported value.
-- A fund whose "Other/Derivatives" share exceeds 10% is flagged in the coverage panel.
+- A fund whose "Other/Derivatives" share exceeds 10% in absolute value is flagged in the coverage panel.
+- Not yet exercised on real data: the collateral exclusion and the 10% flag. The spike funds had no collateral rows and at most 0.19% in "Other".
 
 ### Other rules
 - **Values:** current position value × normalized weight. The UI shows the filing date.
 - **Rounding:** largest-remainder allocation, so each position's rows sum to its market value to the cent.
 - **Long tail:** resolve the names making up ~95% of portfolio dollars. The rest stay as "Other (N names)" per fund, classified at fund level.
+- **Bonds held by funds:** a bond fund can hold over 16,000 bonds. They are not looked up one by one. Each fund's debt rows are grouped by bond type, maturity bucket and region, and each group becomes one exposure row with no underlying security.
+- **First run is slow:** OpenFIGI allows about 250 identifiers a minute without a key, and the data provider takes about a third of a second per ticker. A portfolio of several funds takes minutes the first time. The run shows progress, and misses are cached so they are not retried. An OpenFIGI key is optional.
 - **Not in N-PORT:** CITs, non-US funds, private equity → fund-level classification or manual entry.
 - **Caching:** SQLite. Fund holdings refresh quarterly, and each filing period is kept rather than overwritten, so history can be rebuilt. Security details refresh monthly. Requests are rate-limited and SEC calls send a configured User-Agent contact.
 
@@ -218,17 +245,34 @@ Each exposure row records the `method` that produced it.
 |---|---|---|
 | Asset class | N-PORT asset category; broker `security_type` for direct holdings | Fund category |
 | Alternatives | Fund category (commodities, precious metals, digital assets, long-short, market neutral, managed futures, multistrategy) → asset class "Alternatives" with an `alt_type` | Built-in symbol table for trusts with no fund category (e.g. gold and crypto trusts) |
-| Region | Issuer country (N-PORT, or provider for direct stocks) | Fund category |
+| Region (stocks) | Decided once per security, in this order: member of the US reference set (holdings of a US total-market index fund) → US; N-PORT country; the provider's country | Fund category |
+| Region (bonds) | N-PORT issuer country | Fund category |
 | Developed / emerging | Static country list in the repo | — |
 | Cap | Membership in reference ETFs: IVV (large), IJH (mid), IJR (small) | Market-cap breakpoints taken from those reference sets |
 | Style | Membership in IVW/IVE, IJK/IJJ, IJT/IJS. In both growth and value = blend | Blend |
-| Sector | `SecurityDataProvider` (GICS-style sector) | SEC SIC code → sector map |
-| Bond type | N-PORT issuer category: Treasury, agency, muni, corporate | OpenFIGI market sector; description |
-| Bond maturity | N-PORT maturity date: short < 3y, intermediate 3–10y, long > 10y | Fund category |
+| Sector | `SecurityDataProvider`. The vocabulary is the provider's 11 sectors (Technology, Financial Services, Healthcare, Consumer Cyclical, Consumer Defensive, Industrials, Energy, Utilities, Real Estate, Basic Materials, Communication Services), for stocks and fund-level splits alike | SEC SIC code, mapped to the same 11 names |
+| Bond type | N-PORT issuer category and asset category (table below) | OpenFIGI market sector; description |
+| Bond maturity | N-PORT maturity date: short < 3y, intermediate 3–10y, long > 10y. Mortgage pools are labelled "Mortgage", because their 30-year contractual maturity overstates "long" | Fund category |
 | International stocks without a ticker | Region from country | Cap, style and sector from the fund category |
 
 - Reference ETF holdings come through the same N-PORT pipeline, so cap and style need no extra data source.
-- Fund-level classification (when look-through is unavailable) maps the yfinance Morningstar `category` through a lookup table, and splits by `sector_weightings` and `asset_classes`.
+- Fund-level classification (when look-through is unavailable) maps the fund's Morningstar category through a lookup table, and splits by `sector_weightings` and `asset_classes`.
+- **Fund category source:** the provider's fund overview category, then its info category. ETFs have one; mutual funds often have only the first, and some have neither.
+- **Fund with no category:** it cannot be placed in US or international, so it is "Unclassified" and listed in the review queue until look-through or an override resolves it.
+- **Why stocks need the US reference set:** the provider reports the headquarters country, which puts US-listed index members such as Chubb, Linde and Medtronic abroad. Until reference sets exist (Phase 2), direct stocks use the provider's country and are marked `heuristic`.
+
+Bond types:
+
+| N-PORT issuer category | Asset category | Bond type |
+|---|---|---|
+| US Treasury | any | Treasury |
+| US government agency or sponsored entity | mortgage-backed | Agency MBS |
+| US government agency or sponsored entity | other debt | Agency |
+| Municipal | any | Muni |
+| Corporate | debt | Corporate |
+| Corporate | asset-backed, mortgage-backed, collateralized | Securitized |
+| Non-US sovereign | any | Foreign Government |
+| Directly held certificate of deposit | — | CD |
 
 ### Directly held bonds and CDs
 - Identified by CUSIP; no ticker needed.
@@ -277,15 +321,18 @@ One fact table at underlying-security grain. Every view is a group-by or filter.
 | alt_type | Commodities, Precious Metals, Crypto, Long-Short / Market Neutral, Managed Futures, Multistrategy |
 | region, market_type | US; Developed / Emerging |
 | cap, style, sector | Large, Growth, Tech |
-| bond_type, maturity_bucket | Treasury, Intermediate |
+| bond_type | Treasury, Agency, Agency MBS, Muni, Corporate, Securitized, Foreign Government, CD |
+| maturity_bucket | Short, Intermediate, Long, Mortgage |
 | method | lookthrough |
-| value_usd | 48000.00 |
-| data_as_of | 2026-09-30 |
+| value_usd | 48000.00. Negative for a fund's netted "Other/Derivatives" row |
+| data_as_of | 2026-09-30. Per row: the date of the filing the row came from |
 
 Invariant: rows for a position sum exactly to its market value.
 
 ## UI (Streamlit + Plotly)
 - **Drill-down:** the current path is held in session state and shown as a breadcrumb. Each view shows 2–3 levels as a treemap or sunburst, with the leaves in a sortable table. Clicking a table row or breadcrumb moves the path, so the drill does not depend on chart click events.
+- **Skipped levels:** a level whose only value is "Unknown" is skipped, so bonds and cash do not step through empty cap, style and sector levels.
+- **Chart:** the treemap is a picture of the current level and is not clickable. A caption says so.
 - **Contributors:** for any node, the underlying securities and the source holdings they come from.
 - **Top names:** largest underlying securities across all funds.
 - **Overlap:** matrix of shared holdings between funds.
@@ -363,6 +410,7 @@ Guardrails:
 - Account numbers are stored only as salted hashes plus a last-four label.
 - Secrets are in the OS keychain.
 - Outbound calls carry only tickers, CUSIPs and ISINs — never account data or values.
+- **SEC contact address:** SEC requires a contact in the User-Agent. It is read from `sec_user_agent` in the user's config, sent to SEC hosts only, and never written into code, fixtures, logs or commits. Every other service gets a generic client name.
 
 ## Stack
 Python, pandas, SQLite, yfinance, `mcp`, `keyring`, Streamlit, Plotly, pytest
@@ -374,7 +422,9 @@ Python, pandas, SQLite, yfinance, `mcp`, `keyring`, Streamlit, Plotly, pytest
 - Retention tests: each `keep_processed` setting; views work with processed files deleted
 - Account rule tests: closed account leaves the current view and keeps history, stale and mixed-date warnings fire at their thresholds, file with no account number waits for a name, duplicate account across two institutions is flagged
 - Row tests: margin debt and options land in "Other" at reported value, non-USD position is held and excluded from totals
-- N-PORT tests on recorded XML: normalization, fund-of-funds, derivatives-heavy fund
+- N-PORT tests on recorded XML: normalization sums to exactly 100%, short rows without a derivative element, fund-of-funds with a cash sweep, bond grouping, a derivatives-heavy fund, a fund with lending collateral, an international fund
+- Identifier tests on recorded responses: CUSIP then ISIN, US listing preferred, misses cached
+- Privacy test: a request to a non-SEC host never carries the SEC contact
 - Classifier tests: precedence, reference-set cap/style, bonds and CDs from description
 - Reconciliation: every position's rows sum to its market value to the cent
 - MCP adapter tests against a mock server, including a call to a tool outside the allowlist
@@ -385,7 +435,7 @@ Python, pandas, SQLite, yfinance, `mcp`, `keyring`, Streamlit, Plotly, pytest
 ## Phases
 | Phase | Content | Exit check |
 |---|---|---|
-| 0. Spike | One fund end-to-end: ticker → N-PORT → OpenFIGI → classified rows. Streamlit drill prototype | VOO resolves to ~500 classified names; drill works |
+| 0. Spike (done) | One fund end-to-end: ticker → N-PORT → OpenFIGI → classified rows. Streamlit drill prototype | VOO resolves to ~500 classified names; drill works |
 | 1. Core | `Position`, CSV plugins, account snapshots, fact table, fund-level classification, drill-down UI | Real exports load and reconcile |
 | 2. Look-through | N-PORT pipeline, normalization, reference-set cap/style, bonds and CDs, top names, overlap, coverage panel | ≥ 90% of dollars at `lookthrough` or `manual` |
 | 3. Sync and sources | `sync` command, inbox folder, run report, triggers, MCP adapter | Drop a file, run `sync`, see the update |
@@ -395,4 +445,7 @@ Python, pandas, SQLite, yfinance, `mcp`, `keyring`, Streamlit, Plotly, pytest
 ## Open items
 - Samples for Fidelity (401k), Wealthscape, Wealthfront and Wells Fargo Advisors are done. The Wells Fargo sample has only cash and ETF sections. A Fidelity brokerage-account export (tickers, `SPAXX**`, several accounts) has not been seen yet.
 - Wealthfront (answered): direct indexing for US stocks, plus ETFs for international equities and bonds. Expect hundreds of individual stock positions, which need no look-through.
-- Confirm in the spike that `company_tickers_mf.json` covers ETFs as well as mutual funds
+- International funds are untested: whether foreign holdings resolve by ISIN, and whether the data provider knows them. Phase 2 starts with this check.
+- The spike's "all 29 remaining names resolve by ISIN" result was printed but not recorded. Phase 2 records it as a fixture.
+- SEC may offer a direct per-fund filing lookup that avoids scanning a CIK's filings. Untested.
+- The contact address is in git history (commits 0.2 to 0.8, `spike/sec_common.py`). The history must be dealt with before the repo is pushed to a remote.

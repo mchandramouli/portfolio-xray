@@ -1,0 +1,669 @@
+{
+ "VOO": {
+  "secs": 0.91,
+  "quoteType": "ETF",
+  "category": "Large Blend",
+  "asset_classes": {
+   "cashPosition": 0.0007,
+   "stockPosition": 0.9989,
+   "bondPosition": 0.0,
+   "preferredPosition": 0.0,
+   "convertiblePosition": 0.0,
+   "otherPosition": 0.0005
+  },
+  "sector_weightings": {
+   "realestate": 0.018,
+   "consumer_cyclical": 0.092,
+   "basic_materials": 0.0159,
+   "consumer_defensive": 0.048800003,
+   "technology": 0.3825,
+   "communication_services": 0.0842,
+   "financial_services": 0.119899996,
+   "utilities": 0.0209,
+   "industrials": 0.0761,
+   "energy": 0.039100002,
+   "healthcare": 0.1026
+  },
+  "top_holdings": {
+   "Name": {
+    "AAPL": "Apple Inc",
+    "NVDA": "NVIDIA Corp",
+    "MSFT": "Microsoft Corp",
+    "AMZN": "Amazon.com Inc",
+    "GOOGL": "Alphabet Inc Class A",
+    "AVGO": "Broadcom Inc",
+    "META": "Meta Platforms Inc Class A",
+    "GOOG": "Alphabet Inc Class C",
+    "LLY": "Eli Lilly and Co",
+    "TSLA": "Tesla Inc"
+   },
+   "Holding Percent": {
+    "AAPL": 0.076998904,
+    "NVDA": 0.0758156,
+    "MSFT": 0.0593303,
+    "AMZN": 0.036117002,
+    "GOOGL": 0.0251731,
+    "AVGO": 0.0237499,
+    "META": 0.0207613,
+    "GOOG": 0.020211302,
+    "LLY": 0.0173647,
+    "TSLA": 0.0172499
+   }
+  },
+  "equity_holdings": {
+   "VOO": {
+    "Price/Earnings": 0.04262,
+    "Price/Book": 0.19588,
+    "Price/Sales": 0.28176,
+    "Price/Cashflow": 0.06114,
+    "Median Market Cap": null,
+    "3 Year Earnings Growth": null
+   },
+   "Category Average": {
+    "Price/Earnings": null,
+    "Price/Book": null,
+    "Price/Sales": null,
+    "Price/Cashflow": null,
+    "Median Market Cap": null,
+    "3 Year Earnings Growth": null
+   }
+  },
+  "bond_holdings": {
+   "VOO": {
+    "Duration": null,
+    "Maturity": null,
+    "Credit Quality": null
+   },
+   "Category Average": {
+    "Duration": null,
+    "Maturity": null,
+    "Credit Quality": null
+   }
+  },
+  "fund_overview": {
+   "categoryName": "Large Blend",
+   "family": "Vanguard",
+   "legalType": "Exchange Traded Fund"
+  }
+ },
+ "FXAIX": {
+  "secs": 0.46,
+  "quoteType": "MUTUALFUND",
+  "category": null,
+  "asset_classes": {
+   "cashPosition": 0.0,
+   "stockPosition": 0.9999,
+   "bondPosition": 0.0,
+   "preferredPosition": 0.0,
+   "convertiblePosition": 0.0,
+   "otherPosition": 0.0
+  },
+  "sector_weightings": {
+   "realestate": 0.017,
+   "consumer_cyclical": 0.0874,
+   "basic_materials": 0.0156,
+   "consumer_defensive": 0.0433,
+   "technology": 0.4045,
+   "communication_services": 0.0995,
+   "financial_services": 0.111999996,
+   "utilities": 0.0188,
+   "industrials": 0.0754,
+   "energy": 0.034,
+   "healthcare": 0.0926
+  },
+  "top_holdings": {
+   "Name": {
+    "NVDA": "NVIDIA Corp",
+    "AAPL": "Apple Inc",
+    "MSFT": "Microsoft Corp",
+    "AMZN": "Amazon.com Inc",
+    "GOOGL": "Alphabet Inc Class A",
+    "AVGO": "Broadcom Inc",
+    "GOOG": "Alphabet Inc Class C",
+    "META": "Meta Platforms Inc Class A",
+    "MU": "Micron Technology Inc",
+    "TSLA": "Tesla Inc"
+   },
+   "Holding Percent": {
+    "NVDA": 0.083753794,
+    "AAPL": 0.0736514,
+    "MSFT": 0.0577154,
+    "AMZN": 0.0370601,
+    "GOOGL": 0.030597,
+    "AVGO": 0.025319701,
+    "GOOG": 0.0245439,
+    "META": 0.0242332,
+    "MU": 0.0182293,
+    "TSLA": 0.0151533
+   }
+  },
+  "equity_holdings": {
+   "FXAIX": {
+    "Price/Earnings": 0.04132,
+    "Price/Book": 0.19033,
+    "Price/Sales": 0.27459,
+    "Price/Cashflow": 0.05325,
+    "Median Market Cap": 542591.06,
+    "3 Year Earnings Growth": 19.71
+   },
+   "Category Average": {
+    "Price/Earnings": 0.04351,
+    "Price/Book": 0.20568,
+    "Price/Sales": 0.40042,
+    "Price/Cashflow": 0.05945,
+    "Median Market Cap": 335222.28,
+    "3 Year Earnings Growth": 21.25
+   }
+  },
+  "bond_holdings": {
+   "FXAIX": {
+    "Duration": null,
+    "Maturity": null,
+    "Credit Quality": null
+   },
+   "Category Average": {
+    "Duration": 4.6,
+    "Maturity": null,
+    "Credit Quality": null
+   }
+  },
+  "fund_overview": {
+   "categoryName": "Large Blend",
+   "family": "Fidelity Investments",
+   "legalType": null
+  }
+ },
+ "BND": {
+  "secs": 0.41,
+  "quoteType": "ETF",
+  "category": "Intermediate Core Bond",
+  "asset_classes": {
+   "cashPosition": 0.0137,
+   "stockPosition": 0.0,
+   "bondPosition": 0.98620003,
+   "preferredPosition": 0.0,
+   "convertiblePosition": 0.0001,
+   "otherPosition": 0.0
+  },
+  "sector_weightings": {},
+  "top_holdings": {
+   "Name": {},
+   "Holding Percent": {}
+  },
+  "equity_holdings": {
+   "BND": {
+    "Price/Earnings": 0.0,
+    "Price/Book": 0.0,
+    "Price/Sales": 0.0,
+    "Price/Cashflow": 0.0,
+    "Median Market Cap": null,
+    "3 Year Earnings Growth": null
+   },
+   "Category Average": {
+    "Price/Earnings": null,
+    "Price/Book": null,
+    "Price/Sales": null,
+    "Price/Cashflow": null,
+    "Median Market Cap": null,
+    "3 Year Earnings Growth": null
+   }
+  },
+  "bond_holdings": {
+   "BND": {
+    "Duration": null,
+    "Maturity": 9.255,
+    "Credit Quality": null
+   },
+   "Category Average": {
+    "Duration": null,
+    "Maturity": null,
+    "Credit Quality": null
+   }
+  },
+  "fund_overview": {
+   "categoryName": "Intermediate Core Bond",
+   "family": "Vanguard",
+   "legalType": "Exchange Traded Fund"
+  }
+ },
+ "VFFVX": {
+  "secs": 0.44,
+  "quoteType": "MUTUALFUND",
+  "category": null,
+  "asset_classes": {
+   "cashPosition": 0.0191,
+   "stockPosition": 0.89629996,
+   "bondPosition": 0.0838,
+   "preferredPosition": 0.0,
+   "convertiblePosition": 0.0,
+   "otherPosition": 0.0007
+  },
+  "sector_weightings": {
+   "realestate": 0.0227,
+   "consumer_cyclical": 0.0857,
+   "basic_materials": 0.0392,
+   "consumer_defensive": 0.0467,
+   "technology": 0.3019,
+   "communication_services": 0.0647,
+   "financial_services": 0.1657,
+   "utilities": 0.0239,
+   "industrials": 0.112399995,
+   "energy": 0.0436,
+   "healthcare": 0.0934
+  },
+  "top_holdings": {
+   "Name": {
+    "VSMPX": "Vanguard MStar Total Stk Mkt Idx Inst Pl",
+    "VGTSX": "Vanguard Total Intl Stock Index Inv",
+    "VTBIX": "Vanguard Total Bond Market II Idx Inv",
+    "VTILX": "Vanguard Total Intl Bd II Idx Insl"
+   },
+   "Holding Percent": {
+    "VSMPX": 0.5498345,
+    "VGTSX": 0.3575604,
+    "VTBIX": 0.0610459,
+    "VTILX": 0.026187401
+   }
+  },
+  "equity_holdings": {
+   "VFFVX": {
+    "Price/Earnings": 0.05296,
+    "Price/Book": 0.32471,
+    "Price/Sales": 0.44401,
+    "Price/Cashflow": 0.0824,
+    "Median Market Cap": 158728.44,
+    "3 Year Earnings Growth": 15.66
+   },
+   "Category Average": {
+    "Price/Earnings": 22.66,
+    "Price/Book": 2.79,
+    "Price/Sales": 2.08,
+    "Price/Cashflow": 14.07,
+    "Median Market Cap": 67491.51,
+    "3 Year Earnings Growth": 11.77
+   }
+  },
+  "bond_holdings": {
+   "VFFVX": {
+    "Duration": 3.69,
+    "Maturity": null,
+    "Credit Quality": null
+   },
+   "Category Average": {
+    "Duration": 6.61,
+    "Maturity": 8.1,
+    "Credit Quality": null
+   }
+  },
+  "fund_overview": {
+   "categoryName": "Target-Date 2055",
+   "family": "Vanguard",
+   "legalType": null
+  }
+ },
+ "FCNTX": {
+  "secs": 0.41,
+  "quoteType": "MUTUALFUND",
+  "category": null,
+  "asset_classes": {
+   "cashPosition": 0.005,
+   "stockPosition": 0.9746,
+   "bondPosition": 0.0,
+   "preferredPosition": 0.0,
+   "convertiblePosition": 0.0002,
+   "otherPosition": 0.020299999
+  },
+  "sector_weightings": {
+   "realestate": 0.00090000004,
+   "consumer_cyclical": 0.099,
+   "basic_materials": 0.020499999,
+   "consumer_defensive": 0.0398,
+   "technology": 0.36560002,
+   "communication_services": 0.16,
+   "financial_services": 0.0848,
+   "utilities": 0.0004,
+   "industrials": 0.077800006,
+   "energy": 0.0353,
+   "healthcare": 0.1158
+  },
+  "top_holdings": {
+   "Name": {
+    "NVDA": "NVIDIA Corp",
+    "META": "Meta Platforms Inc Class A",
+    "AMZN": "Amazon.com Inc",
+    "AAPL": "Apple Inc",
+    "GOOGL": "Alphabet Inc Class A",
+    "MSFT": "Microsoft Corp",
+    "TSM": "Taiwan Semiconductor Manufacturing Co Ltd ADR",
+    "GOOG": "Alphabet Inc Class C",
+    "MU": "Micron Technology Inc",
+    "LLY": "Eli Lilly and Co"
+   },
+   "Holding Percent": {
+    "NVDA": 0.0771868,
+    "META": 0.0760124,
+    "AMZN": 0.058463402,
+    "AAPL": 0.0441326,
+    "GOOGL": 0.0396115,
+    "MSFT": 0.025682298,
+    "TSM": 0.02475,
+    "GOOG": 0.0242387,
+    "MU": 0.0229628,
+    "LLY": 0.018596299
+   }
+  },
+  "equity_holdings": {
+   "FCNTX": {
+    "Price/Earnings": 0.04026,
+    "Price/Book": 0.16307,
+    "Price/Sales": 0.26307,
+    "Price/Cashflow": 0.04796,
+    "Median Market Cap": 597934.9,
+    "3 Year Earnings Growth": 23.14
+   },
+   "Category Average": {
+    "Price/Earnings": null,
+    "Price/Book": null,
+    "Price/Sales": null,
+    "Price/Cashflow": null,
+    "Median Market Cap": null,
+    "3 Year Earnings Growth": null
+   }
+  },
+  "bond_holdings": {
+   "FCNTX": {
+    "Duration": null,
+    "Maturity": null,
+    "Credit Quality": null
+   },
+   "Category Average": {
+    "Duration": null,
+    "Maturity": null,
+    "Credit Quality": null
+   }
+  },
+  "fund_overview": {
+   "categoryName": null,
+   "family": "Fidelity Investments",
+   "legalType": null
+  }
+ },
+ "VXUS": {
+  "secs": 0.45,
+  "quoteType": "ETF",
+  "category": "Foreign Large Blend",
+  "asset_classes": {
+   "cashPosition": 0.0229,
+   "stockPosition": 0.97440004,
+   "bondPosition": 0.0,
+   "preferredPosition": 0.0001,
+   "convertiblePosition": 0.0,
+   "otherPosition": 0.0026
+  },
+  "sector_weightings": {
+   "realestate": 0.0238,
+   "consumer_cyclical": 0.078600004,
+   "basic_materials": 0.0692,
+   "consumer_defensive": 0.0512,
+   "technology": 0.1935,
+   "communication_services": 0.0432,
+   "financial_services": 0.2332,
+   "utilities": 0.030299999,
+   "industrials": 0.148,
+   "energy": 0.0533,
+   "healthcare": 0.0756
+  },
+  "top_holdings": {
+   "Name": {
+    "2330.TW": "Taiwan Semiconductor Manufacturing Co Ltd",
+    "005930.KQ": "Samsung Electronics Co Ltd",
+    "ASML.AS": "ASML Holding NV",
+    "000660.KQ": "SK hynix Inc",
+    "ROP.SW": "Roche Holding AG Ordinary Shares new",
+    "SHEL.L": "Shell PLC",
+    "0700.HK": "Tencent Holdings Ltd",
+    "NOVN.SW": "Novartis AG Registered Shares",
+    "HSBA.L": "HSBC Holdings PLC",
+    "RY": "Royal Bank of Canada"
+   },
+   "Holding Percent": {
+    "2330.TW": 0.040242802,
+    "005930.KQ": 0.0175011,
+    "ASML.AS": 0.0140685,
+    "000660.KQ": 0.0135306,
+    "ROP.SW": 0.0079665,
+    "SHEL.L": 0.0073229005,
+    "0700.HK": 0.0070858,
+    "NOVN.SW": 0.0069728,
+    "HSBA.L": 0.0068008,
+    "RY": 0.0065934
+   }
+  },
+  "equity_holdings": {
+   "VXUS": {
+    "Price/Earnings": 0.06615,
+    "Price/Book": 0.48616,
+    "Price/Sales": 0.6274,
+    "Price/Cashflow": 0.11047,
+    "Median Market Cap": null,
+    "3 Year Earnings Growth": null
+   },
+   "Category Average": {
+    "Price/Earnings": null,
+    "Price/Book": null,
+    "Price/Sales": null,
+    "Price/Cashflow": null,
+    "Median Market Cap": null,
+    "3 Year Earnings Growth": null
+   }
+  },
+  "bond_holdings": {
+   "VXUS": {
+    "Duration": 4.48,
+    "Maturity": null,
+    "Credit Quality": null
+   },
+   "Category Average": {
+    "Duration": null,
+    "Maturity": null,
+    "Credit Quality": null
+   }
+  },
+  "fund_overview": {
+   "categoryName": "Foreign Large Blend",
+   "family": "Vanguard",
+   "legalType": "Exchange Traded Fund"
+  }
+ },
+ "IAU": {
+  "secs": 0.47,
+  "quoteType": "ETF",
+  "category": "Commodities Focused",
+  "asset_classes": {
+   "cashPosition": 0.0,
+   "stockPosition": 0.0,
+   "bondPosition": 0.0,
+   "preferredPosition": 0.0,
+   "convertiblePosition": 0.0,
+   "otherPosition": 1.0
+  },
+  "sector_weightings": {},
+  "top_holdings": {
+   "Name": {},
+   "Holding Percent": {}
+  },
+  "equity_holdings": {
+   "IAU": {
+    "Price/Earnings": 0.0,
+    "Price/Book": 0.0,
+    "Price/Sales": 0.0,
+    "Price/Cashflow": 0.0,
+    "Median Market Cap": null,
+    "3 Year Earnings Growth": null
+   },
+   "Category Average": {
+    "Price/Earnings": null,
+    "Price/Book": null,
+    "Price/Sales": null,
+    "Price/Cashflow": null,
+    "Median Market Cap": null,
+    "3 Year Earnings Growth": null
+   }
+  },
+  "bond_holdings": {
+   "IAU": {
+    "Duration": null,
+    "Maturity": null,
+    "Credit Quality": null
+   },
+   "Category Average": {
+    "Duration": null,
+    "Maturity": null,
+    "Credit Quality": null
+   }
+  },
+  "fund_overview": {
+   "categoryName": "Commodities Focused",
+   "family": "iShares",
+   "legalType": "Exchange Traded Fund"
+  }
+ },
+ "IBIT": {
+  "secs": 0.42,
+  "quoteType": "ETF",
+  "category": "Digital Assets",
+  "asset_classes": {
+   "cashPosition": 0.0,
+   "stockPosition": 0.0,
+   "bondPosition": 0.0,
+   "preferredPosition": 0.0,
+   "convertiblePosition": 0.0,
+   "otherPosition": 1.0
+  },
+  "sector_weightings": {},
+  "top_holdings": {
+   "Name": {},
+   "Holding Percent": {}
+  },
+  "equity_holdings": {
+   "IBIT": {
+    "Price/Earnings": 0.0,
+    "Price/Book": 0.0,
+    "Price/Sales": 0.0,
+    "Price/Cashflow": 0.0,
+    "Median Market Cap": null,
+    "3 Year Earnings Growth": null
+   },
+   "Category Average": {
+    "Price/Earnings": null,
+    "Price/Book": null,
+    "Price/Sales": null,
+    "Price/Cashflow": null,
+    "Median Market Cap": null,
+    "3 Year Earnings Growth": null
+   }
+  },
+  "bond_holdings": {
+   "IBIT": {
+    "Duration": null,
+    "Maturity": null,
+    "Credit Quality": null
+   },
+   "Category Average": {
+    "Duration": null,
+    "Maturity": null,
+    "Credit Quality": null
+   }
+  },
+  "fund_overview": {
+   "categoryName": "Digital Assets",
+   "family": "iShares",
+   "legalType": "Exchange Traded Fund"
+  }
+ },
+ "SCHF": {
+  "secs": 0.5,
+  "quoteType": "ETF",
+  "category": "Foreign Large Blend",
+  "asset_classes": {
+   "cashPosition": 0.002,
+   "stockPosition": 0.9936,
+   "bondPosition": 0.0031,
+   "preferredPosition": 0.0001,
+   "convertiblePosition": 0.0,
+   "otherPosition": 0.0011
+  },
+  "sector_weightings": {
+   "realestate": 0.0189,
+   "consumer_cyclical": 0.0704,
+   "basic_materials": 0.0677,
+   "consumer_defensive": 0.060900003,
+   "technology": 0.15609999,
+   "communication_services": 0.0358,
+   "financial_services": 0.2532,
+   "utilities": 0.0332,
+   "industrials": 0.1703,
+   "energy": 0.056799997,
+   "healthcare": 0.0767
+  },
+  "top_holdings": {
+   "Name": {
+    "005930.KQ": "Samsung Electronics Co Ltd",
+    "000660.KQ": "SK hynix Inc",
+    "ASML.AS": "ASML Holding NV",
+    "SHEL.L": "Shell PLC",
+    "NOVN.SW": "Novartis AG Registered Shares",
+    "HSBA.L": "HSBC Holdings PLC",
+    "RY": "Royal Bank of Canada",
+    "AZN.L": "AstraZeneca PLC",
+    "NESN.SW": "Nestle SA"
+   },
+   "Holding Percent": {
+    "005930.KQ": 0.0268397,
+    "000660.KQ": 0.0210206,
+    "ASML.AS": 0.0209674,
+    "SHEL.L": 0.0109084,
+    "NOVN.SW": 0.0104739,
+    "HSBA.L": 0.0101385,
+    "RY": 0.0098314,
+    "AZN.L": 0.0096589,
+    "NESN.SW": 0.0091505
+   }
+  },
+  "equity_holdings": {
+   "SCHF": {
+    "Price/Earnings": 0.06367,
+    "Price/Book": 0.46881,
+    "Price/Sales": 0.58244,
+    "Price/Cashflow": 0.10551,
+    "Median Market Cap": null,
+    "3 Year Earnings Growth": null
+   },
+   "Category Average": {
+    "Price/Earnings": null,
+    "Price/Book": null,
+    "Price/Sales": null,
+    "Price/Cashflow": null,
+    "Median Market Cap": null,
+    "3 Year Earnings Growth": null
+   }
+  },
+  "bond_holdings": {
+   "SCHF": {
+    "Duration": null,
+    "Maturity": null,
+    "Credit Quality": null
+   },
+   "Category Average": {
+    "Duration": null,
+    "Maturity": null,
+    "Credit Quality": null
+   }
+  },
+  "fund_overview": {
+   "categoryName": "Foreign Large Blend",
+   "family": "Schwab ETFs",
+   "legalType": "Exchange Traded Fund"
+  }
+ }
+}
