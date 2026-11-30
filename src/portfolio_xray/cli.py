@@ -72,9 +72,14 @@ def make_context(
         YFinanceProvider(raw_fetch, aliases=overrides.aliases), repo, aliases=overrides.aliases
     )
     classifier = Classifier(provider, overrides, config, repo=repo)
+    classifier.progress = progress
     if lookthrough_on(config):
         wire_lookthrough(classifier, repo, config, http, progress)
     return Context(repo, Accounts(repo, salt or KeychainSalt(), config), classifier, root)
+
+
+def progress_for_cli(stage: str, done: int, total: int) -> None:
+    echo_progress(stage, done, total)
 
 
 def lookthrough_on(config) -> bool:
@@ -115,8 +120,18 @@ def _build_reference(repo, nport, tickers, figi, progress=None) -> dict[str, int
 _factory = make_context  # tests replace this
 
 
+def echo_progress(stage: str, done: int, total: int) -> None:
+    """Cold-start progress on stderr, so a slow first import is visibly working."""
+    typer.echo(f"  {stage}: {done}/{total}", err=True)
+
+
 def _ctx(data_dir: Path | None) -> Context:
-    return _factory(data_dir)
+    ctx = _factory(data_dir)
+    if ctx.classifier.progress is None:
+        ctx.classifier.progress = echo_progress
+        if ctx.classifier.lookthrough is not None:
+            ctx.classifier.lookthrough.progress = echo_progress
+    return ctx
 
 
 @app.command("import")

@@ -54,6 +54,7 @@ class Classifier:
             LeafClassifier(repo, reference, provider.security) if repo is not None else None
         )
         self.reference_builder = None  # set by cli.wire_lookthrough
+        self.progress = None  # callable(stage, done, total) for slow steps, set by the caller
         self.lookthrough_notes: list[str] = []  # warnings from the last look-through
         self.flagged: set[str] = set()  # tickers whose Other/Derivatives share is over 10%
 
@@ -113,12 +114,15 @@ class Classifier:
     def _direct_stock(self, sec, description: str, sid: str):
         """A directly held stock. With reference sets: region from US membership, cap and style
         from the sets, breakpoints from the sets. Without them: the Phase 1 heuristic."""
-        part = equity.stock_part(sec, description, sid)
-        if self.reference is None or not self.reference.has_sets:
-            return part
         from dataclasses import replace
 
-        figi_id = self._figi_id_of(sec.ticker)
+        part = equity.stock_part(sec, description, sid)
+        # the same company held directly and through a fund must share one ID (top names)
+        figi_id = self._figi_id_of(sec.ticker) if self.figi is not None else None
+        if figi_id:
+            part = replace(part, security_id=figi_id)
+        if self.reference is None or not self.reference.has_sets:
+            return part
         pl = self.reference.placement(figi_id) if figi_id else None
         if pl is None or not (pl.us or pl.cap != UNKNOWN):
             return part  # not in any reference set: keep the provider-based answer
@@ -177,6 +181,7 @@ class Classifier:
         if res.other_flagged:
             self.flagged.add(ticker)
         sid = ticker_security_id(p.symbol, self.aliases)
+        self.leaf_classifier.progress = self.progress
         parts = self.leaf_classifier.parts(res, fund, fund.name or p.description, sid)
         return Classification(tuple(parts))
 

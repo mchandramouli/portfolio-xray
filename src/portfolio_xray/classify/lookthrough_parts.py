@@ -32,6 +32,7 @@ class LeafClassifier:
     ):
         self.repo, self.reference, self.security = repo, reference, security
         self._bp: tuple[int | None, int | None] | None = None
+        self.progress: Callable[[str, int, int], None] | None = None
 
     def _breakpoints(self) -> tuple[int | None, int | None]:
         if self._bp is None:
@@ -46,9 +47,24 @@ class LeafClassifier:
         if self.reference is not None:
             ids = [lf.security_id for lf in result.leaves if lf.kind == "stock" and lf.security_id]
             placements = self.reference.placements(ids) if ids else {}
-        out = [self._part(lf, cat, placements, fund) for lf in result.leaves]
-        # one note on the first row says which filings fed this position
-        return out
+        self._prefetch_sectors(result)
+        return [self._part(lf, cat, placements, fund) for lf in result.leaves]
+
+    def _prefetch_sectors(self, result: LookThroughResult) -> None:
+        """Ask the data provider for each stock's sector up front, so a cold start (about a
+        third of a second per ticker) can report progress. Cached answers return at once."""
+        if self.security is None:
+            return
+        ids = [lf.security_id for lf in result.leaves if lf.kind == "stock" and lf.security_id]
+        tickers = []
+        for sid in dict.fromkeys(ids):
+            row = self.repo.get_security(sid)
+            if row and row["ticker"]:
+                tickers.append(row["ticker"])
+        for i, t in enumerate(tickers, 1):
+            self.security(t)
+            if self.progress and (i % 25 == 0 or i == len(tickers)):
+                self.progress("sector data", i, len(tickers))
 
     # --- one leaf ----------------------------------------------------------------------
     def _part(self, lf: Leaf, cat, placements, fund: FundInfo | None) -> Part:
