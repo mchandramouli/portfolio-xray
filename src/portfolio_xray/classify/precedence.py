@@ -10,12 +10,14 @@ from __future__ import annotations
 from datetime import date
 
 from ..config import Config, Overrides
-from ..models import AssetClass, Method, Position, SecurityType
+from ..models import UNKNOWN, AssetClass, Method, Position, SecurityType
 from ..providers.base import SecurityDataProvider
 from ..providers.symbols import normalize_symbol, ticker_security_id
 from . import bonds, equity, fund_level
 from .common import Classification, Part
+from .lookthrough_parts import LeafClassifier
 from .overrides import manual_parts
+from .reference_sets import ReferenceIndex, breakpoints, cap_from_breakpoints
 
 FUND_QUOTE_TYPES = {"ETF", "MUTUALFUND"}
 MAX_PROXY_DEPTH = 3
@@ -38,10 +40,21 @@ class Classifier:
         provider: SecurityDataProvider,
         overrides: Overrides | None = None,
         config: Config | None = None,
+        *,
+        lookthrough=None,  # lookthrough.LookThrough; None = Phase 1 behaviour (fund level only)
+        reference: ReferenceIndex | None = None,
+        figi=None,  # figi.FigiResolver, for directly held bonds
+        repo=None,
     ):
         self.provider = provider
         self.overrides = overrides or Overrides()
         self.config = config or Config()
+        self.lookthrough, self.reference, self.figi, self.repo = lookthrough, reference, figi, repo
+        self.leaf_classifier = (
+            LeafClassifier(repo, reference, provider.security) if repo is not None else None
+        )
+        self.lookthrough_notes: list[str] = []  # warnings from the last look-through
+        self.flagged: set[str] = set()  # tickers whose Other/Derivatives share is over 10%
 
     @property
     def aliases(self) -> dict[str, str]:
@@ -68,15 +81,19 @@ class Classifier:
         if ticker:
             fund = self.provider.fund(ticker)
             if fund is not None:
-                return self._fund(p, ticker, fund, alt)
+                return self._fund(p, ticker, fund, alt, as_of)
             sec = self.provider.security(ticker)
             if sec is not None and sec.security_type == "EQUITY":
                 sid = ticker_security_id(p.symbol, self.aliases)
-                return Classification((equity.stock_part(sec, p.description, sid),))
+                return Classification((self._direct_stock(sec, p.description, sid),))
             if alt:  # a trust the provider does not know (e.g. a gold or crypto trust)
                 return Classification((self._alt_part(p, alt, "symbol table or description"),))
 
         direct = bonds.direct_bond_part(p, as_of, self.config.cd_short_as_cash)
+        if direct is None or direct.bond_type == UNKNOWN:
+            via_figi = self._bond_from_figi(p, as_of)  # OpenFIGI refines a type the text lacks
+            if via_figi is not None:
+                return Classification((via_figi,))
         if direct is not None:
             return Classification((direct,))
         if alt:
@@ -92,12 +109,89 @@ class Classifier:
             alt_type=alt, note=f"alternatives from {why}",
         )  # fmt: skip
 
-    def _fund(self, p: Position, ticker: str, fund, alt: str | None) -> Classification:
+    def _direct_stock(self, sec, description: str, sid: str):
+        """A directly held stock. With reference sets: region from US membership, cap and style
+        from the sets, breakpoints from the sets. Without them: the Phase 1 heuristic."""
+        part = equity.stock_part(sec, description, sid)
+        if self.reference is None or not self.reference.has_sets:
+            return part
+        from dataclasses import replace
+
+        figi_id = self._figi_id_of(sec.ticker)
+        pl = self.reference.placement(figi_id) if figi_id else None
+        if pl is None or not (pl.us or pl.cap != UNKNOWN):
+            return part  # not in any reference set: keep the provider-based answer
+        cap = pl.cap
+        if cap == UNKNOWN:
+            cap = cap_from_breakpoints(sec.market_cap, *breakpoints(self.repo))
+        return replace(
+            part, asset_class=AssetClass.US_EQUITY.value if pl.us else part.asset_class,
+            region="US" if pl.us else part.region,
+            market_type=UNKNOWN if pl.us else part.market_type,
+            cap=cap if cap != UNKNOWN else part.cap,
+            style=pl.style if pl.style != UNKNOWN else part.style,
+            note="region, cap and style from reference sets" if pl.us else part.note,
+        )  # fmt: skip
+
+    def _figi_id_of(self, ticker: str | None) -> str | None:
+        """The share-class FIGI of a US ticker, from what OpenFIGI has already told us."""
+        if not ticker or self.repo is None:
+            return None
+        r = self.repo.conn.execute(
+            "SELECT security_id FROM securities WHERE ticker = ? AND security_id LIKE 'BBG%' "
+            "LIMIT 1", (ticker,),
+        ).fetchone()  # fmt: skip
+        if r:
+            return r[0]
+        if self.figi is None:
+            return None
+        try:
+            return self.figi.resolve_tickers([ticker]).get(ticker)
+        except Exception:
+            return None
+
+    def _bond_from_figi(self, p: Position, as_of: date) -> Part | None:
+        if self.figi is None or not p.cusip or p.symbol:
+            return None
+        try:
+            info = self.figi.bond_info(p.cusip)
+        except Exception:
+            return None
+        if not info:
+            return None
+        return bonds.direct_bond_from_figi(p, info[0], info[1], as_of)
+
+    def _lookthrough(self, p: Position, ticker: str, fund, as_of: date) -> Classification | None:
+        """Rows from the fund's N-PORT filing; None when there is no usable filing."""
+        if self.lookthrough is None or self.leaf_classifier is None:
+            return None
+        try:
+            res = self.lookthrough.expand_ticker(ticker, as_of)
+        except Exception as e:  # a bad filing never loses the holding: fall back to fund level
+            self.lookthrough_notes.append(f"{ticker}: look-through failed ({type(e).__name__})")
+            return None
+        if res is None:
+            return None
+        self.lookthrough_notes.extend(res.warnings)
+        if res.other_flagged:
+            self.flagged.add(ticker)
+        sid = ticker_security_id(p.symbol, self.aliases)
+        parts = self.leaf_classifier.parts(res, fund, fund.name or p.description, sid)
+        return Classification(tuple(parts))
+
+    def _fund(
+        self, p: Position, ticker: str, fund, alt: str | None, as_of: date | None = None
+    ) -> Classification:
         cat = fund_level.lookup_category(fund.category)
         sid = ticker_security_id(p.symbol, self.aliases)
         name = fund.name or p.description
         if cat is None and alt:
             return Classification((self._alt_part(p, alt, "symbol table"),))
+        # Alternatives and cash funds are never looked through (design)
+        if (cat is None or cat.kind not in ("alt", "cash")) and as_of is not None:
+            lt = self._lookthrough(p, ticker, fund, as_of)
+            if lt is not None:
+                return lt
         if cat is None:
             why = (
                 "fund has no category from the provider"

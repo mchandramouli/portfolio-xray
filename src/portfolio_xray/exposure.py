@@ -52,6 +52,27 @@ def allocate(total_cents: int, weights: list[float]) -> list[int]:
     return [sign * f for f in floors]
 
 
+def allocate_signed(total_cents: int, weights: list[float]) -> list[int]:
+    """Like `allocate`, but weights may be negative (a fund's netted "Other/Derivatives" row).
+
+    Weights are scaled to sum to 1 and each row gets floor(weight x total); the cents left over
+    go to the rows with the largest fractional parts, so the result sums exactly to the total.
+    Exact fractions again; no float rounding in the answer.
+    """
+    if not weights:
+        raise ValueError("no weights")
+    s = sum(Fraction(w).limit_denominator(10**12) for w in weights)
+    if s <= 0:
+        raise ValueError("weights sum to zero or less")
+    exact = [Fraction(w).limit_denominator(10**12) * total_cents / s for w in weights]
+    floors = [math.floor(x) for x in exact]
+    left = total_cents - sum(floors)
+    order = sorted(range(len(weights)), key=lambda i: (-(exact[i] - floors[i]), i))
+    for i in order[:left]:
+        floors[i] += 1
+    return floors
+
+
 @dataclass(frozen=True)
 class BuildResult:
     rows: int
@@ -76,7 +97,7 @@ def part_row(position: Position, part: Part, cents: int, data_as_of: str | None)
         "method": part.method.value,
         "estimate": int(part.estimate),
         "value_cents": cents,
-        "data_as_of": data_as_of,
+        "data_as_of": part.data_as_of or data_as_of,
         "note": part.note,
     }
 
@@ -86,7 +107,10 @@ def rows_for(position: Position, c: Classification, data_as_of: str | None) -> l
     cents = position.market_value_cents
     if cents is None:
         return []
-    split = allocate(cents, [p.weight for p in c.parts])
+    weights = [p.weight for p in c.parts]
+    split = (
+        allocate_signed(cents, weights) if any(w < 0 for w in weights) else allocate(cents, weights)
+    )
     rows = [part_row(position, p, v, data_as_of) for p, v in zip(c.parts, split, strict=True)]
     kept = [r for r in rows if r["value_cents"] != 0]
     return kept or rows[:1]

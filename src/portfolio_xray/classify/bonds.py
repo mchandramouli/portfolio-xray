@@ -164,3 +164,56 @@ def nport_bond_region(country: str | None) -> str:
     if not country:
         return UNKNOWN
     return "US" if country.upper() == "US" else "International"
+
+
+# --- directly held bonds identified through OpenFIGI --------------------------------------
+_UST_NAME = re.compile(r"\bUS TREAS|\bU\.?S\.? TREAS|\bUNITED STATES TREAS|^T \d|^UST\b", re.I)
+_AGENCY_NAME = re.compile(
+    r"\bFHLB|\bFNMA|\bFHLMC|\bFFCB|\bFARMER|\bFEDERAL (HOME|NATIONAL|FARM)|\bTENNESSEE VALLEY|"
+    r"\bGNMA|\bFREDDIE|\bFANNIE",
+    re.I,
+)
+_AGENCY_MBS_NAME = re.compile(
+    r"^(FNCL|FNCI|FGLMC|G2SF|GNSF|FN|FH|G2)\b|\bFNMA|\bFHLMC|\bGNMA", re.I
+)
+
+
+def bond_type_from_figi(market_sector: str | None, name: str | None) -> str:
+    """Bond type from OpenFIGI's market sector and the security name. Unknown when unsure."""
+    sector, n = (market_sector or "").strip().lower(), (name or "").strip()
+    if sector == "muni":
+        return "Muni"
+    if sector == "corp":
+        return "Corporate"
+    if sector == "mtge":
+        return "Agency MBS" if _AGENCY_MBS_NAME.search(n) else "Securitized"
+    if sector == "govt":
+        if _UST_NAME.search(n):
+            return "Treasury"
+        if _AGENCY_NAME.search(n):
+            return "Agency"
+        return "Foreign Government"
+    return UNKNOWN
+
+
+def direct_bond_from_figi(
+    p: Position, market_sector: str | None, figi_name: str | None, as_of: date
+) -> Part | None:
+    """A directly held bond whose CUSIP OpenFIGI identified. None when the sector says it is
+    not a bond."""
+    btype = bond_type_from_figi(market_sector, figi_name)
+    if btype == UNKNOWN:
+        return None
+    maturity = parse_maturity(p.description) or parse_maturity(figi_name or "")
+    bucket = "Mortgage" if btype == "Agency MBS" else maturity_bucket(maturity, as_of)
+    intl = btype == "Foreign Government"
+    return Part(
+        1.0,
+        AssetClass.INTL_BONDS.value if intl else AssetClass.US_BONDS.value,
+        Method.LOOKTHROUGH,
+        figi_name or p.description,
+        region="International" if intl else "US",
+        bond_type=btype,
+        maturity_bucket=bucket,
+        note=f"bond identified by OpenFIGI ({market_sector})",
+    )

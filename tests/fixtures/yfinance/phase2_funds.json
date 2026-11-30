@@ -1,0 +1,62 @@
+{
+ "BND": {
+  "info": {
+   "quoteType": "ETF",
+   "longName": "Vanguard Total Bond Market Index Fund ETF Shares",
+   "shortName": null,
+   "sector": null,
+   "country": null,
+   "marketCap": null,
+   "category": "Intermediate Core Bond"
+  },
+  "fund": {
+   "overview_category": "Intermediate Core Bond",
+   "asset_classes": {
+    "cashPosition": 0.0137,
+    "stockPosition": 0.0,
+    "bondPosition": 0.98620003,
+    "preferredPosition": 0.0,
+    "convertiblePosition": 0.0001,
+    "otherPosition": 0.0
+   },
+   "sector_weightings": {},
+   "top_holdings": {}
+  }
+ },
+ "VFFVX": {
+  "info": {
+   "quoteType": "MUTUALFUND",
+   "longName": "Vanguard Target Retirement 2055 Fund Investor Shares",
+   "shortName": null,
+   "sector": null,
+   "country": null,
+   "marketCap": null,
+   "category": null
+  },
+  "fund": {
+   "overview_category": null,
+   "asset_classes": {
+    "cashPosition": 0.0191,
+    "stockPosition": 0.89629996,
+    "bondPosition": 0.0838,
+    "preferredPosition": 0.0,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0007
+   },
+   "sector_weightings": {
+    "realestate": 0.0227,
+    "consumer_cyclical": 0.0857,
+    "basic_materials": 0.0392,
+    "consumer_defensive": 0.0467,
+    "technology": 0.3019,
+    "communication_services": 0.0647,
+    "financial_services": 0.1657,
+    "utilities": 0.0239,
+    "industrials": 0.112399995,
+    "energy": 0.0436,
+    "healthcare": 0.0934
+   },
+   "top_holdings": {}
+  }
+ }
+}
