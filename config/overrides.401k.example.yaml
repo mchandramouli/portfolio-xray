@@ -1,0 +1,51 @@
+# Example mappings for workplace plan funds (401k) that have no ticker.
+# Copy the entries you need into data/config/overrides.yaml and adjust them.
+#
+# status: confirmed = a standard index, the public fund tracks the same thing
+#         estimate  = judged from the fund's name only; check your plan's fund fact sheet
+#
+# A proxy means "classify and look through this holding as if it were that public fund".
+# Proxies must be recorded in the provider fixture before tests can use them.
+
+overrides:
+  # --- confirmed: index funds
+  - match: {description: "VANG 500 INDEX TRUST"}
+    proxy: VOO            # S&P 500 -> US large blend
+    status: confirmed
+  - match: {description: "VANG RUS 1000 VAL TR"}
+    proxy: VONV           # Russell 1000 Value -> US large value
+    status: confirmed
+
+  # --- confirmed: asset class is clear from the fund type
+  - match: {description: "STABLE VALUE ACCOUNT"}
+    rows:
+      - {asset_class: Cash, weight: 1.0}      # or US Bonds: see stable_value_as in config.yaml
+    status: confirmed
+
+  # --- estimate: the name maps to a well-known public fund, not verified against the plan
+  - match: {description: "PIMCO TOTAL RETURN"}
+    proxy: PTTRX          # PIMCO Total Return -> US intermediate core-plus bond
+    status: estimate
+  - match: {description: "BTC LPATH IDX 2030 M"}
+    proxy: LINIX          # BlackRock LifePath Index 2030 -> target-date 2030 (needs look-through, Phase 2)
+    status: estimate
+
+  # --- estimate: custom plan accounts, classified by name. No public fund stands in for these.
+  - match: {description: "SMID CAP GROWTH ACCT"}
+    rows:
+      - {asset_class: US Equity, region: US, cap: Mid, style: Growth, weight: 0.5}
+      - {asset_class: US Equity, region: US, cap: Small, style: Growth, weight: 0.5}
+    status: estimate
+  - match: {description: "SMID CAP VALUE ACCT"}
+    rows:
+      - {asset_class: US Equity, region: US, cap: Mid, style: Value, weight: 0.5}
+      - {asset_class: US Equity, region: US, cap: Small, style: Value, weight: 0.5}
+    status: estimate
+  - match: {description: "INTL GROWTH ACCOUNT"}
+    rows:
+      - {asset_class: Intl Equity, region: International, cap: Large, style: Growth, weight: 1.0}
+    status: estimate
+  - match: {description: "INTL VALUE ACCOUNT"}
+    rows:
+      - {asset_class: Intl Equity, region: International, cap: Large, style: Value, weight: 1.0}
+    status: estimate
