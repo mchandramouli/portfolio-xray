@@ -340,7 +340,7 @@ class Repo:
         cols = (
             "source_holding", "security_id", "underlying_name", "asset_class", "region",
             "market_type", "cap", "style", "sector", "bond_type", "maturity_bucket", "alt_type",
-            "method", "value_cents", "data_as_of", "note",
+            "method", "estimate", "value_cents", "data_as_of", "note",
         )  # fmt: skip
         self.conn.execute(
             f"INSERT INTO exposures (snapshot_id, position_id, {', '.join(cols)}) "  # noqa: S608

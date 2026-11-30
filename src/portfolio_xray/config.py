@@ -17,6 +17,7 @@ ALT_TYPES = {
     "Commodities", "Precious Metals", "Crypto", "Long-Short / Market Neutral",
     "Managed Futures", "Multistrategy",
 }  # fmt: skip
+OVERRIDE_STATUS = {"confirmed", "estimate"}
 DIMENSIONS = ("region", "market_type", "cap", "style", "sector", "bond_type", "maturity_bucket")
 
 
@@ -60,6 +61,7 @@ class Override:
     value: str  # matched case-insensitively
     proxy: str | None = None
     rows: tuple[OverrideRow, ...] = ()
+    status: str = "confirmed"  # confirmed | estimate
 
 
 @dataclass(frozen=True)
@@ -171,9 +173,14 @@ def load_overrides(path: Path | None) -> Overrides:
             raise ConfigError(f"{where}: give exactly one of proxy or rows")
         if proxy is not None and not isinstance(proxy, str):
             raise ConfigError(f"{where}: proxy must be a ticker")
+        status = raw.get("status", "confirmed")
+        if status not in OVERRIDE_STATUS:
+            raise ConfigError(f"{where}: status must be confirmed or estimate, got {status!r}")
         parsed = tuple(_override_row(r, f"{where}.rows[{j}]") for j, r in enumerate(rows or []))
         items.append(
-            Override(key, value.strip().upper(), proxy.strip().upper() if proxy else None, parsed)
+            Override(
+                key, value.strip().upper(), proxy.strip().upper() if proxy else None, parsed, status
+            )
         )
     aliases = data.get("aliases") or {}
     if not isinstance(aliases, dict) or not all(

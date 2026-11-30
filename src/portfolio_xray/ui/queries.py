@@ -56,8 +56,8 @@ def load_exposures(conn: sqlite3.Connection, f: Filters | None = None) -> pd.Dat
     where, args = _where(f or Filters())
     df = pd.read_sql_query(
         "SELECT asset_class, region, market_type, cap, style, sector, underlying_name, "
-        "source_holding, method, value_cents, note, data_as_of, account_key, account_type, "
-        f"institution, label, statement_date FROM v_current_exposures{where}",
+        "source_holding, method, estimate, value_cents, note, data_as_of, account_key, "
+        f"account_type, institution, label, statement_date FROM v_current_exposures{where}",
         conn,
         params=args,
     )
@@ -142,6 +142,11 @@ def method_share(df: pd.DataFrame) -> pd.DataFrame:
     g["share"] = g["value_cents"].map(lambda v: pct(int(v), total))
     order = {m: i for i, m in enumerate(METHODS)}
     return g.sort_values("method", key=lambda s: s.map(order)).reset_index(drop=True)
+
+
+def estimate_share(df: pd.DataFrame) -> tuple[int, int]:
+    """(dollars from override entries marked estimate, dollars in total), in cents."""
+    return int(df.loc[df["estimate"] == 1, "value_cents"].sum()), int(df["value_cents"].sum())
 
 
 def unclassified_reasons(conn: sqlite3.Connection) -> pd.DataFrame:

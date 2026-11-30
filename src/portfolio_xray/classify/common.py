@@ -49,6 +49,7 @@ class Part:
     maturity_bucket: str = UNKNOWN
     alt_type: str | None = None
     note: str | None = None
+    estimate: bool = False  # from an override marked "estimate"
 
 
 @dataclass(frozen=True)
