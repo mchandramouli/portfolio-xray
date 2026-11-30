@@ -8,6 +8,11 @@ Local Python app that imports brokerage holdings and shows portfolio allocation 
 - `docs/tasks.md` — the task list. Work the next unticked task.
 - `docs/design.md` is v1, kept for reference only. Do not build from it.
 
+## Where this is going
+- Anyone can download the app and run it locally as a container, pointed at the folder where they drop new statements. Nothing may depend on one user's machine, paths, accounts or OS keychain.
+- Brokerages are added over time. A new one is a plugin file, a scrubbed sample and the shared contract tests, with no change to the core.
+- It later becomes an interactive agent. Keep the pipeline deterministic and keep every user decision (overrides, account names and types) in files or tables an agent can read and propose changes to.
+
 ## Workflow
 - One task per session. Do not start the next task until the current one's exit check passes.
 - Stop at every "Review point" in `docs/tasks.md`.
@@ -24,6 +29,8 @@ Local Python app that imports brokerage holdings and shows portfolio allocation 
 - No holding is ever dropped. Unknown securities go to "Unclassified" at full value.
 - Only `http.py`, `providers/`, `sec/`, `figi.py` and `sources/mcp.py` reach the network.
 - All SQL lives in `db/repo.py` and `ui/queries.py`.
+- No database upgrades before beta. Change the schema by editing `0001_init.sql` in place; an existing database is deleted and re-imported. Do not write upgrade migrations or backwards-compatibility code.
+- Store the whole original row for each position, with the account number masked and the account name left out.
 - MCP sources are read-only: call only tools on the source's allowlist.
 
 ## Data safety

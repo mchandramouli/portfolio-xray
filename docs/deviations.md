@@ -12,6 +12,8 @@ Phase 0 review, 2026-11-29: the three entries below are resolved. The first two 
 
 ## Phase 1
 
+Phase 1 review, 2026-11-30: all entries below are accepted and are now the design (see "Changes after the Phase 1 review" in design-v2.md). One departure was not logged and is being reversed in task 1b.3: three plugins store a trimmed raw row, where the build spec says the original row.
+
 | Date | Task | What the design says | What was built | Why |
 |---|---|---|---|---|
 | 2026-11-29 | 1.1 | `Position` carries `source_id`, `institution`, `account_key`, `account_label`, `account_type`, `as_of` | `Position` holds only the holding. A `Statement` (one account, one date) carries institution, source, account id, label and type hints, date and positions. `account_key` is derived in `accounts.py` | A plugin must not see the salt or touch the keychain (`sources/` depends only on `models.py`). One file can hold many accounts, so account-level fields belong above the position. `market_value` may be `None` for rows held in review |
