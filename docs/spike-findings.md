@@ -222,3 +222,44 @@ What to know:
 - Selecting a row needs the checkbox column (the left edge of the canvas-rendered grid). The table is drawn on a canvas, so cell text is not in the DOM; browser tests click by position.
 - Dead-end levels: a node whose child level is all `Unknown` (bonds have no cap/style/sector) makes the user click through four "Unknown" levels. Phase 1 UI should skip levels with a single `Unknown` child, or let the user pick the level order.
 - Treemap clicks were not used; clicking the chart does nothing, which is acceptable but may surprise users. Say so in the UI caption.
+
+---
+
+# Phase 1 summary
+
+Built 2026-11-29, tasks 1.1 to 1.16 (including 1.7a), one commit each. **Review point.**
+
+## What was built
+- `models.py`, `config.py`, `db/` (migration runner, `0001_init.sql`, `repo.py`), `accounts.py`, `snapshots.py`, `review.py`, `exposure.py`, `importer.py`, `cli.py`.
+- `sources/`: registry with content-based detection, `CsvSource`, `XlsSource`, generic template, Fidelity, Wealthscape, Wealthfront, Wells Fargo; one shared contract suite.
+- `providers/`: protocol, yfinance, cache in `securities` and `fund_profiles`, symbol normalization (`BRKB`, `BRK.B`, `BRK/B` → `BRK-B`), a tickers-only recorder.
+- `classify/`: precedence, overrides and proxy, fund-level category table with asset-class and sector splits, direct stocks, money market, alternatives, private-markets funds, bonds and CDs from description, Unclassified.
+- `ui/`: drill-down with breadcrumb, contributors, coverage panel, filters. `spike/` and `tests/test_spike_*.py` deleted; `streamlit`, `plotly`, `pandas` are main dependencies.
+
+## Results
+- **Tests:** 323 pass, `ruff check` clean. They include one real-browser smoke test (4 drills down by table click, back up by breadcrumb) and an end-to-end test over all four samples. All offline.
+- **Totals reproduced:** Fidelity $1,164,341.83 (9); Wealthscape $9,454,828.05 (206, 8 accounts); Wealthfront $134,965.02 (193 lots → 99, cash not included); Wells Fargo $228,493.13 (6, section and portfolio totals reconcile). Grand total $10,982,629.03; exposure rows sum to it, and every position reconciles to the cent.
+- **Unclassified share (of each file's dollars):**
+
+| File | Unclassified | Why |
+|---|---|---|
+| Fidelity 401(k) | 100.0% | All 9 plan funds: no symbol, no proxy or override yet |
+| Wealthscape | 3.8% | DVHIX and ORNYX: the provider returns no category |
+| Wealthfront | 0.0% | |
+| Wells Fargo | 0.0% | |
+| **All four** | **13.9%** | |
+
+  By method across all files: heuristic (direct stocks, cash, private markets) 52.0%, fund_level 34.1%, unclassified 13.9%. This is the expected Phase 1 shape. The coverage panel lists each Unclassified holding with its reason.
+
+## Deviations
+All logged in `deviations.md`. The main ones: `fetch()` returns `Statement`s (account fields moved off `Position`); `number_hash` and `flag` columns added to `0001` in place; mixed-region categories (target-date, allocation, world) stay Unclassified until look-through.
+
+## Could not verify
+- **Live behaviour of the UI and CLI.** Only run against recorded provider responses and fixture databases. Live provider calls were made only to record `tests/fixtures/yfinance/holdings.json` (211 tickers, nothing else sent).
+- **OS keychain salt.** `KeychainSalt` is wired in `cli.py` but every test uses a fixed salt; its first-run path was never exercised.
+- **Non-ordinary row detection** (options, margin debt, pending) is a text and sign heuristic tested only on synthetic rows. None of the four samples contains one.
+- **Direct bonds and CDs** are tested on invented descriptions; the samples hold none.
+- **Fidelity brokerage layout** (tickers, `SPAXX**`, several accounts) and **Wells Fargo sections other than cash and ETFs** have never been seen; those paths run on hand-written rows only.
+- **Stock vs. ETF** for Wealthscape's "Common Stock/ETF" relies on the provider; a ticker it does not know and that is not a fund falls to Unclassified.
+- **Browser test** uses headless Chromium found in the local Playwright cache and skips itself if absent.
+- **Git history:** commits 0.2 to 0.8 still contain the SEC contact email. Not touched, nothing pushed, no remote added. Every Phase 1 commit was checked for email addresses and account numbers; none found.
