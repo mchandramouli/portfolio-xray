@@ -416,3 +416,47 @@ class Repo:
     def funds_fetched_at(self) -> str | None:
         r = self.conn.execute("SELECT MIN(fetched_at) FROM funds").fetchone()
         return r[0] if r else None
+
+    # --- N-PORT filings ---------------------------------------------------------------
+    def get_filing(self, series_id: str, period_date: str) -> sqlite3.Row | None:
+        return self.conn.execute(
+            "SELECT * FROM fund_filings WHERE series_id = ? AND period_date = ?",
+            (series_id, period_date),
+        ).fetchone()
+
+    def get_filing_by_accession(self, accession_no: str) -> sqlite3.Row | None:
+        return self.conn.execute(
+            "SELECT * FROM fund_filings WHERE accession_no = ?", (accession_no,)
+        ).fetchone()
+
+    def list_filings(self, series_id: str) -> list[sqlite3.Row]:
+        """Newest period first."""
+        return self.conn.execute(
+            "SELECT * FROM fund_filings WHERE series_id = ? ORDER BY period_date DESC",
+            (series_id,),
+        ).fetchall()
+
+    def insert_filing(
+        self, series_id: str, period_date: str, accession_no: str, other_weight: float | None
+    ) -> int:
+        cur = self.conn.execute(
+            "INSERT INTO fund_filings (series_id, period_date, accession_no, "
+            "other_derivatives_weight, fetched_at) VALUES (?,?,?,?,?)",
+            (series_id, period_date, accession_no, other_weight, now()),
+        )
+        return int(cur.lastrowid)
+
+    def insert_holdings(self, filing_id: int, rows: list[dict]) -> None:
+        cols = ("line_no", "security_id", "name", "cusip", "isin", "value_cents", "bucket",
+                "weight", "asset_category", "issuer_category", "country", "maturity_date",
+                "payoff_profile", "child_series_id")  # fmt: skip
+        self.conn.executemany(
+            f"INSERT INTO fund_holdings (filing_id, {', '.join(cols)}) "  # noqa: S608
+            f"VALUES (?, {', '.join('?' * len(cols))})",
+            [(filing_id, *(r.get(c) for c in cols)) for r in rows],
+        )
+
+    def holdings_of(self, filing_id: int) -> list[sqlite3.Row]:
+        return self.conn.execute(
+            "SELECT * FROM fund_holdings WHERE filing_id = ? ORDER BY line_no", (filing_id,)
+        ).fetchall()
