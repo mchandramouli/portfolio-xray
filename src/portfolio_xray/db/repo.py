@@ -395,3 +395,24 @@ class Repo:
             "GROUP BY p.position_id HAVING actual != expected",
             (snapshot_id,),
         ).fetchall()
+
+    # --- SEC ticker map (funds) -------------------------------------------------------
+    def replace_funds(self, rows: list[tuple[str, str, str, str]]) -> None:
+        """Replace the ticker map. Rows are (fund_ticker, cik, series_id, class_id)."""
+        ts = now()
+        self.conn.execute("DELETE FROM funds")
+        self.conn.executemany(
+            "INSERT OR REPLACE INTO funds (fund_ticker, cik, series_id, class_id, fetched_at) "
+            "VALUES (?,?,?,?,?)",
+            [(*r, ts) for r in rows],
+        )
+        self.conn.commit()
+
+    def get_fund(self, fund_ticker: str) -> sqlite3.Row | None:
+        return self.conn.execute(
+            "SELECT * FROM funds WHERE fund_ticker = ?", (fund_ticker,)
+        ).fetchone()
+
+    def funds_fetched_at(self) -> str | None:
+        r = self.conn.execute("SELECT MIN(fetched_at) FROM funds").fetchone()
+        return r[0] if r else None
