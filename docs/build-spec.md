@@ -68,6 +68,7 @@ portfolio-xray/
     review.py                  # review queue
     classifying.py             # Classify screen and `classify set`: save entry, reclassify current snapshots
     importer.py                # the one import path: detect, parse, snapshot, classify, build
+    classifying.py             # save an override, then reclassify current snapshots in place
     secrets.py                 # salt and API keys: OS keychain, else an owner-only file (Phase 3)
     sync.py                    # one-shot orchestration, run report (Phase 3)
     cli.py
@@ -87,7 +88,7 @@ portfolio-xray/
 - `classify/` and `lookthrough.py` read cached data through `db/repo.py`; they do not fetch.
 - `ui/` reads through `ui/queries.py` only and never writes, except to trigger an import/sync and resolve review items.
 - All SQL is in `db/repo.py` and `ui/queries.py`. The migration runner (`db/migrate.py`) is the one exception.
-- The UI opens the database read-only. Its only writes go through `importer.py`, `review.py` and the overrides file.
+- The UI opens the database read-only and contains no SQL. Its only writes go through `importer.py`, `review.py` and `classifying.py`. The Classify screen's Save button calls `classifying.py`, which writes the overrides file and rebuilds the affected exposure rows through `db/repo.py`, on its own short-lived writable connection. `portfolio classify set` calls the same function.
 
 ## Network rules
 | Host | Headers | Limit |
@@ -419,6 +420,8 @@ aliases:
 
 ## Data folders
 All paths hang off one data folder: `./data` by default, `--data-dir` or `PORTFOLIO_DATA_DIR` to change it.
+
+`PORTFOLIO_PROVIDER_FIXTURE` is for tests only: it makes the app answer provider lookups from a recorded JSON file, so a browser test can run the real app offline. It is unset in normal use.
 
 | Path | Content |
 |---|---|
