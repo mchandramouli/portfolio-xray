@@ -1,0 +1,42 @@
+# Portfolio X-Ray
+
+Local Python app that imports brokerage holdings and shows portfolio allocation with look-through to underlying securities.
+
+## Read first
+- `docs/design-v2.md` — what the system does. Source of truth.
+- `docs/build-spec.md` — repo layout, schema, conventions, CLI.
+- `docs/tasks.md` — the task list. Work the next unticked task.
+- `docs/design.md` is v1, kept for reference only. Do not build from it.
+
+## Workflow
+- One task per session. Do not start the next task until the current one's exit check passes.
+- Stop at every "Review point" in `docs/tasks.md`.
+- If the design is wrong, unclear or impractical, say so and log it in `docs/deviations.md`. Do not silently do something else.
+- Tick the task in `docs/tasks.md` when done.
+- Do not commit unless asked. When asked, one commit per task.
+
+## Rules that always hold
+- Every code change comes with tests.
+- Tests never use the live network. External calls go through recorded fixtures.
+- Money is integer cents in the database and `Decimal` in Python. Never `float`.
+- For every position, exposure rows sum to its market value to the cent.
+- A snapshot is a full statement of an account, never a delta.
+- No holding is ever dropped. Unknown securities go to "Unclassified" at full value.
+- Only `http.py`, `providers/`, `sec/`, `figi.py` and `sources/mcp.py` reach the network.
+- All SQL lives in `db/repo.py` and `ui/queries.py`.
+- MCP sources are read-only: call only tools on the source's allowlist.
+
+## Data safety
+- `data/` is git-ignored and holds real financial data. Never commit it, print its contents in full, or copy it into tests.
+- Fixtures use fake account numbers and values only.
+- Never store or log a clear account number; use the salted hash and last-four label.
+- Outbound requests carry only tickers, CUSIPs and ISINs.
+
+## Commands
+```
+uv sync                 # install
+uv run pytest           # tests
+uv run ruff check .     # lint
+uv run ruff format .    # format
+uv run portfolio ui     # start the app
+```

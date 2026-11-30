@@ -1,0 +1,16 @@
+﻿Account number,Account name,Symbol,Description,Quantity,Last price,Last price change,Current value,Today's gain/loss dollar,Today's gain/loss percent,Total gain/loss dollar,Total gain/loss percent,Percent of account,Cost basis total,Average cost basis,Type
+12345,ACME 401K PLAN,,PIMCO TOTAL RETURN,4793.347,$18.89,-$0.03,$90546.32,-$143.80,-0.16%,+$4650.92,+5.41%,7.78%,$85895.40,$17.92,,
+12345,ACME 401K PLAN,,INTL GROWTH ACCOUNT,5068.545,$20.41,+$0.54,$103448.99,+$2737.02,+2.72%,+$21137.02,+25.68%,8.88%,$82311.97,$16.24,,
+12345,ACME 401K PLAN,,INTL VALUE ACCOUNT,1209.812,$51.98,+$1.21,$62886.03,+$1463.87,+2.38%,+$28044.23,+80.49%,5.40%,$34841.80,$28.80,,
+12345,ACME 401K PLAN,,SMID CAP GROWTH ACCT,20201.103,$13.47,+$0.28,$272108.85,+$5656.30,+2.12%,+$68218.20,+33.46%,23.37%,$203890.65,$10.09,,
+12345,ACME 401K PLAN,,STABLE VALUE ACCOUNT,7043.995,$10.4004,+$0.0023,$73260.77,+$16.85,+0.02%,+$2820.82,+4.00%,6.29%,$70439.95,$10.00,,
+12345,ACME 401K PLAN,,SMID CAP VALUE ACCT,8015.410,$15.75,+$0.19,$126242.72,+$1522.93,+1.22%,+$43604.16,+52.76%,10.84%,$82638.56,$10.31,,
+12345,ACME 401K PLAN,09261F630,BTC LPATH IDX 2030 M,7063.028,$14.3153,+$0.0984,$101109.37,+$695.01,+0.69%,+$29892.86,+41.97%,8.68%,$71216.51,$10.08,,
+12345,ACME 401K PLAN,59515R401,VANG 500 INDEX TRUST,2489.001,$106.90,+$1.69,$266074.21,+$4206.41,+1.61%,+$9557.79,+3.73%,22.85%,$256516.42,$103.06,,
+12345,ACME 401K PLAN,92204U104,VANG RUS 1000 VAL TR,188.966,$363.37,+$4.31,$68664.57,+$814.44,+1.20%,+$30106.05,+78.08%,5.90%,$38558.52,$204.05,,
+
+"The data and information in this spreadsheet is provided to you solely for your use and is not for distribution. The spreadsheet is provided for informational purposes only, and is not intended to provide advice, nor should it be construed as an offer to sell, a solicitation of an offer to buy or a recommendation for any security by Fidelity or any third party. Data and information shown is based on information known to Fidelity as of the date it was exported and is subject to change. It should not be used in place of your account statements or trade confirmations and is not intended for tax reporting purposes. For more information on the data included in this spreadsheet, including any limitations thereof, go to Fidelity.com."
+
+"Brokerage services are provided by Fidelity Brokerage Services LLC (FBS), 900 Salem Street, Smithfield, RI 02917. Custody and other services provided by National Financial Services LLC (NFS). Both are Fidelity Investment companies and members SIPC, NYSE. Neither FBS nor NFS offer crypto as a direct investment nor provide trading or custody services for such assets."
+
+"Date downloaded Nov-29-2026 at 9:36 p.m ET"
