@@ -111,6 +111,53 @@ CREATE TABLE review_items (
 );
 
 -- Latest active or incomplete snapshot per open account, joined to its exposure rows.
+-- Phase 2: look-through
+CREATE TABLE funds (
+  fund_ticker TEXT PRIMARY KEY,
+  cik TEXT, series_id TEXT, class_id TEXT,
+  fetched_at TEXT
+);
+CREATE INDEX idx_funds_series ON funds(series_id);
+
+CREATE TABLE fund_filings (                   -- one row per period; never overwritten
+  filing_id    INTEGER PRIMARY KEY,
+  series_id    TEXT NOT NULL,
+  period_date  TEXT NOT NULL,
+  accession_no TEXT NOT NULL,
+  other_derivatives_weight REAL,
+  fetched_at   TEXT NOT NULL,
+  UNIQUE (series_id, period_date)
+);
+
+CREATE TABLE fund_holdings (
+  filing_id      INTEGER NOT NULL REFERENCES fund_filings(filing_id) ON DELETE CASCADE,
+  line_no        INTEGER NOT NULL,
+  security_id    TEXT REFERENCES securities(security_id),
+  name           TEXT NOT NULL,
+  cusip TEXT, isin TEXT,
+  value_cents    INTEGER NOT NULL,
+  bucket         TEXT NOT NULL,               -- included | other | lending_collateral
+  weight         REAL,
+  asset_category TEXT, issuer_category TEXT, country TEXT, maturity_date TEXT,
+  payoff_profile TEXT,
+  child_series_id TEXT,
+  PRIMARY KEY (filing_id, line_no)
+);
+
+CREATE TABLE identifier_map (                 -- OpenFIGI results, including misses
+  id_type TEXT NOT NULL, id_value TEXT NOT NULL,
+  security_id TEXT,                           -- NULL = looked up, not found
+  fetched_at TEXT NOT NULL,
+  PRIMARY KEY (id_type, id_value)
+);
+
+CREATE TABLE reference_sets (
+  set_name TEXT NOT NULL,
+  security_id TEXT NOT NULL,
+  period_date TEXT NOT NULL,
+  PRIMARY KEY (set_name, security_id)
+);
+
 CREATE VIEW v_current_snapshots AS
 SELECT s.*, a.institution, a.account_type, a.label
 FROM snapshots s

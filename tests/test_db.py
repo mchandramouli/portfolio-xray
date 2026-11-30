@@ -111,3 +111,34 @@ def test_current_view_skips_held_and_closed():
     repo.update_account("k2", status="closed")
     rows = repo.conn.execute("SELECT DISTINCT snapshot_id FROM v_current_exposures").fetchall()
     assert [r[0] for r in rows] == [ok]
+
+
+PHASE2 = {"funds", "fund_filings", "fund_holdings", "identifier_map", "reference_sets"}
+
+
+def test_phase2_tables_exist_and_migrate_twice_is_noop():
+    conn = connect(":memory:")
+    migrate(conn)
+    assert PHASE2 <= Repo(conn).tables()
+    assert migrate(conn) == []
+
+
+def test_filing_period_unique_and_holdings_cascade():
+    conn = connect(":memory:")
+    migrate(conn)
+    ins = (
+        "INSERT INTO fund_filings (series_id, period_date, accession_no, fetched_at) "
+        "VALUES (?,?,?,?)"
+    )
+    conn.execute(ins, ("S1", "2026-06-30", "a", "t"))
+    conn.execute(ins, ("S1", "2026-09-30", "b", "t"))  # a new period is kept, not overwritten
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(ins, ("S1", "2026-09-30", "c", "t"))
+    fid = conn.execute("SELECT filing_id FROM fund_filings WHERE accession_no='a'").fetchone()[0]
+    conn.execute(
+        "INSERT INTO fund_holdings (filing_id, line_no, name, value_cents, bucket) "
+        "VALUES (?,?,?,?,?)",
+        (fid, 1, "X", 100, "included"),
+    )
+    conn.execute("DELETE FROM fund_filings WHERE filing_id=?", (fid,))
+    assert conn.execute("SELECT COUNT(*) FROM fund_holdings").fetchone()[0] == 0
