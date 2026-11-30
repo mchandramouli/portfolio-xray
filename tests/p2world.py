@@ -62,8 +62,8 @@ def filings() -> dict[str, Path]:
         "S000029700": FIX / "nport" / "VFFVX_S000029700_2026-09-30.xml",
         **{
             p.name.split("_")[1]: p
-            for p in (FIX / "nport").glob("*.xml.gz")
-            if p.name.split("_")[1].startswith("S0")
+            for p in sorted((FIX / "nport").glob("*.xml*"))
+            if p.name.split("_")[1][:1] == "S"
         },
     }
 
@@ -78,6 +78,8 @@ def _wire(repo: Repo):
     nport, tickers = NPortStore(repo, offline), TickerMap(repo, offline)
     holdings = json.loads((FIX / "yfinance" / "holdings.json").read_text())
     holdings.update(json.loads((FIX / "yfinance" / "phase2_funds.json").read_text()))
+    holdings.update(json.loads((FIX / "yfinance" / "phase2_cases.json").read_text()))
+    holdings["SYNTHC"] = holdings["VOO"]  # a stand-in fund for the synthetic collateral filing
     provider = CachedProvider(YFinanceProvider(holdings.get), repo)
     lt = LookThrough(repo, nport, tickers, figi)
     clf = Classifier(
