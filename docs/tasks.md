@@ -66,7 +66,7 @@ Purpose: fix what the Phase 1 review found, and let a user classify a holding wi
 | [x] 1b.4 | Override status: `status: confirmed \| estimate` on each entry (default confirmed). Add `exposures.estimate` to `0001_init.sql`. Coverage panel shows dollars classified by estimate | An estimate entry marks its rows; the panel total matches |
 | [x] 1b.5 | Record the proxies `VONV`, `PTTRX` and `LINIX` in the provider fixture (tickers only). End-to-end test with `config/overrides.401k.example.yaml` on the Fidelity sample | Eight of nine plan funds classify; only the target-date fund (`LINIX` proxy, mixed region) stays Unclassified, with that reason shown; totals still reconcile |
 | [x] 1b.6 | Manual classification: a Classify screen and `portfolio classify list \| set`. Lists Unclassified holdings with value and reason; the user picks a proxy or fills in rows and a status; saving writes `overrides.yaml` (atomic, other entries kept) and reclassifies current snapshots without a re-import | Browser test: classify a holding, it leaves Unclassified at once and stays classified after a later statement is imported; a hand-written entry in the file survives the save |
-| [ ] 1b.7 | End-to-end over all sample files with the example overrides. Append a "Phase 1b summary" to `spike-findings.md` | Unclassified share per file recorded; **Review point** |
+| [x] 1b.7 | End-to-end over all sample files with the example overrides. Append a "Phase 1b summary" to `spike-findings.md` | Unclassified share per file recorded; **Review point** |
 
 Notes for the builder:
 - No database upgrades before beta: change the schema by editing `0001_init.sql` in place. An existing database is deleted and re-imported.
