@@ -297,3 +297,64 @@ Five new entries in `deviations.md`: the 1b.1 noise rule; for 1b.6, the writable
 ## Could not verify
 - Classify screen against the live provider: tested with recorded answers only.
 - The proxies' categories come from the provider as recorded on 2026-11-30; `PTTRX` reports a cash slice of -58.8% (leverage). In a bond fund it nets against the bond slice, giving 94.8% US Bonds and 5.2% Other; the provider's data is taken as is.
+
+---
+
+# Phase 2 — task 2.1 International check
+
+Run 2026-11-30 from scratch scripts outside the repo. Sent: ISINs to OpenFIGI, constructed ticker symbols to Yahoo, series IDs to SEC. The SEC contact went to SEC hosts only, read through the config loader.
+
+## Filings
+| Fund | Series | Period | Rows | Equity rows (EC, long) | With ISIN | Names for 95% of dollars |
+|---|---|---|---|---|---|---|
+| VXUS | S000002932 | 2026-07-31 | 8,868 | 8,725 | 8,706 (99.8%) | 3,179 |
+| AVDE | S000066456 | 2026-08-31 | 3,336 | 3,328 | 3,328 (100%) | 1,295 |
+
+- ISIN is the identifier to use for international rows: only 719 of VXUS's and 379 of AVDE's equity rows carry a CUSIP. 18 VXUS equity rows have neither.
+- Both filings are larger than VOO's (8.3 MB and 3.4 MB). VXUS has 51 `EP` (preferred), 46 `DFE` and 41 `DE` rows besides `EC`.
+- Different filing periods again: VXUS 2026-07-31, AVDE 2026-08-31.
+
+## OpenFIGI by ISIN
+Resolved the names making up 95% of each fund's equity dollars: 3,364 unique ISINs, 337 requests, about 14 minutes at 2.5 s per request. No 429.
+
+| Fund | Dollars attempted | Resolved to a share-class FIGI | Resolved with a US listing |
+|---|---|---|---|
+| VXUS | 95.2% | **94.7%** | 80.1% |
+| AVDE | 96.9% | **96.8%** | 94.4% |
+
+- Share of dollars resolved is well above the 80% bar, so no review stop. The remaining ~5% of dollars is the long tail, which was not attempted.
+- Most foreign names have no US listing. For them the FIGI is the ID and the chosen listing is a foreign exchange. Exchange codes picked when no US row exists: IN, TT, KS, CH, BZ, JP, AB and others. Two spellings of Taiwan (`TT (Taiwan Stock Exchange)`, `TT (Taipei Stock Exchange)`) appear as codes, so match on the prefix.
+- Re-run of the 31 VOO names that missed by CUSIP (the spike said 29; the recorded miss file holds 31): **31 of 31 resolve by ISIN.** Saved as `tests/fixtures/figi/voo31_isin.json`, keyed by ISIN.
+
+## Data provider (Yahoo), 200-name sample
+Random sample (seed 7) of resolved VXUS and AVDE equity rows. For each: the listings' tickers turned into Yahoo symbols with an exchange suffix, up to four tried, first with sector and country wins.
+
+| Measure | Result |
+|---|---|
+| Usable ticker with sector and country | 178 of 200 names (89.0%), **91.1% of the sample's dollars** |
+| AVDE | 71 of 71 |
+| VXUS | 107 of 129 (90.6% of dollars) |
+| Misses | Taiwan 12, India 5, and one each in Qatar, Israel, Korea, Chile, UAE |
+
+Suffixes that were needed (count of found names): `.T` Tokyo 41, `.F` Frankfurt 27, none (US listing) 21, `.L` London 11, `.TO` Toronto 11, `.AX` Sydney 11, `.DE` 7, `.PA` 6, `.AS` 5, `.SS` 5, `.SZ` 4, `.JO` 4, `.MC` 3, `.HK` 3, `.KS` 3, `.OL` 3, `.SW` 3, `.MI` 2, `.ST` 2, `.BR` 2, `.NS` 2, `.HE` 1, `.LS` 1.
+
+- **A mapping from OpenFIGI exchange code to Yahoo suffix is needed**, and the choice of listing matters: `.F` (Frankfurt) works for 27 names but is a poor listing to prefer when a home listing exists. Prefer the home-country exchange from the N-PORT country, then a US listing, then any.
+- Taiwan did not resolve with `.TW`; Yahoo uses `.TW` for TWSE and `.TWO` for the OTC board, and OpenFIGI's Taiwan codes are inconsistent. India resolves only some names with `.NS`.
+- Yahoo was asked per candidate, so a name costs up to four calls at 0.34 s. 200 names took about 4 minutes.
+- Consequence for Phase 2: sector and cap for foreign names will be missing for ~9% of dollars. The design already says cap, style and sector fall back to the fund category for international names and region comes from the filing's country, so nothing breaks. Plan for it.
+
+## Per-series filing lookup
+**Works.** `https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=<seriesId>&type=NPORT-P&dateb=&owner=include&count=10&output=atom` takes the series ID (`S000…`) in the CIK parameter and returns that series' own NPORT-P filings, newest first, as an Atom feed with `accession-number` and `filing-date`.
+
+| Series | Latest accession | Filed |
+|---|---|---|
+| VXUS `S000002932` | 0000736054-26-000275 | 2026-09-28 |
+| AVDE `S000066456` | 0001193125-26-439142 | 2026-10-30 |
+| VOO `S000002839` | 0000036405-26-000657 | 2026-11-27 (matches the recorded fixture) |
+
+- `count` must be one of 10, 20, 30 … 500; other values return 400.
+- One request per fund replaces the CIK scan (VOO took 7 fetches). The filing is then fetched from `/Archives/edgar/data/<cik>/<accession without dashes>/primary_doc.xml`.
+- Not tested: whether the feed is reliable for every series (e.g. a fund with no filing returns an empty feed, assumed), and whether SEC treats the cgi-bin path under the same 10 requests a second. Task 2.5 uses this lookup, with the CIK scan as the fallback if the feed comes back empty.
+
+## Verdict
+No review stop: share of dollars resolved is 94.7% (VXUS) and 96.8% (AVDE), above 80%.
