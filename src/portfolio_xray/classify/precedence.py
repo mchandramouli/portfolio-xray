@@ -53,6 +53,7 @@ class Classifier:
         self.leaf_classifier = (
             LeafClassifier(repo, reference, provider.security) if repo is not None else None
         )
+        self.reference_builder = None  # set by cli.wire_lookthrough
         self.lookthrough_notes: list[str] = []  # warnings from the last look-through
         self.flagged: set[str] = set()  # tickers whose Other/Derivatives share is over 10%
 

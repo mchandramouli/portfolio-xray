@@ -50,6 +50,35 @@ def reclassify_current(repo: Repo, classifier: Classifier) -> int:
     return n
 
 
+def rebuild_all(repo: Repo, classifier: Classifier, progress=None) -> dict[str, int]:
+    """Recompute exposure rows for every stored snapshot, current or not.
+
+    Each snapshot uses the fund filing nearest its statement date (the newest one on or before
+    it). Positions are not touched, so the totals cannot change; a position that fails to
+    reconcile is rolled back to Unclassified by `build_snapshot`.
+    """
+    snaps = repo.conn.execute(
+        "SELECT snapshot_id, statement_date FROM snapshots WHERE status != 'held' "
+        "ORDER BY statement_date, snapshot_id"
+    ).fetchall()
+    current = {r["snapshot_id"] for r in repo.current_snapshots()}
+    rows = unclassified = 0
+    for i, snap in enumerate(snaps, 1):
+        sid = snap["snapshot_id"]
+        built = build_snapshot(repo, sid, classifier, date.fromisoformat(snap["statement_date"]))
+        repo.close_review_items(sid, kind="unclassified")
+        if sid in current:  # the queue lists current holdings only
+            for pid, reason in built.unclassified:
+                ref = {"snapshot": sid, "position": pid, "reason": reason}
+                repo.add_review_item("unclassified", ref)
+        rows += built.rows
+        unclassified += len(built.unclassified)
+        if progress:
+            progress(i, len(snaps))
+    repo.commit()
+    return {"snapshots": len(snaps), "rows": rows, "unclassified": unclassified}
+
+
 def save_and_reclassify(
     repo: Repo,
     classifier: Classifier,

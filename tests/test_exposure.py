@@ -195,3 +195,30 @@ def test_exposure_rows_carry_source_holding_and_data_date():
     assert row["source_holding"] == "AAPL" and row["data_as_of"] == "2026-11-29"
     assert row["security_id"] == "TICKER:AAPL" and row["method"] == "heuristic"
     assert repo.get_security("TICKER:AAPL") is not None  # FK target exists
+
+
+def test_allocate_signed_sums_exactly_with_negative_rows_and_is_fast():
+    import random
+    import time
+
+    from portfolio_xray.exposure import allocate_signed
+
+    rng = random.Random(3)
+    for _ in range(200):
+        n = rng.randint(1, 30)
+        w = [rng.random() for _ in range(n)]
+        w.append(-rng.random() * 0.01)  # a netted Other row
+        total = rng.randint(-(10**9), 10**9)
+        if sum(w) <= 0:
+            continue
+        out = allocate_signed(total, w)
+        assert sum(out) == total
+    big = [1.0 / 5000] * 5000 + [-0.0003]
+    t = time.perf_counter()
+    assert sum(allocate_signed(123456789, big)) == 123456789
+    assert time.perf_counter() - t < 1.0
+    assert allocate_signed(100, [0.5, 0.5, -0.0]) == [50, 50, 0]
+    with pytest.raises(ValueError):
+        allocate_signed(10, [])
+    with pytest.raises(ValueError):
+        allocate_signed(10, [-0.5, 0.1])
