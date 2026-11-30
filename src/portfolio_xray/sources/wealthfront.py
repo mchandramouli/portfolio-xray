@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import csv
 import io
+import json
 import re
 from datetime import date
 from decimal import Decimal
@@ -53,7 +54,7 @@ class WealthfrontCsv(CsvSource):
             g = sums.setdefault(
                 r["Symbol"],
                 {"name": r["Display Name"], "qty": Decimal(0), "mv": Decimal(0),
-                 "cost": Decimal(0), "lots": 0, "has_cost": False},
+                 "cost": Decimal(0), "lots": [], "has_cost": False},
             )  # fmt: skip
             g["qty"] += money(r["Quantity"]) or Decimal(0)
             g["mv"] += money(r["Market Value"]) or Decimal(0)
@@ -61,7 +62,7 @@ class WealthfrontCsv(CsvSource):
             if cost is not None:
                 g["cost"] += cost
                 g["has_cost"] = True
-            g["lots"] += 1
+            g["lots"].append(r)
         positions = tuple(
             Position(
                 description=g["name"] or sym,
@@ -70,7 +71,7 @@ class WealthfrontCsv(CsvSource):
                 quantity=g["qty"],
                 price=None,  # the file has no price column
                 cost_basis=g["cost"] if g["has_cost"] else None,
-                raw={"symbol": sym, "lots": str(g["lots"])},
+                raw={"symbol": sym, "lots": json.dumps(g["lots"])},  # every lot, as a JSON list
             )
             for sym, g in sums.items()
         )

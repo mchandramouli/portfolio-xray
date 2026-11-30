@@ -66,7 +66,7 @@ class FidelityCsv(CsvSource):
             r = dict(zip(names, (c.strip() for c in line[: len(names)]), strict=False))
             acct = r.get("Account number", "")
             symbol, cusip, stype = classify_symbol(r.get("Symbol", ""))
-            raw = {k: v for k, v in r.items() if v}
+            raw = {k: v for k, v in r.items() if k != "Account name"}  # may name an employer
             raw["Account number"] = mask(acct)
             g = groups.setdefault(acct, {"name": r.get("Account name") or None, "pos": []})
             g["pos"].append(
