@@ -157,6 +157,9 @@ def _asset_class_for_equity(region: str) -> str:
     return AssetClass.US_EQUITY.value if region == "US" else AssetClass.INTL_EQUITY.value
 
 
+NOISE = 0.01  # a stock slice under 1% of a bond fund is folded into bonds
+
+
 def _splits(info: FundInfo, cat: Cat) -> dict[str, float]:
     """Fractions by slice, summing to 1. With no asset-class data the fund is wholly its kind."""
     a = info.asset_classes
@@ -167,6 +170,10 @@ def _splits(info: FundInfo, cat: Cat) -> dict[str, float]:
         "cash": a.get("cashPosition", 0.0),
         "other": a.get("otherPosition", 0.0),
     }  # fmt: skip
+    if cat.kind == "bond":  # a bond fund's cash is short paper it holds: counted as bonds
+        raw["bond"] += raw.pop("cash")
+        if raw["stock"] < NOISE:  # a sliver of stock in a bond fund is reporting noise
+            raw["bond"] += raw.pop("stock")
     raw = {k: v for k, v in raw.items() if v and v > 0}
     total = sum(raw.values())
     if total <= 0:
@@ -195,7 +202,7 @@ def fund_level_parts(
     """Rows for one fund, summing to weight 1.
 
     * equity category: stock slice split by sector; bond slice -> US Bonds; other -> Other
-    * bond category: bond slice with the category's type and maturity; stock slice -> Other
+    * bond category: bond and cash slices with the category's type and maturity; stock -> Other
     * Sector split assumes the same mix across slices (design); look-through removes that.
     """
     parts: list[Part] = []
