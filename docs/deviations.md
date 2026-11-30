@@ -38,3 +38,11 @@ Phase 1b review, 2026-11-30: the five entries dated 2026-11-30 below are accepte
 | 2026-11-30 | 1b.6 | none | Env var `PORTFOLIO_PROVIDER_FIXTURE` makes `make_context` answer provider lookups from a recorded JSON file | The browser test runs the real app, which has no other way to stay offline. Unset in normal use |
 | 2026-11-30 | 1b.6 | none | `load_overrides` raised `TypeError` when `overrides:` was not a list; now a `ConfigError` | Found while making the save path refuse to rewrite an unreadable file |
 
+
+## Phase 2
+
+Phase 2 is built in one session from a user-approved brief. Entries are the builder's smallest reasonable choice; the user reviews them at the Phase 2 review point.
+
+| Date | Task | What the design says | What was built | Why |
+|---|---|---|---|---|
+| 2026-11-30 | 2.8 | US reference set = "holdings of a US total-market index fund" | The `us` set is the VTI filing's names that OpenFIGI resolved: those making up ~97% of its weight (1,583 names), not all ~3,500. Cap and style sets use every name of IVV, IJH, IJR, IVW, IVE, IJK, IJJ, IJT and IJS. Tiny VTI names outside the set fall to the provider's country | Recording FIGI answers for the whole VTI tail would add ~2,000 identifiers (~8 minutes live) for about 3% of VTI by weight |
