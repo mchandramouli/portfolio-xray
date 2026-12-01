@@ -155,6 +155,8 @@ class NPortStore:
 
     def __init__(self, repo: Repo, http: HttpClient, max_age_days: int = 30):
         self.repo, self.http, self.max_age = repo, http, timedelta(days=max_age_days)
+        self.label: str | None = None  # the ticker being expanded, for activity lines
+        self.activity = None  # callable(text), set by sync
 
     def _fresh(self, row) -> bool:
         return datetime.now(UTC) - datetime.fromisoformat(row["fetched_at"]) <= self.max_age
@@ -179,6 +181,8 @@ class NPortStore:
                     if self._fresh(h) or h is not held[0]:
                         return h
                     break
+        if self.activity:
+            self.activity(f"Fetching holdings for {self.label or series_id}...")
         for accession, _filed in list_feed(self.http, series_id):
             row = self.repo.get_filing_by_accession(accession)
             if row is None:

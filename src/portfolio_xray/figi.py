@@ -65,6 +65,7 @@ class FigiResolver:
     ):
         self.repo, self.http = repo, http
         self._sleep, self._retries, self._retry_wait = sleep, retries, retry_wait
+        self.activity = None  # callable(text), set by sync
 
     @property
     def batch_size(self) -> int:
@@ -97,6 +98,8 @@ class FigiResolver:
         known = self.repo.get_identifiers(id_type, values)
         todo = [v for v in dict.fromkeys(values) if v not in known]
         size = self.batch_size
+        if todo and self.activity:
+            self.activity(f"Looking up {len(todo):,} {id_type} identifiers with OpenFIGI...")
         for i in range(0, len(todo), size):
             batch = todo[i : i + size]
             answers = self._post(

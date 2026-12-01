@@ -93,6 +93,7 @@ class LookThrough:
         self.repo, self.nport, self.tickers, self.figi = repo, nport, tickers, figi
         self.coverage, self.progress = coverage, progress
         self._memo: dict[tuple[str, date | None], LookThroughResult | None] = {}
+        self.activity: Callable[[str], None] | None = None  # set by sync
 
     # --- public ------------------------------------------------------------------------
     def expand_ticker(self, ticker: str, as_of: date | None = None) -> LookThroughResult | None:
@@ -103,6 +104,9 @@ class LookThrough:
             return None
         key = (fs.series_id, as_of)
         if key not in self._memo:  # one expansion per fund and date, however many accounts hold it
+            self.nport.label, self.nport.activity = ticker, self.activity
+            if self.activity:
+                self.activity(f"Looking through {ticker}...")
             try:
                 self._memo[key] = self.expand(fs.series_id, fs.cik, as_of)
             except FilingNotFound:
