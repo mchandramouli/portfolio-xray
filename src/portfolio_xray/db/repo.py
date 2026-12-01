@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sqlite3
 from datetime import UTC, datetime
 from pathlib import Path
@@ -49,12 +50,19 @@ class Repo:
         self.conn.commit()
         return int(cur.lastrowid)
 
-    def abort_run(self, run_id: int, status: str = "interrupted") -> None:
+    def abort_run(
+        self, run_id: int, status: str = "interrupted", reason: str | None = None
+    ) -> None:
         """End a run that did not finish: mark it, put its unfinished files back to waiting, and
         discard the snapshots of any file it was importing, so no view shows a half-built one."""
         if status not in ("failed", "interrupted"):
             raise ValueError(status)
         self._interrupt_run(run_id, status)
+        if reason:
+            self.conn.execute(
+                "UPDATE sync_runs SET report = ? WHERE run_id = ? AND report IS NULL",
+                (json.dumps({"reason": reason}), run_id),
+            )
         self._discard_unfinished_imports()
         self.conn.commit()
 

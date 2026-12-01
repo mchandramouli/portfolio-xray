@@ -3,6 +3,7 @@ position so a test can read progress, start a second sync, or kill it. Offline: 
 answers come from the recorded file. Usage: slow_sync.py DATA_DIR RUN_ID PAUSE_SECONDS"""
 
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -29,6 +30,10 @@ class Slow:
             if name == "file_counts" and a[0] not in self.seen and a[1] >= 1:
                 self.seen.add(a[0])
                 (Path(data_dir) / f"ready-{len(self.seen)}").write_text(a[0])
+                if os.environ.get("STUB_LONG_STEP"):  # a long lookup: a count and an estimate
+                    self.inner.stage("VXUS identifiers", 0, 1240)
+                    time.sleep(2.2)
+                    self.inner.stage("VXUS identifiers", 200, 1240)
                 time.sleep(pause)
             return out
 

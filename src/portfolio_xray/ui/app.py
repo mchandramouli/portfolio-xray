@@ -17,12 +17,21 @@ st.set_page_config(page_title="Portfolio X-Ray", layout="wide")
 
 
 def main() -> None:
-    db = DATA_DIR / "portfolio.db"
+    from portfolio_xray.db.repo import Repo
+    from portfolio_xray.paths import DataPaths
+    from portfolio_xray.ui.views import processing
+
+    paths = DataPaths.for_root(DATA_DIR)
+    paths.ensure()
+    db = paths.db
     if not db.exists():
-        st.title("Portfolio X-Ray")
-        st.info("No data yet. Import a file: `portfolio import <file>`")
-        return
+        Repo.open(db).close()  # first start: an empty database, so the page can open at once
+    st.title("Portfolio X-Ray")
+    processing.render(paths)
     conn = q.connect_readonly(db)
+    if not q.current_snapshot_count(conn):
+        st.info("No portfolio yet. Put statements in the inbox and press Start Processing.")
+        return
     cfg = load_config(DATA_DIR / "config" / "config.yaml")
 
     st.session_state.setdefault("path", [])
@@ -45,7 +54,6 @@ def main() -> None:
         st.session_state["nav"] += 1
     df = q.load_exposures(conn, filters)
 
-    st.title("Portfolio X-Ray")
     if df.empty:
         st.info("Nothing matches these filters.")
         return
