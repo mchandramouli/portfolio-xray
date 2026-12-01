@@ -1,0 +1,10 @@
+# Keeps the data in a host folder instead of the named volume. Added by `start.sh --data-folder`.
+# Not safe on Docker Desktop for Mac: that mount does not enforce file locks (the web app warns).
+services:
+  init-data:
+    volumes: !override
+      - "${PORTFOLIO_DATA}:/data"
+  portfolio-xray:
+    volumes: !override
+      - "${PORTFOLIO_DATA}:/data"
+      - "${PORTFOLIO_STATEMENTS:-./statements}:/statements"

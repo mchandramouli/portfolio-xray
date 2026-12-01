@@ -73,6 +73,26 @@ class DataPaths:
             if not d.exists():
                 d.mkdir(parents=True, exist_ok=True)
                 made.append(d)
-        if self.secrets_dir.stat().st_mode & 0o077:
-            self.secrets_dir.chmod(0o700)
+        self.tighten()
         return made
+
+    def tighten(self) -> None:
+        """Owner-only: the data folder and the folders the app owns are 0700; the database (and
+        its WAL files), reports, logs and backups are 0600. Set here, never left to a umask. The
+        statements folder is the user's own and is left as it is."""
+        owned = (self.root, self.config_dir, self.secrets_dir, self.reports, self.backups)
+        for d in owned:
+            if d.is_dir() and (d.stat().st_mode & 0o077):
+                d.chmod(0o700)
+        for pattern_dir, patterns in (
+            (self.root, ("portfolio.db", "portfolio.db-wal", "portfolio.db-shm", "sync.lock")),
+            (self.reports, ("*",)),
+            (self.backups, ("*",)),
+            (self.config_dir, ("*",)),
+        ):
+            if not pattern_dir.is_dir():
+                continue
+            for pat in patterns:
+                for f in pattern_dir.glob(pat):
+                    if f.is_file() and (f.stat().st_mode & 0o077):
+                        f.chmod(0o600)

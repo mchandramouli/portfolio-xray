@@ -35,7 +35,9 @@ class Slow:
             out = real(*a, **k)
             if name == "file_counts" and a[0] not in self.seen and a[1] >= 1:
                 self.seen.add(a[0])
-                (Path(data_dir) / f"ready-{len(self.seen)}").write_text(a[0])
+                marker = Path(data_dir) / f"ready-{len(self.seen)}"
+                marker.write_text(a[0])
+                marker.chmod(0o600)
                 if os.environ.get("STUB_LONG_STEP"):  # a long lookup: a count and an estimate
                     self.inner.stage("VXUS identifiers", 0, 1240)
                     time.sleep(2.2)

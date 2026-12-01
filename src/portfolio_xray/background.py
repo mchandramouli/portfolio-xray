@@ -23,7 +23,7 @@ from pathlib import Path
 
 from .db.repo import Repo
 from .paths import INBOX_ENV, DataPaths
-from .synclock import RunLock, is_held
+from .synclock import RunLock, is_held, locks_enforced
 
 LOCK_NAME = "sync.lock"
 START_GRACE = 30.0  # seconds a claimed run may take to start before it counts as dead
@@ -62,7 +62,9 @@ def make_is_stale(
     now: Callable[[], datetime] = lambda: datetime.now(UTC),
 ) -> Callable[[object], bool]:
     def is_stale(row) -> bool:
-        held = is_held(lock_path(paths))
+        # On a mount that does not enforce locks "nobody holds it" proves nothing: a live run
+        # would be called dead and its half-built snapshot discarded under it. Use the heartbeat.
+        held = is_held(lock_path(paths)) if locks_enforced(paths.root) else None
         if held is True:
             return False
         t = now()
@@ -125,6 +127,7 @@ def start_processing(
     """Launch one background sync, or report the one already running. Returns at once."""
     paths.ensure()
     repo = Repo.open(paths.db)
+    paths.tighten()
     try:
         run_id, created = repo.claim_sync_run(None, make_is_stale(paths))
         if not created:
@@ -179,7 +182,9 @@ def _reap(proc, paths: DataPaths, run_id: int) -> None:
 def _spawn(cmd: list[str], paths: DataPaths, run_id: int, env: dict[str, str] | None):
     paths.reports.mkdir(parents=True, exist_ok=True)
     log = paths.reports / f"sync-run-{run_id}.log"  # the child's progress text; no amounts
-    fd = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+    fd = os.open(
+        log, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600
+    )  # owner-only, whatever the umask
     try:
         return subprocess.Popen(  # noqa: S603 - our own interpreter and module
             cmd,
