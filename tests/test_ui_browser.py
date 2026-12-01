@@ -93,7 +93,10 @@ def level(page) -> str:
 
 def click_first_row(page, expect: str) -> None:
     time.sleep(1.5)
-    box = page.locator("[data-testid='stDataFrame'] canvas").first.bounding_box()
+    canvas = page.locator("[data-testid='stDataFrame'] canvas").first
+    canvas.scroll_into_view_if_needed()  # the panels above push the table down the page
+    time.sleep(0.3)
+    box = canvas.bounding_box()
     page.mouse.click(box["x"] + 15, box["y"] + 45)
     page.wait_for_function(
         "t => document.body.innerText.includes('Level: ' + t)", arg=expect, timeout=10000

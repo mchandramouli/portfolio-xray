@@ -77,6 +77,20 @@ class Repo:
         self.conn.commit()
         return dead
 
+    def set_file_account_name(self, file_hash: str, name: str) -> None:
+        self.conn.execute(
+            "INSERT INTO file_account_names (file_hash, name, created_at) VALUES (?,?,?) "
+            "ON CONFLICT(file_hash) DO UPDATE SET name = excluded.name",
+            (file_hash, name, now()),
+        )
+        self.conn.commit()
+
+    def get_file_account_name(self, file_hash: str) -> str | None:
+        r = self.conn.execute(
+            "SELECT name FROM file_account_names WHERE file_hash = ?", (file_hash,)
+        ).fetchone()
+        return r[0] if r else None
+
     def running_sync_runs(self) -> list[sqlite3.Row]:
         return self.conn.execute(
             "SELECT * FROM sync_runs WHERE status = 'running' ORDER BY run_id"

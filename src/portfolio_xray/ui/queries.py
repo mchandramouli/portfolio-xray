@@ -370,3 +370,43 @@ def run_activity(conn: sqlite3.Connection, run_id: int, limit: int = 6) -> list[
 
 def current_snapshot_count(conn: sqlite3.Connection) -> int:
     return conn.execute("SELECT COUNT(*) FROM v_current_snapshots").fetchone()[0]
+
+
+# --- accounts and review items for the web app (read-only) -------------------------------------
+def accounts_for_editing(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+    return conn.execute(
+        "SELECT account_key, institution, label, account_type FROM accounts "
+        "WHERE status = 'open' ORDER BY (account_type IS NOT NULL), label"
+    ).fetchall()
+
+
+def files_needing_a_name(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+    return conn.execute(
+        "SELECT i.file_hash, i.filename, n.name AS given FROM import_files i "
+        "LEFT JOIN file_account_names n ON n.file_hash = i.file_hash "
+        "WHERE i.status = 'waiting_review' ORDER BY i.filename"
+    ).fetchall()
+
+
+# kinds with their own screen are left out of the plain list
+HANDLED_ELSEWHERE = ("unclassified", "unknown_account_type", "unnamed_account")
+
+
+def open_review_items(conn: sqlite3.Connection) -> list[sqlite3.Row]:
+    marks = ",".join("?" * len(HANDLED_ELSEWHERE))
+    return conn.execute(
+        f"SELECT * FROM review_items WHERE status = 'open' AND kind NOT IN ({marks}) "  # noqa: S608
+        "ORDER BY item_id",
+        HANDLED_ELSEWHERE,
+    ).fetchall()
+
+
+def sec_contact_set(data_dir) -> bool:
+    from pathlib import Path as _P
+
+    from portfolio_xray.config import ConfigError, load_config
+
+    try:
+        return bool(load_config(_P(data_dir) / "config" / "config.yaml").sec_contact())
+    except ConfigError:
+        return False

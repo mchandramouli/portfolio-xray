@@ -18,6 +18,12 @@ RECORDED = json.loads(
 )
 
 
+from portfolio_xray.http import HttpClient, Recorder  # noqa: E402
+
+# a saved contact turns look-through on: it must still never reach the network in a test
+OFFLINE = HttpClient(mode="replay", recorder=Recorder(Path(data_dir) / ".no-recordings"))
+
+
 class Slow:
     def __init__(self, inner):
         self.inner, self.seen = inner, set()
@@ -42,6 +48,6 @@ class Slow:
 
 sync_process(
     data_dir, run_id,
-    make_ctx=lambda d: cli.make_context(d, FixedSalt("s"), RECORDED.get),
+    make_ctx=lambda d: cli.make_context(d, FixedSalt("s"), RECORDED.get, http=OFFLINE),
     wrap_sink=Slow,
 )  # fmt: skip

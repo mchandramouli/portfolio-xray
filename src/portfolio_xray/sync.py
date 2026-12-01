@@ -224,7 +224,10 @@ def _process_file(ctx, f: InboxFile, sink: SyncSink, run_id: int) -> FileOutcome
     sink.file_status(f.name, "working", "reading")
     events = FileEvents(sink, f.name, repo)
     try:
-        rep = import_file(repo, ctx.accounts, ctx.classifier, f.path, run_id=run_id, events=events)
+        rep = import_file(
+            repo, ctx.accounts, ctx.classifier, f.path, run_id=run_id, events=events,
+            account_name=repo.get_file_account_name(f.file_hash),
+        )  # fmt: skip
         status, detail = _outcome(rep)
     except Exception as e:  # one bad file never stops the run
         repo.rollback()

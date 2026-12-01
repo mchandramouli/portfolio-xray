@@ -19,6 +19,14 @@ CREATE TABLE import_files (
   imported_at  TEXT NOT NULL
 );
 
+-- A name the user gave, in the web app, to the account of a file that has no account number.
+-- The next sync reads it; the web app never imports.
+CREATE TABLE file_account_names (
+  file_hash   TEXT PRIMARY KEY,
+  name        TEXT NOT NULL,
+  created_at  TEXT NOT NULL
+);
+
 CREATE TABLE sync_runs (
   run_id      INTEGER PRIMARY KEY,
   started_at  TEXT NOT NULL,
