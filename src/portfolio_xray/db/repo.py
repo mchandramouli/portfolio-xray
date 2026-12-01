@@ -27,6 +27,116 @@ class Repo:
     def close(self) -> None:
         self.conn.close()
 
+    # --- sync runs, report inputs, backup ----------------------------------------------
+    def start_sync_run(self, pid: int | None = None) -> int:
+        cur = self.conn.execute(
+            "INSERT INTO sync_runs (started_at, status, pid) VALUES (?, 'running', ?)",
+            (now(), pid),
+        )
+        self.conn.commit()
+        return int(cur.lastrowid)
+
+    def finish_sync_run(self, run_id: int, status: str, report_json: str | None) -> None:
+        if status not in ("done", "failed", "interrupted"):
+            raise ValueError(status)
+        self.conn.execute(
+            "UPDATE sync_runs SET status = ?, finished_at = ?, report = ? WHERE run_id = ?",
+            (status, now(), report_json, run_id),
+        )
+        self.conn.commit()
+
+    def get_sync_run(self, run_id: int) -> sqlite3.Row | None:
+        return self.conn.execute("SELECT * FROM sync_runs WHERE run_id = ?", (run_id,)).fetchone()
+
+    def max_review_item_id(self) -> int:
+        return int(
+            self.conn.execute("SELECT COALESCE(MAX(item_id), 0) FROM review_items").fetchone()[0]
+        )
+
+    def review_items_after(self, item_id: int) -> list[sqlite3.Row]:
+        return self.conn.execute(
+            "SELECT * FROM review_items WHERE item_id > ? AND status = 'open' ORDER BY item_id",
+            (item_id,),
+        ).fetchall()
+
+    def security_names(self) -> dict[str, str | None]:
+        return {r[0]: r[1] for r in self.conn.execute("SELECT security_id, name FROM securities")}
+
+    def held_symbols(self) -> list[str]:
+        """Symbols of the positions in every open account's current snapshot."""
+        return [
+            r[0]
+            for r in self.conn.execute(
+                "SELECT DISTINCT p.symbol FROM positions p "
+                "JOIN v_current_snapshots cs ON cs.snapshot_id = p.snapshot_id "
+                "WHERE p.symbol IS NOT NULL AND p.symbol != '' ORDER BY p.symbol"
+            )
+        ]
+
+    def stale_provider_tickers(
+        self, cutoff: str, tickers: list[str]
+    ) -> tuple[list[str], list[str]]:
+        """(fund tickers, security tickers) among `tickers` whose cached provider answer was
+        fetched before `cutoff` (ISO timestamp)."""
+        funds, secs = [], []
+        for t in dict.fromkeys(tickers):
+            r = self.conn.execute(
+                "SELECT fetched_at FROM fund_profiles WHERE fund_ticker = ?", (t,)
+            ).fetchone()
+            if r and (r[0] or "") < cutoff:
+                funds.append(t)
+            r = self.conn.execute(
+                "SELECT fetched_at FROM securities WHERE security_id = ?", (f"TICKER:{t}",)
+            ).fetchone()
+            if r and (r[0] or "") < cutoff:
+                secs.append(t)
+        return funds, secs
+
+    def stale_filing_series(self, cutoff: str, tickers: list[str]) -> list[tuple[str, str]]:
+        """(series_id, cik) of the funds among `tickers` whose newest stored filing was fetched
+        before `cutoff`."""
+        out = []
+        for t in dict.fromkeys(tickers):
+            r = self.conn.execute(
+                "SELECT f.series_id, f.cik, MAX(ff.fetched_at) AS got FROM funds f "
+                "JOIN fund_filings ff ON ff.series_id = f.series_id "
+                "WHERE f.fund_ticker = ? GROUP BY f.series_id",
+                (t,),
+            ).fetchone()
+            if r and r["got"] < cutoff and (r["series_id"], r["cik"]) not in out:
+                out.append((r["series_id"], r["cik"]))
+        return out
+
+    def new_security_ids(self, snapshot_ids: list[int]) -> list[tuple[str, str | None]]:
+        """(security_id, name) in these snapshots' exposure rows and in no other snapshot's."""
+        if not snapshot_ids:
+            return []
+        marks = ",".join("?" * len(snapshot_ids))
+        rows = self.conn.execute(
+            f"SELECT DISTINCT e.security_id, s.name FROM exposures e "  # noqa: S608 - placeholders
+            f"JOIN securities s ON s.security_id = e.security_id "
+            f"WHERE e.snapshot_id IN ({marks}) AND e.security_id NOT IN "
+            f"(SELECT security_id FROM exposures WHERE security_id IS NOT NULL "
+            f"AND snapshot_id NOT IN ({marks})) ORDER BY s.name",
+            [*snapshot_ids, *snapshot_ids],
+        ).fetchall()
+        return [(r[0], r[1]) for r in rows]
+
+    def mark_filing_checked(self, filing_id: int) -> None:
+        """Stamp a stored filing as just checked. The filing itself is never rewritten."""
+        self.conn.execute(
+            "UPDATE fund_filings SET fetched_at = ? WHERE filing_id = ?", (now(), filing_id)
+        )
+        self.conn.commit()
+
+    def backup_to(self, path: str | Path) -> None:
+        """A consistent copy of the database, safe while another connection is writing."""
+        dest = sqlite3.connect(str(path))
+        try:
+            self.conn.backup(dest)
+        finally:
+            dest.close()
+
     # --- generic -----------------------------------------------------------------
     def tables(self) -> set[str]:
         rows = self.conn.execute("SELECT name FROM sqlite_master WHERE type IN ('table','view')")

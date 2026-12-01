@@ -397,6 +397,34 @@ def rebuild_cmd(data_dir: Path = DataDir):
         typer.echo(f"warning: {w}")
 
 
+@app.command("sync")
+def sync_cmd(data_dir: Path = DataDir):
+    """Process every file in the inbox, refresh stale lookups, write a run report."""
+    from .sync import run_sync
+
+    ctx = _ctx(data_dir)
+    report = run_sync(ctx)
+    for f in report["files"]:
+        typer.echo(f"{f['name']}: {f['status']}" + (f" ({f['detail']})" if f["detail"] else ""))
+    for a in report["accounts"]:
+        chg = "" if a["change_cents"] is None else f", change {_fmt(a['change_cents'])}"
+        typer.echo(f"  {a['account']}: {_fmt(a['total_cents'])} as of {a['statement_date']}{chg}")
+    ns = report["new_securities"]
+    typer.echo(
+        f"{ns['count']} new security(ies); {report['open_review_items']} open review item(s)"
+    )
+    typer.echo(f"report: {report['report_file']}")
+    raise typer.Exit(1 if any(f["status"] == "failed" for f in report["files"]) else 0)
+
+
+@app.command("backup")
+def backup_cmd(data_dir: Path = DataDir):
+    """Write a dated copy of the database to backups/."""
+    from .sync import backup_database
+
+    typer.echo(f"backup written: {backup_database(_ctx(data_dir)).name}")
+
+
 # --- ui ---------------------------------------------------------------------------------
 @app.command("ui")
 def ui_cmd(

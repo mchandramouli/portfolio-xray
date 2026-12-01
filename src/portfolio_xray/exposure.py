@@ -122,7 +122,11 @@ def rows_for(position: Position, c: Classification, data_as_of: str | None) -> l
 
 
 def build_snapshot(
-    repo: Repo, snapshot_id: int, classifier: Classifier, statement_date: date
+    repo: Repo,
+    snapshot_id: int,
+    classifier: Classifier,
+    statement_date: date,
+    on_position=None,
 ) -> BuildResult:
     """Replace the snapshot's exposure rows. A position that fails to reconcile is rolled
     back to a single Unclassified row at full value, so no value is ever lost."""
@@ -130,6 +134,8 @@ def build_snapshot(
     total_rows, unclassified_list, failures = 0, [], []
     for row in repo.positions_of(snapshot_id):
         if row["market_value_cents"] is None:
+            if on_position:
+                on_position()
             continue  # held in review; no value to allocate
         position = _position_from_row(row)
         try:
@@ -148,6 +154,8 @@ def build_snapshot(
                 repo.ensure_security_row(r["security_id"], r["underlying_name"])
             repo.insert_exposure(snapshot_id, row["position_id"], r)
             total_rows += 1
+        if on_position:
+            on_position()
     repo.commit()
     bad = repo.reconciliation_failures(snapshot_id)
     if bad:
