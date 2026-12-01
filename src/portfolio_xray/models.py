@@ -43,6 +43,7 @@ class AssetClass(StrEnum):
 
 
 class SnapshotStatus(StrEnum):
+    BUILDING = "building"
     ACTIVE = "active"
     HELD = "held"
     INCOMPLETE = "incomplete"

@@ -76,6 +76,18 @@ Reviewed 2026-11-30. The ten Phase 2 deviations in [deviations.md](deviations.md
 | Overlap | Measured by dollars in shared stocks, not a count of shared names |
 | US-membership list | Covers the stocks making up about 97% of a US total-market fund |
 
+### Changes after the Phase 3a review
+Reviewed 2026-12-01. The Phase 3a deviations in [deviations.md](deviations.md) are accepted, except where a row below replaces them.
+
+| Area | Change |
+|---|---|
+| Snapshot being written | A snapshot has status `building` until all its exposure rows are written and reconciled. No view, total or report reads a `building` snapshot. A stopped run leaves only `building` snapshots, and they are discarded |
+| Held file | A file whose snapshot is held for a sharp drop is finished: it moves to `processed/` and the review item carries it. Only a file that needs an account name stays in the inbox |
+| Progress text | A file's reason in the progress tables never holds an amount. Amounts stay in the review item |
+| Clearing a secret | Clearing a key removes it from the keychain and from the file |
+| File permissions | The data folder is owner-only: folder 0700, database, reports and logs 0600 |
+| Stale refresh | A cache row with no fetch date is not stale. A first run refreshes nothing |
+
 Product direction, stated by the user on 2026-11-30: anyone can download the app and run it locally as a container pointed at the folder where they drop new statements; brokerages are added over time; it later becomes an interactive agent.
 
 ## Goal
@@ -219,8 +231,9 @@ sources:
 - **Snapshot grain:** one snapshot per account per statement date. A second import for the same account and date replaces the first.
 - **Statement date:** read from the file contents (e.g. Fidelity's download-date footer), then the filename (e.g. Wealthscape's `Portfolio_Positions_Nov-29-2026_…`), or the MCP response. If the source has none, the file's modified date is used and the run report says so. `--as-of` overrides it.
 - **Current view:** for each account, the snapshot with the latest statement date, not the latest import. Importing an older statement adds history and leaves the current view alone.
+- **Visible only when complete:** a snapshot is written as `building` and becomes active, incomplete or held only when every position has its exposure rows and they reconcile. Until then the current view stays on the account's previous snapshot. When a statement replaces one for the same account and date, the old snapshot is removed in the same step that makes the new one visible. A run that stops part-way leaves `building` snapshots only; they are discarded on the next start.
 - **Partial uploads:** a file covering one account replaces only that account. Other accounts stay at their latest snapshot.
-- **Incomplete-export guard:** if an account's position count or total value drops by more than 25% (configurable) against its previous snapshot, the new snapshot is held in the review queue until confirmed. This catches filtered or truncated exports, which would otherwise read as sales.
+- **Incomplete-export guard:** if an account's position count or total value drops by more than 25% (configurable) against its previous snapshot, the new snapshot is held in the review queue until confirmed. This catches filtered or truncated exports, which would otherwise read as sales. The file itself is finished and moves to `processed/`; the held snapshot waits in the review queue, where the user confirms or discards it.
 - **Tax-lot exports:** some sources list tax lots, not positions (e.g. Wealthfront). Lots are summed per symbol into one position before the snapshot is written.
 - **Exports without cash:** a source that leaves out the account's cash balance (e.g. a tax-lot export) produces a snapshot flagged "cash not included". The coverage panel shows the flag, and the cash can be added through the generic CSV template.
 - **Authoritative source:** each account has one. A second source for the same account is rejected unless the user switches it.
@@ -422,6 +435,16 @@ Invariant: rows for a position sum exactly to its market value.
 - Idempotent: running it twice with no new input changes nothing.
 - A failed file or source does not block the others.
 
+Where a file ends up:
+
+| Outcome | Folder | Listed again on the next run |
+|---|---|---|
+| Imported | `processed/` | No |
+| Imported, a snapshot held for a sharp drop | `processed/` | No. The review item carries it |
+| Needs an account name | stays in `inbox/` | Yes, until the account is named. One open review item, not one per run |
+| Not readable or no plugin matches | `failed/` | No |
+| Run stopped before the file finished | stays in `inbox/` | Yes |
+
 ### What happens when something can't be processed
 A file is rejected only when it can't be read at all. An unknown security never rejects a file or drops a holding.
 
@@ -458,6 +481,7 @@ The app is distributed as a container image so that anyone can run it without in
 | Start | One command starts the container. The web app is available at once. Nothing is processed until the user asks: the page lists the files waiting in the inbox and offers a "Start Processing" button. `portfolio sync` does the same from the command line. Nothing watches the folder |
 | Network | The app listens on the local machine only. Outbound calls go to the data sources, with tickers and security identifiers only |
 | Secrets | A container has no OS keychain. The account salt and any API key are stored in a file in the data folder, readable only by the owner. On a desktop install the OS keychain is still used when present |
+| File permissions | The data folder holds balances and account labels. The app creates it owner-only: folder 0700; database, run reports and logs 0600 |
 | Losing the salt | Backing up the data folder backs up the salt with it. Without the salt, new files stop matching existing accounts |
 | SEC contact | Asked for on first run and saved in the data folder's config. Look-through stays off until it is set |
 | First run | The app creates the folders and config on first start, and shows what to do next when the inbox is empty |
@@ -473,12 +497,12 @@ The user must always be able to see that the app is working. A terminal is not a
 - **The web app never waits for processing.** It starts with the container and shows whatever is already in the database.
 - **Waiting files are listed first.** The page shows each new file in the inbox with its name, size and detected brokerage, and a "Start Processing" button. Nothing is processed until the user presses it. The list is read when the page loads or is refreshed.
 - **Processing runs in the background,** as one sync started by that button. Only one sync runs at a time, and the button is disabled while it runs.
-- **Per-file progress bar:** every file in the run has its own bar, filled as that file is processed, with a status: waiting, reading, looking up funds, classifying, done, held for review, or failed. Files are processed one after another, so the bars fill in turn.
+- **Per-file progress bar:** every file in the run has its own bar, filled as that file is processed, with a status: waiting, reading, looking up funds, classifying, done, held for review, or failed. Files are processed one after another, so the bars fill in turn. A file's bar counts positions, so it stands still during a long fund lookup; the activity zone then shows that step's own count and estimate.
 - **Activity zone:** a display area below the bars says what is being done right now, in plain text, e.g. "Looking up ticker XYZ...", "Fetching holdings for VXUS...", "Looking up 1,240 securities (about 5 minutes left)". It updates as each step starts and keeps the last few lines visible, so the user can see the app is working. Slow steps show a count and an estimate.
 - **How it is carried:** the sync runs as a separate process and writes its progress to the database as it goes. The web app reads it on a short timer. The web app itself still does no fetching and no processing.
 - **Review items in the web app:** naming an account, setting its type, confirming a held snapshot and entering the SEC contact are all done in the web app. A container user has no command line.
 - **When it finishes:** the views refresh and a summary shows what changed and what needs review. A failed file shows its reason and does not stop the others.
-- **If the container stops mid-run:** on the next start the unfinished files are listed again as waiting, and the user presses "Start Processing" to continue. Finished lookups are already cached.
+- **If the container stops mid-run:** on the next start the unfinished files are listed again as waiting, and the user presses "Start Processing" to continue. Finished lookups are already cached. A container stop may not reach the sync process, so the stopped run is detected and cleared on the next start, not at the stop. The portfolio views are unaffected in between, because a snapshot still being built is never visible.
 
 ### Agent layer (later phase, optional)
 The pipeline stays deterministic. The agent only handles what the pipeline can't, and proposes rather than applies.

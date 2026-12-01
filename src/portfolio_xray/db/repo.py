@@ -129,8 +129,7 @@ class Repo:
         ids = [
             r[0]
             for r in self.conn.execute(
-                "SELECT snapshot_id FROM snapshots WHERE file_hash IN "
-                "(SELECT file_hash FROM import_files WHERE status = 'importing')"
+                "SELECT snapshot_id FROM snapshots WHERE status = 'building'"
             )
         ]
         for sid in ids:
@@ -282,7 +281,9 @@ class Repo:
         self.conn.commit()
 
     # --- review queue -------------------------------------------------------------
-    def add_review_item(self, kind: str, ref: dict, dedupe: bool = True) -> int:
+    def add_review_item(
+        self, kind: str, ref: dict, dedupe: bool = True, commit: bool = True
+    ) -> int:
         import json
 
         payload = json.dumps(ref, sort_keys=True)
@@ -297,7 +298,8 @@ class Repo:
             "INSERT INTO review_items (kind, ref, created_at) VALUES (?, ?, ?)",
             (kind, payload, now()),
         )
-        self.conn.commit()
+        if commit:
+            self.conn.commit()
         return int(cur.lastrowid)
 
     def list_review_items(self, status: str | None = "open", kind: str | None = None):
@@ -388,13 +390,44 @@ class Repo:
 
     def find_snapshot(self, account_key: str, statement_date: str) -> sqlite3.Row | None:
         return self.conn.execute(
-            "SELECT * FROM snapshots WHERE account_key = ? AND statement_date = ?",
+            "SELECT * FROM snapshots WHERE account_key = ? AND statement_date = ? "
+            "AND status != 'building'",
             (account_key, statement_date),
         ).fetchone()
 
+    def find_building(self, account_key: str, statement_date: str) -> sqlite3.Row | None:
+        return self.conn.execute(
+            "SELECT * FROM snapshots WHERE account_key = ? AND statement_date = ? "
+            "AND status = 'building'",
+            (account_key, statement_date),
+        ).fetchone()
+
+    def finalize_snapshot(
+        self, snapshot_id: int, status: str, replaces: int | None, review: tuple[str, dict] | None
+    ) -> None:
+        """One transaction: remove the snapshot this one replaces, set the final status, and
+        add the review item that goes with it. Only now does the snapshot become visible."""
+        if status not in ("active", "held", "incomplete"):
+            raise ValueError(status)
+        self.conn.commit()
+        self.conn.execute("BEGIN IMMEDIATE")
+        try:
+            if replaces is not None:
+                self.delete_snapshot(replaces, commit=False)
+            self.conn.execute(
+                "UPDATE snapshots SET status = ? WHERE snapshot_id = ?", (status, snapshot_id)
+            )
+            if review:
+                self.add_review_item(review[0], review[1], commit=False)
+            self.conn.commit()
+        except BaseException:
+            self.conn.rollback()
+            raise
+
     def list_snapshots(self, account_key: str) -> list[sqlite3.Row]:
         return self.conn.execute(
-            "SELECT * FROM snapshots WHERE account_key = ? ORDER BY statement_date",
+            "SELECT * FROM snapshots WHERE account_key = ? AND status != 'building' "
+            "ORDER BY statement_date",
             (account_key,),
         ).fetchall()
 
@@ -491,7 +524,7 @@ class Repo:
         return int(cur.lastrowid)
 
     def set_snapshot_status(self, snapshot_id: int, status: str) -> None:
-        if status not in ("active", "held", "incomplete"):
+        if status not in ("building", "active", "held", "incomplete"):
             raise ValueError(status)
         self.conn.execute(
             "UPDATE snapshots SET status = ? WHERE snapshot_id = ?", (status, snapshot_id)

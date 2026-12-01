@@ -58,7 +58,8 @@ def rebuild_all(repo: Repo, classifier: Classifier, progress=None) -> dict[str, 
     reconcile is rolled back to Unclassified by `build_snapshot`.
     """
     snaps = repo.conn.execute(
-        "SELECT snapshot_id, statement_date FROM snapshots WHERE status != 'held' "
+        "SELECT snapshot_id, statement_date FROM snapshots "
+        "WHERE status IN ('active', 'incomplete') "
         "ORDER BY statement_date, snapshot_id"
     ).fetchall()
     current = {r["snapshot_id"] for r in repo.current_snapshots()}

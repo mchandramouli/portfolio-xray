@@ -84,12 +84,14 @@ def import_file(
                 {"account": acct.label, "status": "ignored", "detail": "marked duplicate"}
             )
             continue
+        res = None
         try:
             screened = review.screen(st)
             res = snapshots.write_snapshot(
                 repo, acct.account_key, st, list(screened.positions), accounts.config,
                 as_of=as_of, mtime=mtime, file_hash=digest, run_id=run_id,
                 incomplete=screened.incomplete,
+                defer=True,
             )  # fmt: skip
             review.queue_rows(repo, res.snapshot_id, res.position_ids, screened.positions)
             built = build_snapshot(
@@ -103,8 +105,11 @@ def import_file(
                 repo.add_review_item(
                     "unclassified", {"snapshot": res.snapshot_id, "position": pid, "reason": reason}
                 )
+            snapshots.finalize(repo, res)  # visible only now, replacing any same-date snapshot
         except Exception as e:
             repo.rollback()
+            if res is not None:
+                repo.delete_snapshot(res.snapshot_id)  # never leave a half-built snapshot
             report.snapshots.append(
                 {"account": acct.label, "status": "failed", "detail": f"{type(e).__name__}: {e}"}
             )

@@ -136,7 +136,7 @@ CREATE TABLE import_files (
   file_hash    TEXT PRIMARY KEY,
   filename     TEXT NOT NULL,
   source_id    TEXT,
-  status       TEXT NOT NULL,                 -- processed | failed | waiting_review
+  status       TEXT NOT NULL,                 -- importing | processed | failed | waiting_review
   error        TEXT,
   imported_at  TEXT NOT NULL
 );
@@ -149,11 +149,13 @@ CREATE TABLE snapshots (
   source_id      TEXT NOT NULL,
   file_hash      TEXT REFERENCES import_files(file_hash),
   run_id         INTEGER REFERENCES sync_runs(run_id),
-  status         TEXT NOT NULL,               -- active | held | incomplete
+  status         TEXT NOT NULL,               -- building | active | held | incomplete
   cash_included  INTEGER NOT NULL DEFAULT 1,  -- 0 when the source leaves out the cash balance
-  imported_at    TEXT NOT NULL,
-  UNIQUE (account_key, statement_date)
+  imported_at    TEXT NOT NULL
 );
+-- one visible snapshot per account and date; one `building` row may exist beside the one it replaces
+CREATE UNIQUE INDEX idx_snapshots_visible  ON snapshots(account_key, statement_date) WHERE status != 'building';
+CREATE UNIQUE INDEX idx_snapshots_building ON snapshots(account_key, statement_date) WHERE status = 'building';
 
 CREATE TABLE positions (
   position_id       INTEGER PRIMARY KEY,
@@ -223,10 +225,40 @@ CREATE TABLE review_items (
 );
 
 CREATE TABLE sync_runs (
-  run_id      INTEGER PRIMARY KEY,
-  started_at  TEXT NOT NULL,
-  finished_at TEXT,
-  report      TEXT                            -- JSON run report
+  run_id       INTEGER PRIMARY KEY,
+  started_at   TEXT NOT NULL,
+  finished_at  TEXT,
+  status       TEXT NOT NULL DEFAULT 'running',  -- running | done | failed | interrupted
+  pid          INTEGER,
+  heartbeat_at TEXT,
+  stage        TEXT,                             -- the slow step now running: identifiers only
+  stage_done   INTEGER,
+  stage_total  INTEGER,
+  eta_seconds  INTEGER,
+  report       TEXT                              -- JSON run report
+);
+
+CREATE TABLE sync_files (                        -- one row per file in a run; never an amount
+  run_id      INTEGER NOT NULL REFERENCES sync_runs(run_id) ON DELETE CASCADE,
+  position    INTEGER NOT NULL,                  -- order in the run
+  file_hash   TEXT NOT NULL,
+  name        TEXT NOT NULL,                     -- long digit runs masked
+  size_bytes  INTEGER,
+  source_id   TEXT,
+  status      TEXT NOT NULL,                     -- waiting | working | done | held | failed
+  step        TEXT,                              -- reading | looking up funds | classifying | NULL
+  done        INTEGER NOT NULL DEFAULT 0,
+  total       INTEGER NOT NULL DEFAULT 0,
+  detail      TEXT,                              -- why held or failed, in words; never an amount
+  updated_at  TEXT NOT NULL,
+  PRIMARY KEY (run_id, position)
+);
+
+CREATE TABLE sync_activity (                     -- last 200 lines per run: tickers, ids, counts
+  activity_id INTEGER PRIMARY KEY,
+  run_id      INTEGER NOT NULL REFERENCES sync_runs(run_id) ON DELETE CASCADE,
+  at          TEXT NOT NULL,
+  text        TEXT NOT NULL
 );
 ```
 
@@ -281,6 +313,8 @@ CREATE TABLE reference_sets (                 -- rebuilt when a reference ETF fi
 - **Current view:** a SQL view `v_current_exposures` joins `exposures` to the snapshot with the latest `statement_date` per open account, where status is `active` or `incomplete`. It carries `account_key`, `account_type`, `institution` and `statement_date`.
 - **Invariant:** for every position with a market value, `SUM(exposures.value_cents) = positions.market_value_cents`. Checked after every build; a mismatch fails that position.
 
+- **Snapshot being built:** `write_snapshot` inserts the snapshot as `building`. After `build_snapshot` reconciles, one transaction removes any snapshot it replaces (same account and date) and sets the final status: `active`, `incomplete` or `held`. Every query, view, the drop guard's "previous snapshot" and `portfolio rebuild` ignore `building`. Stale-run recovery deletes every `building` snapshot.
+- **Progress while importing:** during a sync the importer commits after each position so progress can be written. This is safe only because the snapshot is `building`.
 - **Helper view:** `v_current_snapshots` gives the current snapshot per open account; `v_current_exposures` is built on it.
 - **Review items follow their snapshot:** replacing or discarding a snapshot closes its open review items.
 - **Schema changes before beta:** edit `0001_init.sql` in place. There is one schema file and no upgrade path: after a schema change the database is deleted and the statements are re-imported. Upgrade migrations start at beta, when other people have databases worth keeping. The runner already applies numbered files in order, so nothing needs building until then.
@@ -399,7 +433,7 @@ Brokers and data providers write some symbols differently (`BRKB` at Wealthscape
 ## Config files (`data/config/`)
 | File | Content |
 |---|---|
-| `config.yaml` | `keep_processed`, `stale_account_days`, `mixed_dates_days`, `drop_guard_pct`, `cd_short_as_cash`, `stable_value_as`, `sec_user_agent` (contact for SEC requests; no default), `llm_enabled`. The optional OpenFIGI key is in the secrets store (or `OPENFIGI_API_KEY`), not here |
+| `config.yaml` | `keep_processed`, `stale_account_days`, `mixed_dates_days`, `drop_guard_pct`, `cd_short_as_cash`, `stable_value_as`, `sec_user_agent` (contact for SEC requests; no default), `llm_enabled`. The optional OpenFIGI key is in the secrets store (or `OPENFIGI_API_KEY`), not here. Clearing it removes it from the keychain and the file |
 | `sources.yaml` | MCP and API sources, tool allowlists, mappings |
 | `overrides.yaml` | Manual classifications and symbol aliases. Format below. Written by the classify screen as well as by hand |
 | `targets.yaml` | Target allocation weights |
