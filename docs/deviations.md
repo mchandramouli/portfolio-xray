@@ -43,6 +43,8 @@ Phase 1b review, 2026-11-30: the five entries dated 2026-11-30 below are accepte
 
 Phase 2 is built in one session from a user-approved brief. Entries are the builder's smallest reasonable choice; the user reviews them at the Phase 2 review point.
 
+Phase 2 review, 2026-11-30: the seven entries for tasks 2.8 to 2.12 are accepted. Of the three 2.13 entries, the exit check is restated on fund dollars (97.5%, accepted) and the cold start is settled (bundle cached lookups; optional OpenFIGI key). The unstored recording is still open.
+
 | Date | Task | What the design says | What was built | Why |
 |---|---|---|---|---|
 | 2026-11-30 | 2.8 | US reference set = "holdings of a US total-market index fund" | The `us` set is the VTI filing's names that OpenFIGI resolved: those making up ~97% of its weight (1,583 names), not all ~3,500. Cap and style sets use every name of IVV, IJH, IJR, IVW, IVE, IJK, IJJ, IJT and IJS. Tiny VTI names outside the set fall to the provider's country | Recording FIGI answers for the whole VTI tail would add ~2,000 identifiers (~8 minutes live) for about 3% of VTI by weight |

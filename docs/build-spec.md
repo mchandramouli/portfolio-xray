@@ -442,7 +442,8 @@ In the container the data folder and the statements folder are two mounted volum
 | `portfolio ui` | 1 | Start the Streamlit app |
 | `portfolio classify list \| set` | 1b | List Unclassified holdings; save an override from the command line |
 | `portfolio rebuild` | 2 | Recompute exposures for stored snapshots |
-| `portfolio sync` | 3 | Inbox scan + MCP pull + import + refresh + run report |
+| `portfolio sync` | 3 | Inbox scan + import + refresh + run report, writing progress as it runs |
+| `portfolio bundle export` | 3 | Write the lookup cache tables to one compressed file |
 | `portfolio sources test <id>` | 3 | Preview a source |
 | `portfolio backup` | 3 | Dated copy of the database |
 

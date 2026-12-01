@@ -19,7 +19,8 @@ Handoff between review sessions. The reviewer reads this first, then updates it 
 | 2026-11-29 | Phase 0 (spike) built and reviewed. Findings accepted with corrections and written into the docs |
 | 2026-11-30 | Phase 1 built and reviewed. Passed. 12 deviations accepted |
 | 2026-11-30 | Phase 1b built and reviewed. Passed. 5 deviations accepted. Unclassified fell from 13.9% to 4.2% with the example 401(k) mappings |
-| 2026-11-30 | Phase 2 handed to the builder. Next: review after task 2.1 if it stops there, otherwise after 2.13 |
+| 2026-11-30 | Phase 2 built and reviewed. Passed. Fund look-through 97.5% of fund dollars; cold start 82 minutes with nothing cached |
+| 2026-11-30 | Phase 3 written in two halves, at the user's request, for a checkpoint halfway. Next: review of 3a after task 3.7, then 3b after task 3.14 |
 
 ## Decisions so far
 - **Treasury-bill and ultrashort funds are US Bonds**, not Cash. A bond fund's reported cash is counted as bonds. Only money market funds and bank sweeps are Cash.
@@ -30,7 +31,48 @@ Handoff between review sessions. The reviewer reads this first, then updates it 
 - **Phase 1b deviations** are accepted for now; revisit after alpha if users hit problems.
 - **SEC contact:** the user put it in `data/config/config.yaml` (git-ignored) themselves. It must never appear in a prompt, code, fixture, log or commit.
 
-## Phase 2 review checklist
+## Decisions in the Phase 2 review (2026-11-30)
+- **Cold start:** bundle with the app every lookup that is already cached, so a first run fetches only what is new. That covers the size, style and US-membership lists, the identifier map, fund holdings and per-stock sector data from the runs done so far.
+- **OpenFIGI key:** optional. The app works without one at the slow rate. A user can add their own free key to speed up a first run. No key ships with the app.
+- **Fund look-through coverage:** 97.5% of fund dollars that can be looked through. The user accepts this.
+- **Before beta:** check whether the data provider's terms allow redistributing its per-stock data in the bundle.
+- **Deviations:** the seven for tasks 2.8 to 2.12 are accepted.
+- **Live recording saved (2.13):** copied out of `/tmp` to `../portfolio-xray-recordings/phase2-live-2026-11-30/`, beside the repo and outside git. `raw/` is the full copy (378 MB): 945 OpenFIGI and 142 SEC answers under `raw/e2e/http`, provider answers for 6,214 tickers in `raw/e2e/yf_raw.json`, and the run's database. `e2e-lookups.tar.gz` (15.6 MB) is the lookups compressed; `portfolio-cache.db.gz` (8.4 MB) is the database compressed. It holds no contact email and no request headers. The database also holds the scrubbed sample statements, so a bundle must take the cache tables only.
+- **Bundle source:** the cache tables of that database are the natural bundle: `funds`, `fund_filings`, `fund_holdings`, `identifier_map`, `reference_sets`, `securities`, `fund_profiles`. It covers 70 fund series, which is the sample portfolio's funds plus the reference ETFs.
+- **Progress in the web app (user requirement):** the web app starts as soon as the container starts and shows a progress bar for each file being processed, with a line saying what is happening, so the user knows it is working. Written into the design as "Progress in the web app". It needs the sync to run in the background and write progress to the database; today progress only prints in the terminal.
+- **Start of processing (user, 2026-11-30):** nothing is processed automatically. The page lists the files waiting in the inbox and the user presses "Start Processing".
+
+## For the user guide (do not lose these)
+- **Optional OpenFIGI key:** tell users that a free key from openfigi.com speeds up the first run, how to get one and where to put it, and that it ties their lookups (which securities, never amounts) to their OpenFIGI account.
+- **First run is slower than later runs:** holdings not in the bundle are looked up once and then cached.
+- **SEC contact email:** required for fund look-through, sent to the SEC only.
+- **Keep the data folder backed up:** it holds the database and the account salt.
+
+## Phase 3a review checklist (tasks 3.1 to 3.7)
+- **Tests and lint:** run them; do not trust the builder's report.
+- **Method label:** direct stocks placed by the reference sets are `reference`; Top names holds no funds.
+- **Secrets file:** with no keychain the salt is created in an owner-only file and reused; an existing keychain salt is still found; nothing is printed or logged.
+- **OpenFIGI key:** both paths tested offline; the limits used are sourced; the key is in no log, fixture or error.
+- **Sync:** run it twice on the samples in a temp folder; the second run does nothing; a bad file lands in `failed/` and the rest import; the run report is complete.
+- **Progress events:** read them during a run; each file goes waiting, working, done; activity lines hold tickers and identifiers only, never values or account details.
+- **Background run and lock:** two starts launch one sync; kill it mid-run, restart, and check the lock clears and unfinished files are waiting.
+- **Shape for 3b:** is what 3a stores enough to draw a bar per file and an activity zone, without the web app doing any work? Fix the design here if not.
+- **Privacy:** grep the diff and fixtures for the SEC contact, API keys and account identifiers; nothing pushed.
+
+## Phase 3b review checklist (tasks 3.8 to 3.14)
+- **Tests and lint:** run them; do not trust the builder's report.
+- **Image and bundle hold nothing personal:** unpack the bundle and grep the image layers for the SEC contact, any API key, account identifiers and statement rows. The bundle must hold lookup tables only.
+- **Run the container yourself:** build, start with two empty folders, open the page, and go through the 3.12 exit check by hand. Look at the page; do not rely on the browser test.
+- **Progress:** each file has its own bar; the activity zone names what is being done; the button is disabled during a run; a second click starts nothing.
+- **Interrupted run:** kill the sync mid-run, restart, and check the unfinished files are listed as waiting and no lock is stuck.
+- **Secrets file:** owner-only mode; survives a restart; the salt and key are in no log.
+- **First run with the bundle:** request count and time for the four samples; a second run makes no requests.
+- **Web app does no work:** confirm it only starts a sync and reads the database.
+- **Port:** published on the local machine only.
+- **User guide:** follow it literally from nothing; check every "For the user guide" item is covered.
+- **Carried from Phase 2:** direct stocks are `reference`; Top names holds no funds.
+
+## Phase 2 review checklist (done)
 - **Tests and lint:** run them; do not trust the builder's report.
 - **Task 2.1 first:** read the international findings. Check the share of dollars resolved for `VXUS` and `AVDE`, and that the ISIN responses were saved as a fixture.
 - **Privacy, the main risk this phase:** grep every commit, fixture and log for an email address. Recorded SEC and OpenFIGI fixtures must hold no request headers. Confirm a request to a non-SEC host cannot carry the SEC contact (there is a test; read it).

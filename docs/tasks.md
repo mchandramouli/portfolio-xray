@@ -90,7 +90,46 @@ Purpose: funds resolve to their underlying stocks and bond groups. Starts after 
 | [x] 2.10 | `exposure.py`: look-through rows, long tail, reconciliation with negative "Other" values; `portfolio rebuild` | Every position's rows sum to its market value to the cent; rebuild recomputes stored snapshots |
 | [x] 2.11 | Cases the spike did not cover: a derivatives-heavy fund, a fund with lending collateral, a fund with no filing. Record a fixture for each | The 10% flag fires; collateral is excluded; the no-filing fund falls back to fund level |
 | [x] 2.12 | UI: top names, overlap matrix, coverage panel additions, progress during a cold start | Browser smoke test covers the two new views |
-| [x] 2.13 | End-to-end on all sample files | At least 90% of dollars are `lookthrough`, `proxy` or `manual`, not counting 401(k) plan funds without a proxy; **Review point** |
+| [x] 2.13 | End-to-end on all sample files | Restated at the Phase 2 review: at least 90% of fund dollars that can be looked through are `lookthrough`. Measured 97.5%. Individual stocks, cash, alternatives, private equity and 401(k) plan funds are not in the measure; **Review point** |
 
-## Phases 3–5
-Not broken down yet. Phase 3 now includes the container image, file-based secrets and first-run setup (design-v2.md, "Running as a container").
+## Phase 3 — Container, processing and progress
+Built in two halves with a review between them: **3a** (tasks 3.1 to 3.7, the engine) and **3b** (tasks 3.8 to 3.14, the web app, bundle, container and guide). Do not start 3b until 3a has been reviewed.
+Purpose: a new user starts one container, sees the web app at once, presses "Start Processing" on the files in their statements folder, watches progress, and gets a classified portfolio. The Phase 2 review was on 2026-11-30; read "Running as a container", "Progress in the web app" and "Changes after the Phase 2 review" in design-v2.md first.
+
+The Phase 2 live recording is saved beside the repo at `../portfolio-xray-recordings/phase2-live-2026-11-30/` (outside git). It is the source for the bundle and for the full offline test.
+
+### Phase 3a — Engine
+
+| # | Task | Exit check |
+|---|---|---|
+| [ ] 3.1 | Phase 2 review fixes. Direct stocks placed by the reference sets get a new method `reference` (not `heuristic`); stocks placed by provider data alone stay `heuristic`. Top names lists single securities only: no funds, trusts or private funds. Record the developed/emerging label on US rows as "US" so only real gaps show as Unknown | Direct stocks in the samples are `reference`; no fund appears in Top names; the share of look-through stock dollars with a developed/emerging value is reported |
+| [ ] 3.2 | `secrets.py`: one store for the account salt and API keys. Uses the OS keychain when one works; otherwise a file under `data/secrets/` readable only by the owner. An existing keychain salt is still found | With no keychain the salt is created in the file and reused on the next run; the file mode is owner-only; the salt is never printed or logged |
+| [ ] 3.3 | Optional OpenFIGI key: read from the secrets store or `OPENFIGI_API_KEY`. With a key, use the larger batch size and faster rate; confirm both limits against OpenFIGI's documentation and record the source. Without a key, behaviour is unchanged | Offline tests for both paths; the key appears in no log, fixture, recording or error message |
+| [ ] 3.4 | Data folders and settings: `inbox/`, `processed/`, `failed/`, `reports/`, `backups/`, `secrets/` created on first start; `PORTFOLIO_INBOX_DIR` can point the inbox elsewhere. Settings the user can change at run time (SEC contact, OpenFIGI key) are written by the app to the data folder | First start on an empty folder creates everything; a second start changes nothing |
+| [ ] 3.5 | `sync.py` and `portfolio sync`: scan the inbox by content hash, import each file through `importer.py`, move it to `processed/` or `failed/`, apply `keep_processed`, refresh stale cache entries, write a run report to `sync_runs` and `reports/`. `portfolio backup` writes a dated copy of the database | Running twice with no new file changes nothing; a failed file does not block the others; the report lists accounts updated, value changes, new securities and review items |
+| [ ] 3.6 | Progress events: `sync` writes progress to the database as it runs: per file a status, a done/total count and the current step; plus recent activity lines ("Looking up ticker XYZ...", "Fetching holdings for VXUS...") with counts and a time estimate for slow steps. The existing progress callbacks feed it. Add the tables to `0001_init.sql` | A test reads progress while a stubbed slow sync runs and sees each file go waiting, working, done; activity lines carry tickers and identifiers only, never values or account details |
+| [ ] 3.7 | Background run: "Start Processing" starts `sync` as a separate process and returns at once. Only one sync runs at a time (a lock in the database). If the app or container stopped mid-run, the stale lock is cleared on start and unfinished files show as waiting again | Two starts in a row launch one sync; killing the sync mid-run and restarting lists the unfinished files as waiting. Append a "Phase 3a summary" to `spike-findings.md`: what was built, test count, how progress is stored, anything not verified; **Review point** |
+
+### Phase 3b — Web app, bundle, container and guide
+Starts after the 3a review.
+
+| # | Task | Exit check |
+|---|---|---|
+| [ ] 3.8 | Web app, processing view: lists the files waiting in the inbox with name, size and detected brokerage, and a "Start Processing" button. While a sync runs the button is disabled, each file has its own progress bar and status, and an activity zone below shows what is being done now and the last few lines. It refreshes on a short timer and never fetches or processes itself. When the run ends the views refresh and a summary shows what changed and what needs review | Browser test with a stubbed slow sync: files listed, button pressed, button disabled, a bar per file advances, the activity zone updates, the summary appears, the drill-down shows the new data |
+| [ ] 3.9 | Web app, first run and review items: with no SEC contact, a setup panel explains why it is needed and where it is sent, and saves it; look-through stays off until then. The user can do in the web app what today needs the command line: name an account, set its type, confirm or discard a held snapshot, dismiss a review item, and enter an OpenFIGI key | Browser test: on an empty data folder, set the contact, process a file, set the account type, confirm a held snapshot; none of it uses the command line |
+| [ ] 3.10 | Bundled lookups: `portfolio bundle export` writes the cache tables only (`funds`, `fund_filings`, `fund_holdings`, `identifier_map`, `reference_sets`, `securities`, `fund_profiles`) to one compressed file. On first start an empty database is seeded from the bundle. Bundled rows keep their fetch dates, so the usual refresh rules apply. Build the first bundle from the saved Phase 2 recording's database | The bundle contains no account, snapshot, position, exposure, review or import row, and no contact email; a first run of the four samples from a seeded database makes no request for a bundled fund, and its request count and time are recorded |
+| [ ] 3.11 | Full offline end-to-end: run all four samples against the seeded bundle in replay mode | Totals match the samples; every position reconciles; at least 90% of fund dollars that can be looked through are `lookthrough`; the run needs no network |
+| [ ] 3.12 | Container: a Dockerfile that runs as a non-root user, starts the web app, mounts a data folder and a statements folder, includes the bundle, and publishes the port on the local machine only. A one-command start (compose file or run script). Files the app writes are owned by the user who started it | On a clean machine state: build, start with two empty folders, open the page, set the contact, drop the four samples in the inbox, press "Start Processing", see progress and the classified portfolio; stop and start again and the data is still there |
+| [ ] 3.13 | User guide draft at `docs/user-guide.md`: install and start, the two folders, the SEC contact and where it goes, dropping statements and "Start Processing", the first run and why it is slower, the optional OpenFIGI key (how to get one, where to put it, what it shares), classifying a holding, backing up the data folder, what leaves the machine | Every item in "For the user guide" in review-notes.md is covered; a reader can go from nothing to a classified portfolio using only the guide |
+| [ ] 3.14 | Phase 3 summary appended to `spike-findings.md`: what was built, test count, first-run time and request count with the bundle, image size, anything not verified. **Review point** | — |
+
+Notes for the builder:
+- **No personal details.** The SEC contact and any OpenFIGI key are read from the data folder or the environment, never written into code, fixtures, the bundle, the image, logs or commits. The image must build with no secrets.
+- **No real statements in the image or the bundle.** The bundle is built from lookup tables only.
+- **The web app never fetches or processes.** It starts a sync, reads progress and reads results.
+- **Schema changes** go into `0001_init.sql` in place; there are no upgrades before beta.
+- **Live calls** are allowed only to record fixtures or build the bundle, with tickers, CUSIPs and ISINs only.
+- **Left out on purpose:** the MCP source adapter and OS folder triggers move to a later phase.
+
+## Phases 4–5
+Not broken down yet. Phase 4: targets and drift, account-type view, history, the MCP source adapter. Phase 5: the agent.
