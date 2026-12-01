@@ -57,3 +57,13 @@ Phase 2 review, 2026-11-30: the seven entries for tasks 2.8 to 2.12 are accepted
 | 2026-11-30 | 2.13 | "At least 90% of dollars are `lookthrough`, `proxy` or `manual`, not counting 401(k) plan funds without a proxy" | **Not met as literally written; met only under a narrower reading.** Of all dollars: 42.0%. Direct stocks (52.0% of all dollars, `heuristic`) and cash can never be look-through. Of fund dollars: 84.8%; of fund dollars excluding Alternatives funds (never looked through, by design): 97.5%. Unclassified fell from 4.2% to 0.9%. Ticked on the second reading | The check does not say what the denominator is. Reviewer to confirm or restate it |
 | 2026-11-30 | 2.13 | "First run is slow ... minutes" (cold start) | The cold start over all four sample files took **82 minutes** (4,934 s, 1,087 requests): about 16 min for the nine reference ETFs and VTI, 54 min for the first file (Wells Fargo: VXUS and VTI, and Yahoo sector lookups for each resolved name), 10 min for Wealthscape. Reference sets are now built on first use, with progress | No OpenFIGI key was used (25 requests a minute) and Yahoo takes ~0.34 s a ticker. Needs a decision: key, fewer reference names, or a shipped reference snapshot |
 | 2026-11-30 | 2.13 | Recorded fixtures per task | The full four-file run was recorded live (268 MB raw, 14 MB gzipped) but is **not stored** in the repo. `tests/test_e2e_phase2.py` runs the same pipeline on the filings already in `tests/fixtures`, so it covers Wells Fargo (partly), Wealthfront and the 401(k). The per-file numbers below come from the live run and are not reproducible offline | Size. A smaller recording (only the funds in the samples) would need a decision on what to keep |
+
+
+## Phase 3a
+
+Entries are the builder's smallest reasonable choice, for review after task 3.7.
+
+| Date | Task | What the design says | What was built | Why |
+|---|---|---|---|---|
+| 2026-11-30 | 3.1 | Top names lists single securities only | Top names keeps rows with a security ID in a stock class (US or Intl Equity) and drops `fund_level` and `unclassified` rows. A proxy row built from a fund-level result no longer carries the proxy fund's ID | Fund-level rows carry the fund's `TICKER:` ID, so funds (GBIL, QDSRX, SPHQ) were listed as names |
+| 2026-11-30 | 3.1 | Record the label "US" on US rows | `market_type` is "US" on US stock rows (direct, look-through, tail, fund-level US equity). Manual override rows keep what the entry says. Sample result: 100% of look-through stock dollars have a value | An Unknown there meant "not applicable", which hid real gaps |

@@ -17,7 +17,9 @@ LEVEL_LABELS = {
     "sector": "Sector", "underlying_name": "Underlying", "source_holding": "Source holding",
 }  # fmt: skip
 UNKNOWN = "Unknown"
-METHODS = ("manual", "proxy", "lookthrough", "fund_level", "heuristic", "unclassified")
+METHODS = (
+    "manual", "proxy", "lookthrough", "fund_level", "reference", "heuristic", "unclassified",
+)  # fmt: skip
 
 
 def connect_readonly(db_path: str | Path) -> sqlite3.Connection:
@@ -230,14 +232,29 @@ def held_snapshots(conn: sqlite3.Connection) -> int:
 
 
 # --- Phase 2: top names, overlap, look-through coverage ---------------------------------------
+STOCK_CLASSES = ("US Equity", "Intl Equity")
+
+
+def market_type_coverage(df: pd.DataFrame) -> tuple[int, int]:
+    """(look-through stock dollars with a market-type value, all look-through stock dollars).
+    US rows carry "US", so only real gaps count as Unknown."""
+    stocks = df[(df["method"] == "lookthrough") & df["asset_class"].isin(STOCK_CLASSES)]
+    known = stocks[stocks["market_type"] != UNKNOWN]
+    return int(known["value_cents"].sum()), int(stocks["value_cents"].sum())
+
+
 def top_names(df: pd.DataFrame, n: int = 25) -> pd.DataFrame:
     """Largest underlying securities across all funds and direct holdings.
 
     Rows with a security ID are grouped by it, so the same company held directly and through
-    three funds is one line. Look-through tails, bond groups, cash and Other are left out:
-    they are not single names.
+    three funds is one line. Single stocks only: funds, trusts, private funds, look-through
+    tails, bond groups, cash and Other are left out.
     """
-    named = df[df["security_id"].notna() & ~df["asset_class"].isin(["Cash", "Unclassified"])]
+    named = df[
+        df["security_id"].notna()
+        & df["asset_class"].isin(STOCK_CLASSES)
+        & ~df["method"].isin(["fund_level", "unclassified"])
+    ]
     if named.empty:
         return pd.DataFrame(columns=["name", "value_cents", "share", "held_through", "funds"])
     total = int(df["value_cents"].sum())

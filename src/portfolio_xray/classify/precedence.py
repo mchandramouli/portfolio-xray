@@ -15,6 +15,7 @@ from ..providers.base import SecurityDataProvider
 from ..providers.symbols import normalize_symbol, ticker_security_id
 from . import bonds, equity, fund_level
 from .common import Classification, Part
+from .equity import US_LABEL
 from .lookthrough_parts import LeafClassifier
 from .overrides import manual_parts
 from .reference_sets import ReferenceIndex, breakpoints, cap_from_breakpoints
@@ -149,7 +150,8 @@ class Classifier:
         return replace(
             part, asset_class=AssetClass.US_EQUITY.value if pl.us else part.asset_class,
             region="US" if pl.us else part.region,
-            market_type=UNKNOWN if pl.us else part.market_type,
+            market_type=US_LABEL if pl.us else part.market_type,
+            method=Method.REFERENCE,
             cap=cap if cap != UNKNOWN else part.cap,
             style=pl.style if pl.style != UNKNOWN else part.style,
             note="region, cap and style from reference sets" if pl.us else part.note,
@@ -257,6 +259,8 @@ class Classifier:
             Part(
                 **{
                     **part.__dict__,
+                    # a fund-level row names the proxy fund, which is not this holding's security
+                    "security_id": None if part.method == Method.FUND_LEVEL else part.security_id,
                     "method": Method.PROXY,
                     "note": f"proxy {ov.proxy}",
                     "estimate": ov.status == "estimate" or part.estimate,

@@ -201,6 +201,12 @@ def coverage(conn, df, cfg) -> None:
     st.metric(
         "Dollars classified by look-through, proxy or manual entry", f"{share['resolved']:.1f}%"
     )
+    known, stock_total = q.market_type_coverage(df)
+    if stock_total:
+        st.metric(
+            "Look-through stock dollars with a developed/emerging value (US counts as US)",
+            q.pct(known, stock_total),
+        )
     lt = q.lookthrough_table(q.lookthrough_coverage(conn))
     if len(lt):
         st.subheader("Look-through by fund")
