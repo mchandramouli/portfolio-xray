@@ -1,17 +1,26 @@
-"""First run and settings: the SEC contact panel and the optional OpenFIGI key."""
+"""First run and settings: the SEC contact panel and the optional OpenFIGI key. Everything is
+the engine's API; the contact and the key are written and never read back."""
 
 from __future__ import annotations
 
 import streamlit as st
 
-from portfolio_xray import actions
-from portfolio_xray.paths import DataPaths
-from portfolio_xray.ui import queries as q
+from portfolio_xray.engine.client import EngineError, EngineUnreachable
 
 
-def contact_panel(paths: DataPaths) -> bool:
+def _call(client, method: str, path: str, body: dict | None = None):
+    """(result, error sentence). The engine's own sentences are shown as they are."""
+    try:
+        return client.request(method, path, json=body), None
+    except EngineError as e:
+        return None, str(e)
+    except EngineUnreachable:
+        return None, "The engine is not answering. Try again in a moment."
+
+
+def contact_panel(client, state: dict) -> bool:
     """Shown until a SEC contact is set. Returns True when it is set."""
-    if q.sec_contact_set(paths.root):
+    if state["contact_set"]:
         return True
     st.warning("One thing to set up: a contact for the SEC")
     st.markdown(
@@ -26,19 +35,16 @@ def contact_panel(paths: DataPaths) -> bool:
     with st.form("sec_contact_form"):
         val = st.text_input("Name and email", key="sec_contact_input")
         if st.form_submit_button("Save contact"):
-            try:
-                actions.save_sec_contact(paths, val)
-            except actions.ActionError as e:
-                st.error(str(e))
+            _, err = _call(client, "POST", "/settings/contact", {"contact": val})
+            if err:
+                st.error(err)
             else:
                 st.rerun()
     return False
 
 
-def key_panel(paths: DataPaths) -> None:
-    from portfolio_xray.secrets import SecretStore
-
-    have = bool(SecretStore(paths.root).openfigi_key())
+def key_panel(client, state: dict) -> None:
+    have = state["openfigi_key_set"]
     with st.expander("OpenFIGI key (optional)", expanded=False):
         st.markdown(
             "A free key from openfigi.com makes the first run faster. It ties the lookups "
@@ -49,12 +55,11 @@ def key_panel(paths: DataPaths) -> None:
         with st.form("figi_key_form", clear_on_submit=True):
             val = st.text_input("OpenFIGI key", type="password", key="figi_key_input")
             if st.form_submit_button("Save key"):
-                try:
-                    where = actions.save_openfigi_key(paths, val)
-                except actions.ActionError as e:
-                    st.error(str(e))
+                res, err = _call(client, "POST", "/settings/openfigi-key", {"key": val})
+                if err:
+                    st.error(err)
                 else:
-                    st.success(f"Saved ({where}). It is used from the next run.")
+                    st.success(f"Saved ({res['stored_in']}). It is used from the next run.")
         if have and st.button("Remove the saved key", key="figi_key_clear"):
-            actions.clear_openfigi_key(paths)
+            _call(client, "DELETE", "/settings/openfigi-key")
             st.rerun()

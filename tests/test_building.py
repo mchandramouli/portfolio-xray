@@ -110,10 +110,10 @@ def test_a_same_date_replacement_keeps_the_old_one_until_the_new_is_complete(tmp
 
 
 def test_building_is_ignored_by_every_reader(tmp_path):
+    import old_queries as q
     from portfolio_xray import cli
     from portfolio_xray.accounts import FixedSalt
     from portfolio_xray.sync import run_sync
-    from portfolio_xray.ui import queries as q
 
     paths = setup(tmp_path, WFR)
     ctx = cli.make_context(paths.root, FixedSalt("s"), lambda t: None)

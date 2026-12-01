@@ -8,9 +8,9 @@ from datetime import date
 import pandas as pd
 import pytest
 
+import old_queries as old
 from engine_helpers import FID, WFA, WFR, WSC, Pace, drop, engine_client, pace_context, wait_done
 from portfolio_xray.paths import INBOX_ENV
-from portfolio_xray.ui import queries as old  # the page's own queries, until 3.20 removes them
 
 CONTACT = "Test Person person@example.invalid"
 ROOT = __import__("pathlib").Path(__file__).parent.parent

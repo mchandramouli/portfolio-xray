@@ -21,6 +21,8 @@ from ..providers.yfinance_provider import YFinanceProvider
 from ..secrets import SecretStore
 
 FIXTURE_ENV = "PORTFOLIO_PROVIDER_FIXTURE"  # tests: answer provider lookups from a recorded file
+OFFLINE_ENV = "PORTFOLIO_HTTP_OFFLINE"  # tests: every outbound request is refused at once
+DELAY_ENV = "PORTFOLIO_PROVIDER_DELAY"  # tests: seconds each provider lookup takes (a slow run)
 
 
 @dataclass
@@ -84,8 +86,21 @@ def build_context(
     root = paths.root
     if raw_fetch is None and os.environ.get(FIXTURE_ENV):
         raw_fetch = json.loads(Path(os.environ[FIXTURE_ENV]).read_text()).get
+        if os.environ.get(DELAY_ENV):
+            import time
+
+            fast, delay = raw_fetch, float(os.environ[DELAY_ENV])
+            raw_fetch = lambda t: (time.sleep(delay), fast(t))[1]  # noqa: E731
     config = load_config(paths.config_file)
     overrides = load_overrides(paths.overrides_file)
+    if http is None and os.environ.get(OFFLINE_ENV):
+        from ..http import HttpClient, NotRecorded, Recorder
+
+        class Refusing(HttpClient):
+            def _send(self, method, url, params, body):
+                raise NotRecorded(f"offline: {method} {url}")
+
+        http = Refusing(mode="replay", recorder=Recorder(paths.root / ".no-recordings"))
     provider = CachedProvider(
         YFinanceProvider(raw_fetch, aliases=overrides.aliases), repo, aliases=overrides.aliases
     )

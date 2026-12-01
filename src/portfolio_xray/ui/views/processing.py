@@ -1,8 +1,8 @@
 """The processing view: files waiting, Start Processing, a bar per file, an activity zone, and
 what changed when the run ends.
 
-Reads the database and the inbox listing. Never fetches and never processes: the button starts
-the engine's `POST /sync`. Layout is vertical only (no
+Reads the engine's `GET /sync` and `GET /inbox`. Never fetches and never processes: the button
+starts the engine's `POST /sync`. Layout is vertical only (no
 columns, no tables) so it cannot disturb the drill-down below it.
 """
 
@@ -12,9 +12,7 @@ from dataclasses import dataclass, field
 
 import streamlit as st
 
-from portfolio_xray.paths import DataPaths
-from portfolio_xray.progress import eta_text, friendly
-from portfolio_xray.ui import queries as q
+from portfolio_xray.ui import frames as fr
 
 REFRESH_SECONDS = 2
 STEP_LABELS = {
@@ -76,16 +74,6 @@ def _size(n: int | None) -> str:
     return f"{n / 1024:,.0f} KB" if n >= 1024 else f"{n} B"
 
 
-def stage_line(run) -> str | None:
-    if not run["stage"] or not run["stage_total"]:
-        return None
-    done, total = run["stage_done"] or 0, run["stage_total"]
-    text = f"{friendly(run['stage'], total)}: {done:,} of {total:,}"
-    if run["eta_seconds"] is not None:
-        text += f" ({eta_text(run['eta_seconds'])})"
-    return text
-
-
 def read_state(snap: dict) -> ProcessingState:
     """Everything the panel shows, from the engine's answer to `GET /sync`."""
     status = snap["status"]
@@ -109,7 +97,7 @@ def read_state(snap: dict) -> ProcessingState:
 
 
 def _money(cents: int) -> str:
-    return q.fmt_money(int(cents))
+    return fr.fmt_money(int(cents))
 
 
 def render_summary(s: dict) -> None:
@@ -154,12 +142,10 @@ def render_state(state: ProcessingState) -> None:
         render_summary(state.summary)
 
 
-def waiting_files(paths: DataPaths, refresh: bool = False):
+def waiting_files(client, refresh: bool = False):
     """The inbox listing, read when the page loads or the user refreshes it."""
-    from portfolio_xray.sync import scan_inbox
-
     if refresh or "inbox_files" not in st.session_state:
-        st.session_state["inbox_files"] = scan_inbox(paths)
+        st.session_state["inbox_files"] = client.get("/inbox")
     return st.session_state["inbox_files"]
 
 
@@ -168,7 +154,10 @@ def start(client) -> None:
 
     try:
         res = client.post("/sync")
-    except (EngineError, EngineUnreachable):
+    except EngineError as e:
+        st.session_state["start_error"] = f"Could not start the sync. {e}"
+        return
+    except EngineUnreachable:
         st.session_state["start_error"] = "Could not start the sync: the engine is not answering."
         return
     if not res["started"]:
@@ -176,7 +165,7 @@ def start(client) -> None:
     st.session_state.pop("inbox_files", None)
 
 
-def render(paths: DataPaths, client, run_every: int | None = REFRESH_SECONDS) -> None:
+def render(client, inbox_label: str, run_every: int | None = REFRESH_SECONDS) -> None:
     st.subheader("Processing")
     if err := st.session_state.pop("start_error", None):
         st.error(err)
@@ -188,8 +177,11 @@ def render(paths: DataPaths, client, run_every: int | None = REFRESH_SECONDS) ->
         try:
             state = read_state(client.get("/sync"))
         except Exception:
+            st.session_state["engine_down"] = True
             st.warning("The engine is not answering. Trying again...")
             return
+        if st.session_state.pop("engine_down", False):
+            st.rerun(scope="app")  # it is back: draw the whole page again
         prev = st.session_state.get("last_state")
         st.session_state["last_state"] = (state.run_id, state.state)
         if (
@@ -200,16 +192,16 @@ def render(paths: DataPaths, client, run_every: int | None = REFRESH_SECONDS) ->
         ):
             st.rerun(scope="app")  # the run ended: refresh every view below
         if not state.running:
-            files = waiting_files(paths)
+            files = waiting_files(client)
             if files:
                 st.markdown(f"**{len(files)} file(s) waiting in the inbox**")
                 for f in files:
-                    kind = f.source_id or "format not recognised"
-                    st.markdown(f"- {f.name}: {kind}, {_size(f.size)}")
+                    kind = f["source_id"] or "format not recognised"
+                    st.markdown(f"- {f['name']}: {kind}, {_size(f['size_bytes'])}")
             else:
-                st.markdown(f"No files waiting. Put statements in `{paths.inbox}`.")
+                st.markdown(f"No files waiting. Put statements in `{inbox_label}`.")
             if st.button("Refresh list", key="refresh_list"):
-                waiting_files(paths, refresh=True)
+                waiting_files(client, refresh=True)
                 st.rerun(scope="fragment")
         if st.button(
             "Start Processing", key="start_processing", disabled=state.running, type="primary"

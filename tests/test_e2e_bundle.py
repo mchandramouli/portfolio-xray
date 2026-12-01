@@ -138,7 +138,7 @@ def test_at_least_90_percent_of_fund_dollars_that_can_be_looked_through_are_look
 
 
 def test_direct_stocks_are_reference_and_top_names_holds_no_fund(world):
-    from portfolio_xray.ui import queries as q
+    import old_queries as q
 
     ctx, *_ = world
     df = q.load_exposures(ctx.repo.conn)

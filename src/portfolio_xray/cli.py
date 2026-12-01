@@ -409,7 +409,6 @@ def start_cmd(
         ui=ui_command(ui_port, address),
         health_url=engine_url(port) + "/health",
         env={"PORTFOLIO_ENGINE_URL": engine_url(port)},
-        ui_env={DATA_DIR_ENV: root},  # removed in 3.20, when the page stops reading the folder
     )
     sup = Supervisor(plan)
     sup.install_signals()
@@ -456,11 +455,11 @@ def bundle_export(
 def ui_cmd(
     port: int = typer.Option(8501, "--port"),
     address: str = typer.Option("127.0.0.1", "--address", help="0.0.0.0 only inside a container"),
-    data_dir: Path = DataDir,
 ):
-    """Start the Streamlit app. Nothing is processed until Start Processing is pressed."""
+    """Start the web app. It has no data folder: it talks to the engine (`$PORTFOLIO_ENGINE_URL`,
+    default 127.0.0.1:8502). Nothing is processed until Start Processing is pressed."""
     app_py = Path(__file__).parent / "ui" / "app.py"
-    env = {**os.environ, DATA_DIR_ENV: str(Path(data_dir or "data").resolve())}
+    env = {k: v for k, v in os.environ.items() if k != DATA_DIR_ENV}  # no data path, ever
     cmd = [
         sys.executable, "-m", "streamlit", "run", str(app_py), "--server.port", str(port),
         "--server.address", address, "--server.headless", "true",
