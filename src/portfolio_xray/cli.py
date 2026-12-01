@@ -7,7 +7,6 @@ import os
 import subprocess
 import sys
 import time
-from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
@@ -15,16 +14,13 @@ import typer
 
 from . import review as review_mod
 from . import snapshots
-from .accounts import ACCOUNT_TYPES, Accounts, SaltStore
-from .classify.precedence import Classifier
-from .config import ConfigError, load_config, load_overrides
+from .accounts import ACCOUNT_TYPES, SaltStore
+from .config import ConfigError
 from .db.repo import Repo
+from .engine.context import Context, build_context, lookthrough_on, wire_lookthrough  # noqa: F401
 from .importer import import_file
 from .models import from_cents
 from .paths import DataPaths
-from .providers.cache import CachedProvider
-from .providers.yfinance_provider import YFinanceProvider
-from .secrets import SecretStore
 
 app = typer.Typer(help="Portfolio X-Ray", no_args_is_help=True, add_completion=False)
 accounts_app = typer.Typer(help="Manage accounts", no_args_is_help=True)
@@ -46,15 +42,6 @@ FIXTURE_ENV = "PORTFOLIO_PROVIDER_FIXTURE"  # tests: answer provider lookups fro
 DataDir = typer.Option(None, "--data-dir", help="Data folder (default ./data)", envvar=DATA_DIR_ENV)
 
 
-@dataclass
-class Context:
-    repo: Repo
-    accounts: Accounts
-    classifier: Classifier
-    data_dir: Path
-    paths: DataPaths | None = None
-
-
 def _fmt(cents: int) -> str:
     return f"${from_cents(cents):,.2f}"
 
@@ -66,86 +53,23 @@ def make_context(
     http=None,
     progress=None,
 ) -> Context:
-    """Wire the app. Tests pass a fixed salt and a recorded fetcher; real use gets the
-    secret store's salt and live yfinance (tickers only)."""
+    """Open the database and wire the app, for a command that acts as the engine for its own
+    length (and for tests). The running engine, when there is one, is the other way in."""
     paths = DataPaths.for_root(data_dir)
     paths.ensure()
-    root = paths.root
-    if raw_fetch is None and os.environ.get(FIXTURE_ENV):
-        raw_fetch = json.loads(Path(os.environ[FIXTURE_ENV]).read_text()).get
-    try:
-        config = load_config(root / "config" / "config.yaml")
-        overrides = load_overrides(root / "config" / "overrides.yaml")
-    except ConfigError as e:
-        typer.echo(f"config error: {e}", err=True)
-        raise typer.Exit(2) from e
     repo = Repo.open(paths.db)
     from .bundle import seed_if_empty
 
     seed_if_empty(repo)  # an empty database starts with the bundled lookups
     paths.tighten()  # the database and its folders are owner-only from the start
-    from .background import recover_stale_runs
+    from .background import recover_stale_runs  # replaced by recover_on_start in 3.16
 
-    recover_stale_runs(repo, paths)  # a run the last stop cut short: files wait again
-    provider = CachedProvider(
-        YFinanceProvider(raw_fetch, aliases=overrides.aliases), repo, aliases=overrides.aliases
-    )
-    classifier = Classifier(provider, overrides, config, repo=repo)
-    classifier.progress = progress
-    if lookthrough_on(config):
-        # an injected salt (tests) means no keychain lookups; the environment key still counts
-        key = salt.openfigi_key() if isinstance(salt, SecretStore) else None
-        if key is None and salt is None:
-            key = SecretStore(root).openfigi_key()
-        key = key or os.environ.get("OPENFIGI_API_KEY", "").strip() or None
-        wire_lookthrough(classifier, repo, config, http, progress, figi_key=key)
-    return Context(repo, Accounts(repo, salt or SecretStore(root), config), classifier, root, paths)
-
-
-def progress_for_cli(stage: str, done: int, total: int) -> None:
-    echo_progress(stage, done, total)
-
-
-def lookthrough_on(config) -> bool:
-    """Look-through needs the SEC contact; without it the app stays at fund level."""
-    return bool(config.sec_contact())
-
-
-def wire_lookthrough(
-    classifier: Classifier,
-    repo: Repo,
-    config,
-    http=None,
-    progress=None,
-    figi_key: str | None = None,
-) -> None:
-    """Attach N-PORT look-through, OpenFIGI and the reference sets to a classifier."""
-    from .classify.reference_sets import ReferenceIndex
-    from .figi import FigiResolver
-    from .http import client_from_config
-    from .lookthrough import LookThrough
-    from .sec.nport import NPortStore
-    from .sec.tickers import TickerMap
-
-    client = http or client_from_config(config, openfigi_key=figi_key)
-    figi = FigiResolver(repo, client)
-    nport, tickers = NPortStore(repo, client), TickerMap(repo, client)
-    classifier.lookthrough = LookThrough(repo, nport, tickers, figi, progress=progress)
-    classifier.reference = ReferenceIndex(repo)
-    classifier.figi = figi
-    classifier.leaf_classifier = None  # rebuilt below
-    from .classify.lookthrough_parts import LeafClassifier
-
-    classifier.leaf_classifier = LeafClassifier(
-        repo, classifier.reference, classifier.provider.security
-    )
-    classifier.reference_builder = lambda cb=None: _build_reference(repo, nport, tickers, figi, cb)
-
-
-def _build_reference(repo, nport, tickers, figi, progress=None) -> dict[str, int]:
-    from .classify.reference_sets import build_sets
-
-    return build_sets(repo, nport, tickers, figi, progress=progress)
+    recover_stale_runs(repo, paths)
+    try:
+        return build_context(paths, repo, salt, raw_fetch, http, progress)
+    except ConfigError as e:
+        typer.echo(f"config error: {e}", err=True)
+        raise typer.Exit(2) from e
 
 
 _factory = make_context  # tests replace this
@@ -451,6 +375,17 @@ def sync_cmd(
     )
     typer.echo(f"report: {report['report_file']}")
     raise typer.Exit(1 if any(f["status"] == "failed" for f in report["files"]) else 0)
+
+
+@app.command("engine")
+def engine_cmd(
+    port: int = typer.Option(None, "--port", help="Default 8502 ($PORTFOLIO_ENGINE_PORT)"),
+    data_dir: Path = DataDir,
+):
+    """Run the engine: the one process that owns the data. It listens on 127.0.0.1 only."""
+    from .engine.server import serve
+
+    raise typer.Exit(serve(DataPaths.for_root(data_dir), port=port))
 
 
 bundle_app = typer.Typer(help="Bundled lookups", no_args_is_help=True)
