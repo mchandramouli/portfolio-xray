@@ -15,7 +15,7 @@ import typer
 
 from . import review as review_mod
 from . import snapshots
-from .accounts import ACCOUNT_TYPES, Accounts, KeychainSalt, SaltStore
+from .accounts import ACCOUNT_TYPES, Accounts, SaltStore
 from .classify.precedence import Classifier
 from .config import ConfigError, load_config, load_overrides
 from .db.repo import Repo
@@ -23,6 +23,7 @@ from .importer import import_file
 from .models import from_cents
 from .providers.cache import CachedProvider
 from .providers.yfinance_provider import YFinanceProvider
+from .secrets import SecretStore
 
 app = typer.Typer(help="Portfolio X-Ray", no_args_is_help=True, add_completion=False)
 accounts_app = typer.Typer(help="Manage accounts", no_args_is_help=True)
@@ -57,7 +58,7 @@ def make_context(
     progress=None,
 ) -> Context:
     """Wire the app. Tests pass a fixed salt and a recorded fetcher; real use gets the
-    keychain salt and live yfinance (tickers only)."""
+    secret store's salt and live yfinance (tickers only)."""
     root = Path(data_dir or "data")
     if raw_fetch is None and os.environ.get(FIXTURE_ENV):
         raw_fetch = json.loads(Path(os.environ[FIXTURE_ENV]).read_text()).get
@@ -75,7 +76,7 @@ def make_context(
     classifier.progress = progress
     if lookthrough_on(config):
         wire_lookthrough(classifier, repo, config, http, progress)
-    return Context(repo, Accounts(repo, salt or KeychainSalt(), config), classifier, root)
+    return Context(repo, Accounts(repo, salt or SecretStore(root), config), classifier, root)
 
 
 def progress_for_cli(stage: str, done: int, total: int) -> None:

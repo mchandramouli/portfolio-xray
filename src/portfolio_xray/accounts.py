@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-import secrets
 from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Protocol
@@ -12,28 +11,12 @@ from .config import Config
 from .db.repo import Repo
 from .models import Statement, last_four
 
-KEYCHAIN_SERVICE = "portfolio-xray"
-KEYCHAIN_USER = "account-salt"
 ACCOUNT_TYPES = ("taxable", "IRA", "Roth", "401k", "HSA")
 UNKNOWN_TYPE = "Unknown type"
 
 
 class SaltStore(Protocol):
     def get_salt(self) -> str: ...
-
-
-class KeychainSalt:
-    """The salt lives in the OS keychain, created on first use. If it is lost, files stop
-    matching existing accounts and must be re-linked by hand."""
-
-    def get_salt(self) -> str:
-        import keyring
-
-        salt = keyring.get_password(KEYCHAIN_SERVICE, KEYCHAIN_USER)
-        if not salt:
-            salt = secrets.token_hex(32)
-            keyring.set_password(KEYCHAIN_SERVICE, KEYCHAIN_USER, salt)
-        return salt
 
 
 class FixedSalt:
