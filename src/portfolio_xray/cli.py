@@ -21,6 +21,7 @@ from .config import ConfigError, load_config, load_overrides
 from .db.repo import Repo
 from .importer import import_file
 from .models import from_cents
+from .paths import DataPaths
 from .providers.cache import CachedProvider
 from .providers.yfinance_provider import YFinanceProvider
 from .secrets import SecretStore
@@ -44,6 +45,7 @@ class Context:
     accounts: Accounts
     classifier: Classifier
     data_dir: Path
+    paths: DataPaths | None = None
 
 
 def _fmt(cents: int) -> str:
@@ -59,7 +61,9 @@ def make_context(
 ) -> Context:
     """Wire the app. Tests pass a fixed salt and a recorded fetcher; real use gets the
     secret store's salt and live yfinance (tickers only)."""
-    root = Path(data_dir or "data")
+    paths = DataPaths.for_root(data_dir)
+    paths.ensure()
+    root = paths.root
     if raw_fetch is None and os.environ.get(FIXTURE_ENV):
         raw_fetch = json.loads(Path(os.environ[FIXTURE_ENV]).read_text()).get
     try:
@@ -81,7 +85,7 @@ def make_context(
             key = SecretStore(root).openfigi_key()
         key = key or os.environ.get("OPENFIGI_API_KEY", "").strip() or None
         wire_lookthrough(classifier, repo, config, http, progress, figi_key=key)
-    return Context(repo, Accounts(repo, salt or SecretStore(root), config), classifier, root)
+    return Context(repo, Accounts(repo, salt or SecretStore(root), config), classifier, root, paths)
 
 
 def progress_for_cli(stage: str, done: int, total: int) -> None:

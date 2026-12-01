@@ -70,6 +70,8 @@ portfolio-xray/
     importer.py                # the one import path: detect, parse, snapshot, classify, build
     classifying.py             # save an override, then reclassify current snapshots in place
     secrets.py                 # salt and API keys: OS keychain, else an owner-only file (Phase 3)
+    paths.py                   # data folder layout, inbox override, create-if-missing (Phase 3)
+    settings.py                # run-time settings the app writes: SEC contact, OpenFIGI key (Phase 3)
     sync.py                    # one-shot orchestration, run report (Phase 3)
     cli.py
     ui/
