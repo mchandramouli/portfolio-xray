@@ -86,6 +86,32 @@ class Engine:
             "recovered": self.recovered,
         }
 
+    # --- reads (a read connection per thread; never waits for a writer) -----------------
+    def read(self):
+        if not self.ready or self.db is None:
+            raise NotReady("The engine is starting.")
+        return self.db.reader()
+
+    def inbox(self) -> list[dict]:
+        """The files waiting in the inbox: name, size and detected brokerage. Reads and hashes
+        the folder; changes nothing. A clear path never leaves the engine."""
+        from ..progress import mask_name
+        from ..sync import scan_inbox
+
+        return [
+            {"name": mask_name(f.name), "size_bytes": f.size, "source_id": f.source_id}
+            for f in scan_inbox(self.paths)
+        ]
+
+    def thresholds(self) -> tuple[int, int]:
+        from ..config import ConfigError, load_config
+
+        try:
+            cfg = load_config(self.paths.config_file)
+        except ConfigError:
+            cfg = load_config(None)
+        return cfg.stale_account_days, cfg.mixed_dates_days
+
     def inbox_label(self) -> str:
         import os
 
