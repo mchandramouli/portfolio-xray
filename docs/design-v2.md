@@ -88,6 +88,21 @@ Reviewed 2026-12-01. The Phase 3a deviations in [deviations.md](deviations.md) a
 | File permissions | The data folder is owner-only: folder 0700, database, reports and logs 0600 |
 | Stale refresh | A cache row with no fetch date is not stale. A first run refreshes nothing |
 
+### Changes after the Phase 3b review
+Reviewed 2026-12-01. Phase 3b passed. One deviation is replaced: the data does not move to a Docker volume. The app becomes one engine service and a web app that calls it (Phase 3c).
+
+| Area | Change |
+|---|---|
+| Processes | One long-running **engine** owns the database, the data folder and all processing. The **web app** never opens the database or the data folder; it calls the engine's local API. Both run in one container |
+| Sync | Runs inside the engine as a background job, not as a separate process. "Nothing stays running" no longer holds: the engine runs while the app is up |
+| Data folder | A host folder the user can see, as first designed. Safe because one process opens the database |
+| Progress | Kept in the engine's memory and served by the API. The progress tables are removed |
+| Stop and recovery | The engine receives the stop signal and ends the run itself. Anything left by a kill is cleared once, when the engine starts |
+| Backup | The engine keeps a copy of the database after each finished run. A full backup is a copy of the data folder |
+| Discarded statement | Discarding a held statement lets the same file be imported again |
+
+Why: the app ran as two processes writing one SQLite file, and a folder shared from a Mac into Docker does not enforce file locks between processes. Both got the lock and one run lost a file. A spike on 2026-12-01 showed that one process on such a folder survives being killed (see [review-notes.md](review-notes.md)).
+
 Product direction, stated by the user on 2026-11-30: anyone can download the app and run it locally as a container pointed at the folder where they drop new statements; brokerages are added over time; it later becomes an interactive agent.
 
 ## Goal
@@ -128,6 +143,16 @@ Triggers: CLI · UI button · scheduler · folder trigger · agent
                       │
                       ▼
                  Run report (what changed, what needs review)
+```
+
+Processes (from Phase 3c):
+```
+Browser ──► Web app (Streamlit; never opens the database or data folder)
+                 │  local HTTP API
+                 ▼
+            Engine (one process) ──► database, config, secrets, inbox, lookups
+                 ▲
+            CLI commands
 ```
 
 ## Ingestion
@@ -420,7 +445,7 @@ Invariant: rows for a position sum exactly to its market value.
 ## Sync, triggers and agent
 
 ### One-shot sync
-`portfolio sync` runs once and exits. Nothing stays running.
+A sync runs once over the inbox and ends. From Phase 3c it runs inside the engine: `portfolio sync` and the "Start Processing" button both ask the engine to run it.
 
 | Step | Action |
 |---|---|
@@ -471,13 +496,35 @@ A file is rejected only when it can't be read at all. An unknown security never 
 | On file drop | OS-level folder trigger (launchd `WatchPaths`, systemd path unit) that starts `sync` on demand |
 | Agent | An agent session or skill that calls `sync` and handles the review queue |
 
+### Engine service
+One process owns everything that touches the data. Everything else is a client.
+
+| Item | Rule |
+|---|---|
+| Owner | The engine is the only process that opens the database, the config, the secrets and the statements folders |
+| One at a time | The engine takes its port before it opens the database, so a second engine cannot start on the same machine or container |
+| API | Local HTTP with JSON. Money is integer cents. It never returns a clear account number, the SEC contact or an API key; for those two it says only whether one is set |
+| Reach | The engine listens on `127.0.0.1` only, in a Python install and inside the container. Its port is never published |
+| Browser safety | The engine refuses a request that lacks its client header or names another host, so a web page open in the browser cannot call it |
+| Sync | One background job inside the engine. A second start while one runs returns the running one and starts nothing |
+| Reads during a sync | Served from the database at once. A snapshot being built is never visible |
+| Writes during a sync | A save from the page (an account type, a held statement) waits its turn for a moment and succeeds. Writes never overlap; the engine enforces this itself and does not rely on file locks |
+| Progress | Held in memory: per file a status, step and done/total; the slow step's count and estimate; the last activity lines. Lost on restart, which is fine: the inbox is listed again |
+| Stop | On a stop signal the engine stops the run at the next position, marks it interrupted, discards the snapshot being built and exits within the grace period |
+| Start | Marks any run still recorded as running as interrupted and deletes every snapshot still being built. This is the only recovery |
+| Backup | After each finished run the engine writes a copy of the database to `backups/` and keeps the last three |
+| CLI | A command that needs the data calls the engine if one is running; if none is, it acts as the engine for the length of the command |
+| Web app | Reads and writes only through the API. It imports no database, sync or classification code |
+| Agent, MCP | Later phases use the same API |
+
 ### Running as a container
 The app is distributed as a container image so that anyone can run it without installing Python.
 
 | Item | Rule |
 |---|---|
 | Statements folder | The user mounts one folder. New statements go in its `inbox/`. Processed and failed files are moved to sibling folders |
-| Data folder | The database, config and overrides live in a second mounted folder, so they survive a new image version |
+| Data folder | The database, config and overrides live in a second mounted folder on the host, so they survive a new image version and the user can see and copy them. Only the engine process opens it |
+| Processes | One container running two processes: the engine and the web app, started and watched by `portfolio start`, the same command a Python install uses. It passes a stop signal to the engine first and waits for it; if either process ends, the container stops. Only the web app's port is published. Splitting into two containers later needs no code change, because the web app only knows the engine's address |
 | Start | One command starts the container. The web app is available at once. Nothing is processed until the user asks: the page lists the files waiting in the inbox and offers a "Start Processing" button. `portfolio sync` does the same from the command line. Nothing watches the folder |
 | Network | The app listens on the local machine only. Outbound calls go to the data sources, with tickers and security identifiers only |
 | Secrets | A container has no OS keychain. The account salt and any API key are stored in a file in the data folder, readable only by the owner. On a desktop install the OS keychain is still used when present |
@@ -489,7 +536,7 @@ The app is distributed as a container image so that anyone can run it without in
 | Updates | Before beta there are no database upgrades: after a schema change the database is deleted and the statements are re-imported. From beta on, the database upgrades itself when a newer image starts |
 
 - The Python install and the container run the same code. The container only sets the folder paths.
-- The agent, when added, runs inside the same container and is off by default.
+- The agent, when added, calls the engine's API and is off by default.
 
 ### Progress in the web app
 The user must always be able to see that the app is working. A terminal is not available in a container, so progress is shown in the web app.
@@ -499,10 +546,10 @@ The user must always be able to see that the app is working. A terminal is not a
 - **Processing runs in the background,** as one sync started by that button. Only one sync runs at a time, and the button is disabled while it runs.
 - **Per-file progress bar:** every file in the run has its own bar, filled as that file is processed, with a status: waiting, reading, looking up funds, classifying, done, held for review, or failed. Files are processed one after another, so the bars fill in turn. A file's bar counts positions, so it stands still during a long fund lookup; the activity zone then shows that step's own count and estimate.
 - **Activity zone:** a display area below the bars says what is being done right now, in plain text, e.g. "Looking up ticker XYZ...", "Fetching holdings for VXUS...", "Looking up 1,240 securities (about 5 minutes left)". It updates as each step starts and keeps the last few lines visible, so the user can see the app is working. Slow steps show a count and an estimate.
-- **How it is carried:** the sync runs as a separate process and writes its progress to the database as it goes. The web app reads it on a short timer. The web app itself still does no fetching and no processing.
+- **How it is carried:** the sync runs inside the engine, which keeps its progress in memory. The web app asks the engine for it on a short timer. The web app itself does no fetching, no processing and has no database.
 - **Review items in the web app:** naming an account, setting its type, confirming a held snapshot and entering the SEC contact are all done in the web app. A container user has no command line.
 - **When it finishes:** the views refresh and a summary shows what changed and what needs review. A failed file shows its reason and does not stop the others.
-- **If the container stops mid-run:** on the next start the unfinished files are listed again as waiting, and the user presses "Start Processing" to continue. Finished lookups are already cached. A container stop may not reach the sync process, so the stopped run is detected and cleared on the next start, not at the stop. The portfolio views are unaffected in between, because a snapshot still being built is never visible.
+- **If the container stops mid-run:** the engine ends the run as interrupted and discards the snapshot being built. If it was killed instead, the next start does the same. Either way the unfinished files are listed again as waiting, the portfolio views are as they were before the run, and finished lookups are already cached.
 
 ### Agent layer (later phase, optional)
 The pipeline stays deterministic. The agent only handles what the pipeline can't, and proposes rather than applies.

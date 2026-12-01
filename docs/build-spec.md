@@ -73,12 +73,21 @@ portfolio-xray/
     paths.py                   # data folder layout, inbox override, create-if-missing (Phase 3)
     settings.py                # run-time settings the app writes: SEC contact, OpenFIGI key (Phase 3)
     sync.py                    # one-shot orchestration, run report (Phase 3)
-    progress.py                # DbSink: writes per-file progress and activity lines (Phase 3)
-    background.py  synclock.py # start a sync in the background; one at a time; stale-lock recovery (Phase 3)
+    progress.py                # progress kept in memory by the engine; plain-text sink for the CLI (Phase 3c)
+    actions.py                 # what a user may change: settings, account name and type, held statements (Phase 3)
+    bundle.py                  # export and seed the bundled lookups (Phase 3)
+    engine/                    # the one process that owns the data (Phase 3c)
+      app.py                   # API routes; create_app(make_ctx) so tests inject an offline context
+      db.py                    # connections for one process: reads at any time, one write at a time
+      jobs.py                  # the sync job: start, one at a time, stop, in-memory progress
+      queries.py               # read-only SQL behind the read endpoints (moved from ui/queries.py)
+      server.py                # bind the port, then open the database; startup recovery; stop signal
+      client.py                # the only way the web app and the CLI reach the engine
+    (removed in 3c: background.py, synclock.py)
     cli.py
     ui/
       app.py
-      queries.py               # read-only queries used by the UI
+      frames.py                # data-frame shaping for the views; no SQL, no database
       views/
   tests/
     fixtures/
@@ -93,6 +102,14 @@ portfolio-xray/
 - `ui/` reads through `ui/queries.py` only and never writes, except to trigger an import/sync and resolve review items.
 - All SQL is in `db/repo.py` and `ui/queries.py`. The migration runner (`db/migrate.py`) is the one exception.
 - The UI opens the database read-only and contains no SQL. Its only writes go through `importer.py`, `review.py` and `classifying.py`. The Classify screen's Save button calls `classifying.py`, which writes the overrides file and rebuilds the affected exposure rows through `db/repo.py`, on its own short-lived writable connection. `portfolio classify set` calls the same function.
+
+### Engine and web app (Phase 3c)
+These replace the two UI rules above.
+- Only `engine/` and `cli.py` build a context or open the database. `engine/server.py` binds the port first, then opens it.
+- `ui/` imports `engine/client.py`, `models.py` and its own modules, and nothing else from the package: no `db`, `sqlite3`, `sync`, `importer`, `classifying`, `actions`, `secrets`, `config` or `paths`. A test checks the imports.
+- All SQL is in `db/repo.py` and `engine/queries.py`.
+- Writes in the engine never overlap: `engine/db.py` lets one write transaction run at a time, by a lock in the process. SQLite's file locks are not relied on.
+- The engine's listening socket is the only inbound network surface besides the web app's page.
 
 ## Network rules
 | Host | Headers | Limit |
@@ -429,6 +446,34 @@ Columns used in the ETFs section: Description, Symbol, Last Price ($), Market Va
 
 ### Symbol normalization
 Brokers and data providers write some symbols differently (`BRKB` at Wealthscape, `BRK.B` at Wealthfront, `BRK/B` at OpenFIGI, `BRK-B` at Yahoo). The same security held at two brokers must resolve to one `security_id`. `Position.symbol` keeps the broker's form. Each provider maps it to its own form through one function, backed by a small alias table that the user can extend in `overrides.yaml`.
+
+## Engine API (Phase 3c)
+Local HTTP, JSON. Default address `127.0.0.1:8502`; `PORTFOLIO_ENGINE_URL` tells a client where it is.
+
+| Rule | Detail |
+|---|---|
+| Money | Integer cents |
+| Never returned | A clear account number, the SEC contact, an API key. `GET /state` says only whether each is set |
+| Errors | A plain sentence with no values in it, and a status code. Never a stack trace |
+| Client header | Every request carries `X-Portfolio-Client`. Without it, or with a `Host` that is not the engine's own, the answer is 403 |
+| File names | Long digit runs masked, as in progress text |
+
+| Group | Endpoints |
+|---|---|
+| Health and state | `GET /health`; `GET /state` (contact set, key set, counts, the inbox folder as the user knows it) |
+| Processing | `GET /inbox`; `POST /sync` (returns `run_id`, `started`); `GET /sync` (the running or latest run: status, files, stage, estimate, activity, reason, summary) |
+| Portfolio reads | Exposure rows with filters, filter choices, coverage, look-through coverage, overlap inputs, warnings. One endpoint per data set the page needs |
+| Review reads | Accounts for editing, files that need a name, open review items, unclassified holdings |
+| Writes | SEC contact, OpenFIGI key (save, clear), account name and type, name a waiting file, confirm or discard a held statement, dismiss an item, save a classification |
+| Maintenance | `POST /backup`, `POST /rebuild` |
+
+The builder fills in the exact paths in task 3.17 and 3.18 and lists them here.
+
+Schema changes in 3c, edited in place: `sync_files` and `sync_activity` are removed; `sync_runs` keeps `run_id`, `started_at`, `finished_at`, `status` and `report` and loses `pid`, `heartbeat_at`, `stage`, `stage_done`, `stage_total` and `eta_seconds`. The journal stays WAL.
+
+Environment: `PORTFOLIO_ENGINE_URL`, `PORTFOLIO_ENGINE_PORT`, `PORTFOLIO_INBOX_LABEL` (the inbox path to show the user; the container sets it to the host folder). `PORTFOLIO_SYNC_COMMAND` is removed.
+
+CLI: `portfolio engine` starts the engine; `portfolio ui` starts the web app; `portfolio start` starts both and is what the container runs: it starts the engine, waits for `/health`, starts the web app, passes a stop signal to the engine and waits for it to finish, and exits if either process ends. Commands that need the data call a running engine, or act as the engine for the length of the command.
 
 ## Config files (`data/config/`)
 | File | Content |
