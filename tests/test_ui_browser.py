@@ -6,9 +6,6 @@ rows are clicked by position. Skipped when no Chromium is installed.
 
 import glob
 import re
-import socket
-import subprocess
-import sys
 import time
 from pathlib import Path
 
@@ -43,47 +40,25 @@ RAW = {
 }  # fmt: skip
 
 
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
-
-
 @pytest.fixture(scope="module")
 def app_url(tmp_path_factory):
+    import json
+
+    from browser_helpers import stack
     from portfolio_xray import cli
     from portfolio_xray.accounts import FixedSalt
     from portfolio_xray.importer import import_file
 
     data = tmp_path_factory.mktemp("uidata")
-    f = data / "in.csv"
+    f = data.parent / "in.csv"
     f.write_text(HEADER + ROWS)
-    ctx = cli.make_context(data, FixedSalt("t"), RAW.get)
+    ctx = cli.make_context(data, FixedSalt("t"), RAW.get)  # built offline, before any engine runs
     assert import_file(ctx.repo, ctx.accounts, ctx.classifier, f).status == "imported"
     ctx.repo.close()
-
-    port = free_port()
-    app = Path(__file__).parent.parent / "src/portfolio_xray/ui/app.py"
-    proc = subprocess.Popen(
-        [sys.executable, "-m", "streamlit", "run", str(app), "--server.headless", "true",
-         "--server.port", str(port), "--browser.gatherUsageStats", "false"],
-        env={**__import__("os").environ, "PORTFOLIO_DATA_DIR": str(data)},
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )  # fmt: skip
-    url = f"http://127.0.0.1:{port}"
-    try:
-        for _ in range(60):
-            try:
-                socket.create_connection(("127.0.0.1", port), timeout=0.5).close()
-                break
-            except OSError:
-                time.sleep(0.5)
-        else:
-            pytest.fail("streamlit did not start")
-        yield url
-    finally:
-        proc.terminate()
-        proc.wait(timeout=10)
+    answers = data.parent / "answers.json"
+    answers.write_text(json.dumps(RAW))
+    with stack(data, fixture=answers) as st:
+        yield st.url
 
 
 def level(page) -> str:

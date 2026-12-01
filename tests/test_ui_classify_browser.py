@@ -5,16 +5,13 @@ Runs the real Streamlit app against a fixture database. Skipped when no Chromium
 """
 
 import json
-import socket
-import subprocess
-import sys
 import time
 from pathlib import Path
 
 import pytest
 import yaml
 
-from test_ui_browser import RAW, SHELLS, free_port, playwright_sync
+from test_ui_browser import RAW, SHELLS, playwright_sync
 
 pytestmark = pytest.mark.skipif(not SHELLS, reason="no Chromium installed for Playwright")
 
@@ -32,79 +29,46 @@ RECORDED = json.loads((Path(__file__).parent / "fixtures/yfinance/holdings.json"
 
 
 def write(path: Path, d: str) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(HEADER + ROWS.format(d=d))
     return path
 
 
 @pytest.fixture
 def env(tmp_path):
-    from portfolio_xray import cli
-    from portfolio_xray.accounts import FixedSalt
-    from portfolio_xray.importer import import_file
+    from browser_helpers import stack
 
     cfg = tmp_path / "config"
     cfg.mkdir()
     (cfg / "overrides.yaml").write_text(yaml.safe_dump({"overrides": [HAND]}))
-    answers = tmp_path / "answers.json"  # the app answers provider lookups from this file
+    answers = tmp_path / "answers.json"  # the engine answers provider lookups from this file
     answers.write_text(json.dumps({**RECORDED, **RAW}))
-    ctx = cli.make_context(tmp_path, FixedSalt("t"), json.loads(answers.read_text()).get)
-    first = write(tmp_path / "a.csv", "2026-11-20")
-    assert import_file(ctx.repo, ctx.accounts, ctx.classifier, first).status == "imported"
-    ctx.repo.close()
-
-    eport, port = free_port(), free_port()
-    engine = subprocess.Popen(
-        [sys.executable, "-m", "portfolio_xray.cli", "engine", "--data-dir", str(tmp_path),
-         "--port", str(eport)],
-        env={**__import__("os").environ, "PORTFOLIO_PROVIDER_FIXTURE": str(answers),
-             "PORTFOLIO_NO_KEYCHAIN": "1", "PORTFOLIO_BUNDLE": str(tmp_path / "none.gz")},
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )  # fmt: skip
-    from portfolio_xray.engine.client import EngineClient
-
-    for _ in range(100):
-        if EngineClient(f"http://127.0.0.1:{eport}").is_up():
-            break
-        time.sleep(0.2)
-    app = Path(__file__).parent.parent / "src/portfolio_xray/ui/app.py"
-    proc = subprocess.Popen(
-        [sys.executable, "-m", "streamlit", "run", str(app), "--server.headless", "true",
-         "--server.port", str(port), "--browser.gatherUsageStats", "false"],
-        env={
-            **__import__("os").environ,
-            "PORTFOLIO_DATA_DIR": str(tmp_path),
-            "PORTFOLIO_PROVIDER_FIXTURE": str(answers),
-            "PORTFOLIO_ENGINE_URL": f"http://127.0.0.1:{eport}",
-        },
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )  # fmt: skip
-    try:
-        for _ in range(60):
-            try:
-                socket.create_connection(("127.0.0.1", port), timeout=0.5).close()
-                break
-            except OSError:
-                time.sleep(0.5)
-        else:
-            pytest.fail("streamlit did not start")
-        yield tmp_path, f"http://127.0.0.1:{port}"
-    finally:
-        proc.terminate()
-        proc.wait(timeout=10)
-        engine.terminate()
-        engine.wait(timeout=30)
+    with stack(tmp_path, fixture=answers) as st:
+        write(tmp_path / "inbox" / "a.csv", "2026-11-20")  # dropped in the inbox, like a user
+        st.client.post("/sync")
+        assert wait_run(st)["status"] == "done"
+        yield tmp_path, st.url, st
 
 
-def unclassified_dollars(data) -> int:
-    from portfolio_xray.ui import queries as q
+def unclassified_dollars(st) -> int:
+    rows = st.client.get("/exposures")
+    cols = rows["columns"]
+    m, v = cols.index("method"), cols.index("value_cents")
+    return sum(r[v] for r in rows["rows"] if r[m] == "unclassified")
 
-    conn = q.connect_readonly(data / "portfolio.db")
-    return int(q.load_exposures(conn).query("method == 'unclassified'")["value_cents"].sum())
+
+def wait_run(st, timeout=60):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        if st.client.get("/sync")["status"] in ("done", "failed", "interrupted"):
+            return st.client.get("/sync")
+        time.sleep(0.1)
+    raise AssertionError("the run did not finish")
 
 
 def test_classify_screen_end_to_end(env):
-    data, url = env
-    assert unclassified_dollars(data) == 200000
+    data, url, st = env
+    assert unclassified_dollars(st) == 200000
     with playwright_sync.sync_playwright() as p:
         b = p.chromium.launch(executable_path=SHELLS[-1])
         page = b.new_page(viewport={"width": 1400, "height": 1000})
@@ -120,7 +84,7 @@ def test_classify_screen_end_to_end(env):
         page.get_by_text("Nothing is Unclassified.").wait_for(timeout=10000)
         b.close()
 
-    assert unclassified_dollars(data) == 0  # left Unclassified at once, no re-import
+    assert unclassified_dollars(st) == 0  # left Unclassified at once, no re-import
     saved = yaml.safe_load((data / "config" / "overrides.yaml").read_text())["overrides"]
     assert HAND in saved  # the hand-written entry survived
     assert {
@@ -129,13 +93,8 @@ def test_classify_screen_end_to_end(env):
         "status": "confirmed",
     } in saved
 
-    # a later statement: the entry applies, nothing is Unclassified
-    from portfolio_xray import cli
-    from portfolio_xray.accounts import FixedSalt
-    from portfolio_xray.importer import import_file
-
-    ctx = cli.make_context(data, FixedSalt("t"), {**RECORDED, **RAW}.get)  # the engine has stopped
-    later = write(data / "b.csv", "2026-12-20")
-    assert import_file(ctx.repo, ctx.accounts, ctx.classifier, later).status == "imported"
-    ctx.repo.close()
-    assert unclassified_dollars(data) == 0
+    # a later statement, processed by the same running engine with no restart: the entry applies
+    write(data / "inbox" / "b.csv", "2026-12-20")
+    st.client.post("/sync")
+    assert wait_run(st)["status"] == "done"
+    assert unclassified_dollars(st) == 0
