@@ -454,3 +454,42 @@ All in `deviations.md` under Phase 3a: Top names rule and "US" label (3.1); `imp
 - Start with `background.start_processing(paths)`; it returns `(run_id, started)` at once. Poll the three tables above; call `background.active_run(repo, paths)` to learn if a run is live (it clears a stale one).
 - The web app opens the database read-only for reads. `start_processing` and settings writes use their own short connections.
 - The child is `python -m portfolio_xray.cli sync --run-id N`; its text output goes to `reports/sync-run-N.log`.
+
+
+# Phase 3 summary (review fixes, web app, bundle, container, guide)
+Built 2026-12-01 in one session, tasks 3.7b to 3.14, one commit each. Stopped at the review point.
+
+## What was built
+- **3.7b** Snapshots are `building` until complete. `finalize_snapshot` removes the snapshot it replaces and sets the final status in one transaction. Every reader, the drop guard and `rebuild` ignore `building`; recovery deletes them. Schema edited in place.
+- **3.7c** A held file moves to `processed/`; a file needing an account name stays in the inbox with one open item. Progress text and the child's log hold no amounts (a `scrub` guard on every write; the reason is a fixed sentence). Added `no_account_number.csv`.
+- **3.7d** `SecretStore.delete` clears keychain and file. Placeholder rows are not stale. "Looking up ticker" for stocks, "fund" only once known. Schema comment fixed.
+- **3.8** Processing view (`ui/views/processing.py`): waiting files with brokerage and size, Start Processing, a bar per file, an activity zone with step count and estimate, a summary when the run ends. Reads the newest run only; a failed start shows a plain reason.
+- **3.9** Setup panel for the SEC contact, account name and type, held snapshots, dismiss, naming a file, OpenFIGI key. All writes go through `actions.py`.
+- **3.10** `portfolio bundle export`; bundle of the seven lookup tables (6.0 MB gz) shipped in the package; an empty database is seeded on first start.
+- **3.11** Four samples on the shipped bundle in replay mode: totals match, every position reconciles, no network.
+- **3.12** `Dockerfile`, `compose.yaml`, `start.sh`. Non-root (uid from `start.sh`), read-only root, `cap_drop ALL`, published on 127.0.0.1 only. Data folder 0700, database, reports and logs 0600, set by the app.
+- **3.13** `docs/user-guide.md`.
+
+## Results
+- **Tests:** 665 pass (606 at the end of 3a, so 59 new), `ruff` clean. All offline. Browser tests (Chromium) cover the processing view, first run and review items.
+- **First run with the bundle (offline, replay):** 4 files, 1.7 s; **0 provider calls, 0 OpenFIGI requests, 0 filing downloads, 1 SEC request** (the filing feed of one money-market child fund the recording has no filing for). In the container through the page: 6.7 s and 8.2 s for the four files. The Phase 2 cold start was 82 minutes and 1,087 requests.
+- **Fund look-through share:** 95.6% of dollars in funds that can be looked through (3.11); stricter than the 97.5% of Phase 2, which counted any look-through row.
+- **Image size:** 1.06 GB (python:3.12-slim, pandas, streamlit, plotly, yfinance and their dependencies).
+- **Container, by hand:** built and run on Docker Desktop 4.40 (macOS 15.8.1). Page opened, contact set, four samples dropped, Start Processing, bars and summary seen, all four files `done`, totals $10,982,628.03. Stop and start kept the data. `docker stop` mid-run left the run `running` and one `building` snapshot; the next start marked it `interrupted`, removed the snapshot, listed both files as waiting, kept the view unchanged and a new run finished. The files in `statements/` and the data are owned by the user who started it.
+- **Image contents:** 20,148 files across the layers scanned for the real SEC contact and its local part: none. No statement file in the image. No `data/` or `docs/` or `tests/`. The bundle holds lookup tables only (no `@`, no account hash, no contact).
+
+## Deviations
+Phase 3b in `deviations.md`. The one that matters most: **the data lives in a Docker named volume, not a mounted host folder.** On Docker Desktop for Mac a bind-mounted folder does not enforce file locks, SQLite's write lock included. This was found by the first run, which lost a file to a foreign-key error when the web app and the sync collided. `start.sh --data-folder` keeps the bind mount for Linux. The app now tests whether locks are enforced and warns when they are not.
+
+Also: the page reruns itself once when a run ends (a click in that instant can be lost); `PORTFOLIO_SYNC_COMMAND` and `PORTFOLIO_NO_KEYCHAIN` are test and container switches; `CachedProvider.fund` answers "not a fund" from a fresh stock row.
+
+## Could not verify
+- **A live run.** No live call was made. The container run used a dead proxy (all outbound calls refused), so the one SEC request and the provider were never exercised live; first-run time with real network is not measured. The bundle's data is the Phase 2 recording from 30 November, so its entries pass 30 days on 30 December and are fetched again.
+- **Linux and Windows.** The container was run on macOS only. User ids, `fakeowner` mounts and `--data-folder` on Linux are untested; Windows has no `fcntl` (heartbeat fallback only).
+- **Docker Desktop's other file-sharing modes.** The lock failure was seen on this install's bind mount (type `fakeowner`). Whether a different sharing mode enforces locks was not tried.
+- **A first-time user.** The guide was written from what was run, and its backup and restore commands were run. Nobody followed it from nothing.
+- **Layout of the page on a phone or a narrow window**, and the look of the Classify tab inside the new page.
+- **The held-file path through the container.** Held and needs-a-name files were tested outside Docker.
+- **Provider terms.** Whether Yahoo's per-stock data may be redistributed in the bundle (carried over from Phase 2).
+- **Estimates at scale.** The activity estimate was tested with a stubbed 1,240-item step, not a real one.
+- **Image size.** 1.06 GB was not reduced.
