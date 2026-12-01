@@ -1,0 +1,38 @@
+"""Request bodies for the write endpoints. Extra fields are refused."""
+
+from __future__ import annotations
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class _Body(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ContactBody(_Body):
+    contact: str = Field(max_length=300)
+
+
+class KeyBody(_Body):
+    key: str = Field(max_length=200)
+
+
+class AccountName(_Body):
+    name: str = Field(max_length=200)
+
+
+class AccountType(_Body):
+    account_type: str = Field(max_length=40)
+
+
+class FileName(_Body):
+    name: str = Field(max_length=200)
+
+
+class ClassifyBody(_Body):
+    symbol: str | None = Field(default=None, max_length=40)
+    cusip: str | None = Field(default=None, max_length=20)
+    description: str | None = Field(default=None, max_length=300)
+    proxy: str | None = Field(default=None, max_length=20)
+    rows: list[dict] | None = None
+    status: str = "confirmed"

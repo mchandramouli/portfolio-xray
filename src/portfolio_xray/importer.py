@@ -137,6 +137,8 @@ def import_file(
         report.detail = f"{waiting} account(s) need a name (use --account-name)"
     else:
         repo.upsert_import_file(digest, name, cls.id, "processed", None)
+        if account_name:  # the file needed a name and has one: its open item is done
+            repo.close_unnamed_items_for(cls.institution.lower(), cls.id)
     accounts.find_identical_positions()
     return report
 

@@ -148,8 +148,14 @@ def reject_held(repo: Repo, snapshot_id: int) -> None:
     snap = repo.get_snapshot(snapshot_id)
     if not snap or snap["status"] != "held":
         raise LookupError(f"snapshot {snapshot_id} is not held")
+    file_hash = snap["file_hash"]
     repo.delete_snapshot(snapshot_id)
     _close_drop_items(repo, snapshot_id, "dismissed")
+    if file_hash:
+        # The file's import record says "processed", so dropping the same file again would be
+        # skipped. A discarded statement is a statement the user did not accept: forget the
+        # record (only when no other snapshot came from the same file).
+        repo.forget_import_if_unused(file_hash)
 
 
 def _close_drop_items(repo: Repo, snapshot_id: int, status: str) -> None:

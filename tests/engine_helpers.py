@@ -93,7 +93,7 @@ def pace_context(pace: Pace):
     """A context factory whose classifier calls `pace` once per position."""
 
     def make(p, repo):
-        ctx = build_context(p, repo, FixedSalt("s"), RECORDED.get)
+        ctx = build_context(p, repo, FixedSalt("s"), RECORDED.get, http=NoNetwork(p.root / ".none"))
         real = ctx.classifier.classify_position
 
         def slow(*a, **k):
@@ -108,9 +108,10 @@ def pace_context(pace: Pace):
 
 def make_app(tmp_path, fetch=None, make_ctx=None, **kw):
     paths = DataPaths.for_root(tmp_path / "data")
+    offline = NoNetwork(tmp_path / "no-recordings")  # a saved contact must still reach nothing
 
     def ctx(p, repo):
-        return build_context(p, repo, FixedSalt("s"), fetch or RECORDED.get)
+        return build_context(p, repo, FixedSalt("s"), fetch or RECORDED.get, http=offline)
 
     return paths, create_app(paths, make_ctx or ctx, **kw)
 
