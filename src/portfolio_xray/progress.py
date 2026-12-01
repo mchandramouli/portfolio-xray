@@ -27,11 +27,17 @@ MIN_WRITE_GAP = 0.4  # seconds between routine writes
 HEARTBEAT_EVERY = 1.0  # also the longest a throttled update waits while the engine is busy
 SLOW_MIN_TOTAL = 20  # a step shows an estimate only when it has this many items
 _LONG_DIGITS = re.compile(r"\d{7,}")
+_AMOUNT = re.compile(r"[$]?\d[\d,]*\.\d+")
 
 
 def mask_name(name: str) -> str:
     """Hide all but the last four digits of any run of 7 or more digits (account numbers)."""
     return _LONG_DIGITS.sub(lambda m: "•" * (len(m.group()) - 4) + m.group()[-4:], name)
+
+
+def scrub(text: str) -> str:
+    """Remove anything shaped like an amount (digits, a point, digits) from progress text."""
+    return _AMOUNT.sub("[amount]", text)
 
 
 def _now() -> str:
@@ -126,7 +132,7 @@ class DbSink:
             row = self._files.get(name)
             if row is None:
                 return
-            row.update(status=status, step=None, detail=(detail or None) and detail[:300])
+            row.update(status=status, step=None, detail=(detail or None) and scrub(detail)[:300])
             if status == "done" and row["total"]:
                 row["done"] = row["total"]
             self._dirty_files.add(name)
@@ -186,7 +192,7 @@ class DbSink:
             self._dirty_files.add(name)
 
     def _say(self, text: str) -> None:
-        self._lines.append((_now(), " ".join(text.split())[:MAX_LINE]))
+        self._lines.append((_now(), scrub(" ".join(text.split()))[:MAX_LINE]))
 
     def _maybe_eta_line(self, stage: str, total: int, eta: int, now: float) -> None:
         text = f"{friendly(stage, total)} ({eta_text(eta)})"
@@ -316,12 +322,12 @@ class EchoSink:
     def file_counts(self, name, done, total): ...
 
     def file_finished(self, name, status, detail):
-        self.echo(f"  {mask_name(name)}: {status}" + (f" ({detail})" if detail else ""))
+        self.echo(f"  {mask_name(name)}: {status}" + (f" ({scrub(detail)})" if detail else ""))
 
     def stage(self, stage, done, total):
-        self.echo(f"    {stage}: {done}/{total}")
+        self.echo(f"    {scrub(stage)}: {done}/{total}")
 
     def activity(self, text):
-        self.echo(f"  {text}")
+        self.echo(f"  {scrub(text)}")
 
     def run_finished(self, status, report): ...

@@ -21,9 +21,12 @@ from . import sources
 from .classifying import reclassify_current
 from .importer import FileReport, file_hash, import_file
 from .paths import DataPaths
+from .progress import scrub
 from .providers.symbols import normalize_symbol
 
 MAX_EXAMPLES = 20
+NEEDS_NAME = "needs an account name; name it in the web app"
+HELD_DROP = "held for review: much smaller than the previous statement; confirm or discard it"
 PARTIAL_SUFFIXES = (".part", ".crdownload", ".tmp", ".download")
 
 
@@ -146,14 +149,14 @@ def _outcome(rep: FileReport) -> tuple[str, str]:
     if rep.status == "failed":
         return "failed", rep.detail
     if rep.status == "waiting_review":
-        return "held", rep.detail
+        return "held", NEEDS_NAME
     if rep.status == "skipped":
         return "done", "already imported"
     bad = [s for s in snaps if s["status"] in ("failed", "rejected")]
     if snaps and len(bad) == len(snaps):
-        return "failed", "; ".join(str(s.get("detail", "")) for s in bad)[:300]
+        return "failed", scrub("; ".join(str(s.get("detail", "")) for s in bad))[:300]
     if any(s["status"] == "held" for s in snaps):
-        return "held", next(s["note"] for s in snaps if s["status"] == "held")
+        return "held", HELD_DROP  # the amounts stay in the review item, never in progress text
     return "done", ""
 
 
@@ -239,7 +242,10 @@ def _process_file(ctx, f: InboxFile, sink: SyncSink, run_id: int) -> FileOutcome
             f.path.unlink(missing_ok=True)
         else:
             _place(f.path, paths.processed, f.file_hash)
-    # a held file stays in the inbox until the user resolves it
+    # a file that needs an account name stays in the inbox and is listed on every run; a file
+    # whose snapshot was held for a sharp drop is finished: the review item carries it
+    if status == "held" and detail != NEEDS_NAME:
+        _place(f.path, paths.processed, f.file_hash)
     if events.total and status == "done":
         sink.file_counts(f.name, events.total, events.total)
     sink.file_finished(f.name, status, detail or None)
