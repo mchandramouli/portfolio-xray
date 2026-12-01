@@ -109,19 +109,21 @@ def apply_keep_processed(paths: DataPaths, keep: str, now: datetime | None = Non
 
 
 # --- per-file events for the importer --------------------------------------------------------
+class StopRequested(BaseException):
+    """The engine was told to stop. Not an `Exception`: nothing in the pipeline swallows it."""
+
+
 class FileEvents:
-    """Turns the importer's callbacks into counts on the sink.
+    """Turns the importer's callbacks into counts on the sink, and is where a stop is noticed:
+    after each position's rows are complete the run checks `should_stop`, so a stop ends it at
+    the next position with the snapshot still `building`, never half visible.
 
-    The import keeps one write transaction open while it builds a snapshot, and the progress
-    sink writes through its own connection, so its writes would wait on that lock and be
-    skipped: the bar would stay at 0 and jump to full. Committing after each position (each
-    call comes after that position's rows are complete, so the cent check still holds for what
-    is committed; in WAL mode a commit costs microseconds) lets every count through. An
-    interrupted file is imported again from scratch: its half-built snapshot is discarded when
-    the next run claims the lock."""
+    Progress lives in the engine's memory, so nothing here commits: a file's snapshot is
+    written in one transaction and becomes visible all at once."""
 
-    def __init__(self, sink: SyncSink, name: str, repo=None):
-        self.sink, self.name, self.repo, self.done, self.total = sink, name, repo, 0, 0
+    def __init__(self, sink: SyncSink, name: str, should_stop=None):
+        self.sink, self.name, self.should_stop = sink, name, should_stop
+        self.done = self.total = 0
 
     def parsed(self, positions: int) -> None:
         self.total, self.done = positions, 0
@@ -130,9 +132,9 @@ class FileEvents:
 
     def position(self) -> None:
         self.done += 1
-        if self.repo is not None:
-            self.repo.commit()
         self.sink.file_counts(self.name, self.done, self.total)
+        if self.should_stop is not None and self.should_stop():
+            raise StopRequested
 
 
 @dataclass
@@ -161,30 +163,33 @@ def _outcome(rep: FileReport) -> tuple[str, str]:
 
 
 # --- the run ---------------------------------------------------------------------------------
-def run_sync(ctx, *, sink: SyncSink | None = None, run_id: int | None = None) -> dict[str, Any]:
+def run_sync(
+    ctx, *, sink: SyncSink | None = None, run_id: int | None = None, should_stop=None
+) -> dict[str, Any]:
     """Process every file in the inbox, refresh stale lookups, write the report. Returns it."""
     sink = sink or NullSink()
     repo, paths, clf = ctx.repo, ctx.paths, ctx.classifier
-    run_id = run_id or repo.start_sync_run(os.getpid())
+    run_id = run_id or repo.start_sync_run()
     started = datetime.now(UTC)
     review_mark = repo.max_review_item_id()
-    files = scan_inbox(paths)
-    sink.run_started(run_id, files)
-    _attach(clf, sink)
-
     outcomes: list[FileOutcome] = []
     try:
+        files = scan_inbox(paths)
+        sink.run_started(run_id, files)
+        _attach(clf, sink)
         for f in files:
-            outcomes.append(_process_file(ctx, f, sink, run_id))
+            if should_stop is not None and should_stop():
+                raise StopRequested
+            outcomes.append(_process_file(ctx, f, sink, run_id, should_stop))
         refreshed = _refresh_stale(ctx, sink)
         removed = apply_keep_processed(paths, ctx.accounts.config.keep_processed)
         report = _report(ctx, run_id, started, outcomes, refreshed, removed, review_mark)
         status = "done"
     except BaseException as e:
         repo.rollback()
-        status = "interrupted" if isinstance(e, KeyboardInterrupt | SystemExit) else "failed"
+        status = "failed" if isinstance(e, Exception) else "interrupted"
         sink.run_finished(status, {})
-        repo.abort_run(run_id, status)  # unfinished files wait again; no half-built snapshot stays
+        repo.abort_run(run_id, status)  # no half-built snapshot stays
         raise
     finally:
         _detach(clf)
@@ -220,10 +225,10 @@ def _detach(clf) -> None:
         clf.lookthrough.nport.activity = None
 
 
-def _process_file(ctx, f: InboxFile, sink: SyncSink, run_id: int) -> FileOutcome:
+def _process_file(ctx, f: InboxFile, sink: SyncSink, run_id: int, should_stop=None) -> FileOutcome:
     repo, paths = ctx.repo, ctx.paths
     sink.file_status(f.name, "working", "reading")
-    events = FileEvents(sink, f.name, repo)
+    events = FileEvents(sink, f.name, should_stop)
     try:
         rep = import_file(
             repo, ctx.accounts, ctx.classifier, f.path, run_id=run_id, events=events,
@@ -343,14 +348,20 @@ def _write_report(paths: DataPaths, run_id: int, started: datetime, report: dict
 
 
 # --- backup ----------------------------------------------------------------------------------
-def backup_database(ctx) -> Path:
-    """A dated copy of the database in backups/. A second one the same day is kept too."""
+KEEP_BACKUPS = 3
+
+
+def backup_database(ctx, keep: int | None = None) -> Path:
+    """A dated copy of the database in backups/. A second one the same day is kept too. With
+    `keep`, older copies beyond the newest `keep` are removed."""
     paths = ctx.paths
     paths.backups.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC)
-    dest = paths.backups / f"portfolio-{stamp:%Y-%m-%d}.db"
-    if dest.exists():
-        dest = paths.backups / f"portfolio-{stamp:%Y-%m-%d-%H%M%S}.db"
+    dest = paths.backups / f"portfolio-{stamp:%Y-%m-%d-%H%M%S-%f}.db"
     ctx.repo.backup_to(dest)
     dest.chmod(0o600)
+    if keep:
+        copies = sorted(paths.backups.glob("portfolio-*.db"), key=lambda p: p.name)
+        for old in copies[:-keep]:
+            old.unlink(missing_ok=True)
     return dest

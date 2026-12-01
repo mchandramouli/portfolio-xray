@@ -87,8 +87,7 @@ def test_the_export_holds_lookup_tables_only(tmp_path):
     tables = {r[0] for r in c.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     assert tables == LOOKUPS | {"bundle_info"}
     for banned in ("accounts", "snapshots", "positions", "exposures", "review_items",
-                   "import_files", "sync_runs", "sync_files", "sync_activity",
-                   "file_account_names"):  # fmt: skip
+                   "import_files", "sync_runs", "file_account_names"):  # fmt: skip
         assert banned not in tables
     assert (
         res["rows"]["identifier_map"] >= 1 and res["bytes"] == (tmp_path / "b.db.gz").stat().st_size

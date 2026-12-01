@@ -27,6 +27,7 @@ class Engine:
         self.ready = False
         self.recovered: dict[str, int] = {}
         self._mu = threading.Lock()
+        self.job = None
 
     # --- lifecycle -------------------------------------------------------------------
     def start(self) -> None:
@@ -38,6 +39,9 @@ class Engine:
             self.recovered = repo.recover_on_start()
         self.paths.tighten()
         self.ctx = self.build_ctx()
+        from .job import SyncJob
+
+        self.job = SyncJob(self)
         self.ready = True
 
     def build_ctx(self):
@@ -47,11 +51,17 @@ class Engine:
             return self._make_ctx(self.paths, self.db.repo)
         return build_context(self.paths, self.db.repo)
 
-    def stop(self) -> None:
+    def stop(self, grace: float = 15.0) -> bool:
+        """End a run at its next position, then close the database. True when it ended inside
+        the grace period."""
         self.ready = False
-        if self.db is not None:
+        ended = True
+        if self.job is not None and self.job.running:
+            ended = self.job.stop(grace)
+        if self.db is not None and ended:
             self.db.close()
             self.db = None
+        return ended
 
     # --- state -----------------------------------------------------------------------
     def state(self) -> dict:

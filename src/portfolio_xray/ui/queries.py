@@ -348,26 +348,7 @@ def share_by_method_group(df: pd.DataFrame) -> dict[str, float]:
     return {"resolved": 100.0 * resolved / total, "unclassified": 100.0 * unc / total}
 
 
-# --- processing view (read-only) -------------------------------------------------------------
-def latest_run(conn: sqlite3.Connection) -> sqlite3.Row | None:
-    return conn.execute("SELECT * FROM sync_runs ORDER BY run_id DESC LIMIT 1").fetchone()
-
-
-def run_files(conn: sqlite3.Connection, run_id: int) -> list[sqlite3.Row]:
-    """The files of one run, in order. Older runs keep their rows and are never read here."""
-    return conn.execute(
-        "SELECT * FROM sync_files WHERE run_id = ? ORDER BY position", (run_id,)
-    ).fetchall()
-
-
-def run_activity(conn: sqlite3.Connection, run_id: int, limit: int = 6) -> list[str]:
-    rows = conn.execute(
-        "SELECT text FROM sync_activity WHERE run_id = ? ORDER BY activity_id DESC LIMIT ?",
-        (run_id, limit),
-    ).fetchall()
-    return [r[0] for r in reversed(rows)]
-
-
+# --- processing view (progress is served by the engine, not read from here) ----------------
 def current_snapshot_count(conn: sqlite3.Connection) -> int:
     return conn.execute("SELECT COUNT(*) FROM v_current_snapshots").fetchone()[0]
 

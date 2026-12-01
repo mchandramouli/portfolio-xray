@@ -2,7 +2,6 @@
 
 import json
 import shutil
-import sqlite3
 from pathlib import Path
 
 import pytest
@@ -10,7 +9,7 @@ import pytest
 from portfolio_xray import cli
 from portfolio_xray.accounts import FixedSalt
 from portfolio_xray.paths import INBOX_ENV
-from portfolio_xray.progress import DbSink
+from portfolio_xray.progress import MemorySink
 from portfolio_xray.secrets import OPENFIGI_KEY, SecretStore
 from portfolio_xray.sync import run_sync
 from test_secrets import FakeKeychain
@@ -64,10 +63,11 @@ def test_a_first_sync_of_the_four_samples_refreshes_nothing_and_says_so(tmp_path
     ctx = cli.make_context(tmp_path / "data", FixedSalt("s"), RECORDED.get)
     for f in SAMPLES:
         shutil.copy(f, ctx.paths.inbox)
-    rep = run_sync(ctx, sink=DbSink(ctx.paths.db))
+    sink = MemorySink()
+    rep = run_sync(ctx, sink=sink)
     assert rep["refreshed"] == {"funds": 0, "securities": 0, "filings": 0}
-    c = sqlite3.connect(ctx.paths.db)
-    lines = [r[0] for r in c.execute("SELECT text FROM sync_activity")]
+    c = ctx.repo.conn
+    lines = sink.snapshot(last=500)["activity"]
     assert not any("Refreshing" in t or "Checking for new holdings" in t for t in lines)
     placeholders = c.execute("SELECT COUNT(*) FROM securities WHERE fetched_at IS NULL").fetchone()[
         0
@@ -79,10 +79,11 @@ def test_no_activity_line_calls_a_stock_a_fund(tmp_path):
     ctx = cli.make_context(tmp_path / "data", FixedSalt("s"), RECORDED.get)
     for f in SAMPLES[1:3]:
         shutil.copy(f, ctx.paths.inbox)
-    run_sync(ctx, sink=DbSink(ctx.paths.db))
-    c = sqlite3.connect(ctx.paths.db)
+    sink = MemorySink()
+    run_sync(ctx, sink=sink)
+    c = ctx.repo.conn
     funds = {r[0] for r in c.execute("SELECT fund_ticker FROM fund_profiles")}
-    said = [r[0] for r in c.execute("SELECT text FROM sync_activity")]
+    said = sink.snapshot(last=500)["activity"]
     named = {
         t.removeprefix("Looking up fund ").removesuffix("...")
         for t in said
@@ -94,8 +95,3 @@ def test_no_activity_line_calls_a_stock_a_fund(tmp_path):
         for r in c.execute("SELECT security_id FROM securities WHERE security_type = 'EQUITY'")
     }
     assert not (named & stocks)
-
-
-def test_the_step_comment_matches_the_code():
-    sql = Path("src/portfolio_xray/db/migrations/0001_init.sql").read_text()
-    assert "reading | classifying | looking up funds | NULL" in sql

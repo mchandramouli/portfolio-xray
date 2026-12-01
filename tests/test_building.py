@@ -1,26 +1,20 @@
-"""Snapshots are invisible until complete (task 3.7b). Real child processes, offline."""
-
-import os
-import signal
-import sqlite3
+"""Snapshots are invisible until complete (task 3.7b), checked against the engine's read
+connection while a run is held mid-file. In-process, offline. A kill of a real process is in
+the 3.19 and 3.22 tests."""
 
 import pytest
 
-from portfolio_xray.background import start_processing
-from portfolio_xray.db.repo import Repo
-from portfolio_xray.synclock import is_held
-from test_background import (
-    FID,
-    WFR,
-    reader,
-    run_status,
-    setup,
-    slow_command,
-    stop,
-    wait_for,
-)
+from engine_helpers import WFR, Pace, drop, engine_client, pace_context, wait_done
+from portfolio_xray.paths import INBOX_ENV
 
 WFR_TOTAL = 13496502
+
+
+@pytest.fixture(autouse=True)
+def _env(monkeypatch):
+    monkeypatch.delenv(INBOX_ENV, raising=False)
+    monkeypatch.delenv("SEC_USER_AGENT", raising=False)
+    monkeypatch.setenv("PORTFOLIO_NO_KEYCHAIN", "1")
 
 
 def later_copy(paths, name="later.csv", date="12/04/2026"):
@@ -50,90 +44,71 @@ def exposure_total(c):
     return c.execute("SELECT COALESCE(SUM(value_cents), 0) FROM v_current_exposures").fetchone()[0]
 
 
-def first_sync(paths):
-    r = start_processing(paths, command=slow_command(0))
-    wait_for(lambda: run_status(paths, r.run_id) == "done", 60)
-    for f in paths.root.glob("ready-*"):
-        f.unlink()
-    return r
+def first_run(c):
+    drop(c.paths, WFR)
+    c.post("/sync")
+    wait_done(c)
+
+
+def setup(tmp_path, *files):
+    from portfolio_xray.paths import DataPaths
+
+    paths = DataPaths.for_root(tmp_path / "data")
+    drop(paths, *files)
+    return paths
+
+
+def held_second_run(c, pace, at=7):
+    pace.count, pace.hold_at = 0, at
+    pace.reached.clear()
+    pace.release.clear()
+    c.post("/sync")
+    assert pace.reached.wait(20)
 
 
 def test_a_later_statement_stays_invisible_until_complete(tmp_path):
-    paths = setup(tmp_path, WFR)
-    first_sync(paths)
-    before = current(reader(paths))
-    assert len(before) == 1 and exposure_total(reader(paths)) == WFR_TOTAL
-    later_copy(paths)
-    r = start_processing(paths, command=slow_command(4))
+    pace = Pace()
+    c = engine_client(tmp_path, make_ctx=pace_context(pace))
     try:
-        wait_for(lambda: (paths.root / "ready-1").exists())
-        c = reader(paths)
-        statuses = [x[0] for x in c.execute("SELECT status FROM snapshots ORDER BY snapshot_id")]
+        first_run(c)
+        r = c.app.state.engine.db.reader()
+        before = current(r)
+        assert len(before) == 1 and exposure_total(r) == WFR_TOTAL
+        later_copy(c.paths)
+        held_second_run(c, pace)
+        statuses = [x[0] for x in r.execute("SELECT status FROM snapshots ORDER BY snapshot_id")]
         assert statuses == ["active", "building"]
         for _ in range(5):  # poll while the later statement is half built
-            assert consistent(c) and current(c) == before and exposure_total(c) == WFR_TOTAL
-        wait_for(lambda: run_status(paths, r.run_id) == "done", 60)
+            assert consistent(r) and current(r) == before and exposure_total(r) == WFR_TOTAL
+        pace.release.set()
+        wait_done(c)
+        assert [x[1] for x in current(r)] == ["2026-12-04"] and consistent(r)
+        assert exposure_total(r) == WFR_TOTAL
     finally:
-        stop(paths, r.run_id)
-    c = reader(paths)
-    assert [x[1] for x in current(c)] == ["2026-12-04"] and consistent(c)
-    assert exposure_total(c) == WFR_TOTAL
+        pace.release.set()
+        c.__exit__(None, None, None)
 
 
 def test_a_same_date_replacement_keeps_the_old_one_until_the_new_is_complete(tmp_path):
-    paths = setup(tmp_path, WFR)
-    first_sync(paths)
-    before = current(reader(paths))
-    (paths.inbox / "again.csv").write_text(WFR.read_text() + "\n")  # same date, new hash
-    r = start_processing(paths, command=slow_command(4))
+    pace = Pace()
+    c = engine_client(tmp_path, make_ctx=pace_context(pace))
     try:
-        wait_for(lambda: (paths.root / "ready-1").exists())
-        c = reader(paths)
-        assert current(c) == before and consistent(c) and exposure_total(c) == WFR_TOTAL
-        assert (
-            c.execute("SELECT COUNT(*) FROM snapshots WHERE status != 'building'").fetchone()[0]
-            == 1
-        )
-        wait_for(lambda: run_status(paths, r.run_id) == "done", 60)
+        first_run(c)
+        r = c.app.state.engine.db.reader()
+        before = current(r)
+        (c.paths.inbox / "again.csv").write_text(WFR.read_text() + "\n")  # same date, new hash
+        held_second_run(c, pace)
+        assert current(r) == before and consistent(r) and exposure_total(r) == WFR_TOTAL
+        n = r.execute("SELECT COUNT(*) FROM snapshots WHERE status != 'building'").fetchone()[0]
+        assert n == 1
+        pace.release.set()
+        wait_done(c)
+        assert r.execute("SELECT COUNT(*) FROM snapshots").fetchone()[0] == 1
+        assert current(r)[0][0] != before[0][0] and consistent(r)
+        assert exposure_total(r) == WFR_TOTAL
     finally:
-        stop(paths, r.run_id)
-    c = reader(paths)
-    assert c.execute("SELECT COUNT(*) FROM snapshots").fetchone()[0] == 1
-    assert current(c)[0][0] != before[0][0] and consistent(c) and exposure_total(c) == WFR_TOTAL
-
-
-def test_after_a_kill_and_before_recovery_the_current_view_is_unchanged(tmp_path):
-    paths = setup(tmp_path, WFR)
-    first_sync(paths)
-    before = current(reader(paths))
-    later_copy(paths)
-    r = start_processing(paths, command=slow_command(60))
-    try:
-        wait_for(lambda: (paths.root / "ready-1").exists())
-        pid = (
-            reader(paths).execute("SELECT pid FROM sync_runs WHERE status='running'").fetchone()[0]
-        )
-        os.kill(pid, signal.SIGKILL)
-        wait_for(lambda: is_held(paths.root / "sync.lock") is False)
-        c = reader(paths)  # no recovery has run
-        assert run_status(paths, r.run_id) == "running"
-        assert current(c) == before and consistent(c) and exposure_total(c) == WFR_TOTAL
-        assert (
-            c.execute("SELECT COUNT(*) FROM snapshots WHERE status = 'building'").fetchone()[0] == 1
-        )
-        repo = Repo.open(paths.db)
-        from portfolio_xray.background import recover_stale_runs
-
-        recover_stale_runs(repo, paths)
-        assert (
-            repo.conn.execute("SELECT COUNT(*) FROM snapshots WHERE status='building'").fetchone()[
-                0
-            ]
-            == 0
-        )
-        assert current(repo.conn) == before
-    finally:
-        stop(paths, r.run_id)
+        pace.release.set()
+        c.__exit__(None, None, None)
 
 
 def test_building_is_ignored_by_every_reader(tmp_path):
@@ -200,6 +175,3 @@ def test_a_held_snapshot_becomes_visible_only_as_held_with_its_review_item(tmp_p
     assert [
         r[1] for r in c.execute("SELECT snapshot_id, statement_date FROM v_current_snapshots")
     ] == ["2026-11-27"]
-
-
-_ = (FID, sqlite3, pytest)
