@@ -177,6 +177,46 @@ def accounts_for_editing(conn: sqlite3.Connection) -> list[dict]:
     )
 
 
+def accounts_all(conn: sqlite3.Connection) -> list[dict]:
+    """Every account with its status and latest statement date (for the command line)."""
+    latest = {
+        r["account_key"]: r["statement_date"]
+        for r in conn.execute(
+            "SELECT a.account_key, MAX(s.statement_date) AS statement_date FROM accounts a "
+            "JOIN snapshots s ON s.account_key = a.account_key "
+            "WHERE s.status IN ('active', 'incomplete') GROUP BY a.account_key"
+        )
+    }
+    rows = _rows(
+        conn.execute(
+            "SELECT account_key, institution, label, account_type, status FROM accounts "
+            "ORDER BY label"
+        )
+    )
+    for r in rows:
+        r["latest_statement"] = latest.get(r["account_key"])
+    return rows
+
+
+def review_list(conn: sqlite3.Connection, status: str | None = "open") -> list[dict]:
+    """Review items of every kind, for the command line. `status` None means all."""
+    import json
+
+    from ..progress import mask_name
+
+    sql, args = "SELECT item_id, kind, status, ref FROM review_items", []
+    if status:
+        sql += " WHERE status = ?"
+        args.append(status)
+    out = []
+    for r in conn.execute(sql + " ORDER BY item_id", args):
+        ref = json.loads(r["ref"])
+        if isinstance(ref.get("file"), str):
+            ref["file"] = mask_name(ref["file"])
+        out.append({"item_id": r["item_id"], "kind": r["kind"], "status": r["status"], "ref": ref})
+    return out
+
+
 def files_needing_a_name(conn: sqlite3.Connection) -> list[dict]:
     from ..progress import mask_name
 

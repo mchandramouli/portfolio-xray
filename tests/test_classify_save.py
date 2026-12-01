@@ -7,6 +7,7 @@ import pytest
 import yaml
 from typer.testing import CliRunner
 
+from engine_helpers import free_port, offline_ctx
 from portfolio_xray import cli
 from portfolio_xray.accounts import FixedSalt
 from portfolio_xray.classify.overrides_file import HEADER, entry_dict, save_entry
@@ -158,9 +159,8 @@ def test_entry_applies_to_a_later_statement(ctx, tmp_path):
 # --- CLI -------------------------------------------------------------------------------------
 @pytest.fixture
 def offline(monkeypatch):
-    monkeypatch.setattr(
-        cli, "_factory", lambda d: cli.make_context(d, FixedSalt("t"), RECORDED.get)
-    )
+    monkeypatch.setattr(cli, "_make_ctx", offline_ctx)
+    monkeypatch.setenv("PORTFOLIO_ENGINE_PORT", str(free_port()))
 
 
 def run(tmp_path, *args):

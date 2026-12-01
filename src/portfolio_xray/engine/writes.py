@@ -91,10 +91,45 @@ class Writes:
             except LookupError:
                 raise ActionError("That statement is no longer held.") from None
 
-    def dismiss_item(self, item_id: int) -> None:
+    def dismiss_item(self, item_id: int) -> dict:
+        """Dismiss an item. For a held statement this discards it."""
+        return self._act(item_id, "dismissed")
+
+    def resolve_item(self, item_id: int) -> dict:
+        """Mark an item done. For a held statement this confirms the drop is real."""
+        return self._act(item_id, "resolved")
+
+    def _act(self, item_id: int, status: str) -> dict:
         with self.e.db.write() as repo:
-            if not repo.set_review_status(item_id, "dismissed"):
+            rows = [r for r in repo.list_review_items(None) if r["item_id"] == item_id]
+            if not rows:
                 raise ActionError("That item no longer exists.")
+            item = rows[0]
+            if item["kind"] == "drop_guard" and item["status"] == "open":
+                snap = json.loads(item["ref"])["snapshot"]
+                try:
+                    if status == "resolved":
+                        snapshots.confirm_held(repo, snap)
+                        return {"action": "confirmed", "snapshot": snap}
+                    snapshots.reject_held(repo, snap)
+                    return {"action": "discarded", "snapshot": snap}
+                except LookupError:
+                    raise ActionError("That statement is no longer held.") from None
+            repo.set_review_status(item_id, status)
+            return {"action": status, "item": item_id}
+
+    def close_account(self, account_key: str, on: str | None) -> None:
+        from datetime import date
+
+        try:
+            when = date.fromisoformat(on) if on else None
+        except ValueError:
+            raise ActionError("The date must be YYYY-MM-DD.") from None
+        with self.e.db.write() as repo:
+            try:
+                self._accounts(repo).close(account_key, when)
+            except LookupError as e:
+                raise ActionError(str(e)) from None
 
     # --- classification ---------------------------------------------------------------
     def classify(
@@ -114,7 +149,7 @@ class Writes:
         if not (symbol or cusip or description):
             raise ActionError("Say which holding to classify.")
         key, value = holding_key(symbol, cusip, description or "")
-        ctx = self.e.ctx
+        ctx = self.e.write_ctx  # never the run's own classifier: it is not safe to share
         with self.e.db.write() as repo:
             try:
                 res = save_and_reclassify(
@@ -132,12 +167,52 @@ class Writes:
     def backup(self) -> str:
         from ..sync import KEEP_BACKUPS, backup_database
 
-        with self.e.db.write():
-            return backup_database(self.e.ctx, keep=KEEP_BACKUPS).name
+        return backup_database(self.e.write_ctx, keep=KEEP_BACKUPS).name
 
     def rebuild(self) -> dict:
-        with self.e.db.write() as repo:
-            return rebuild_all(repo, self.e.ctx.classifier)
+        """Recompute every stored snapshot. Long, and it uses the classifier: not while a run
+        is going. Each snapshot is its own transaction, so a save waits for one, not all."""
+        from .job import Busy
+
+        try:
+            with self.e.job.exclusive():
+                return rebuild_all(self.e.db.repo, self.e.write_ctx.classifier)
+        except Busy as e:
+            raise ActionError(str(e)) from None
+
+    def import_file(self, path: str, *, as_of: str | None, account_name: str | None, force: bool):
+        """Import one statement by path (the command line's `import`). Not while a run is going."""
+        from datetime import date
+        from pathlib import Path
+
+        from ..importer import import_file
+        from .job import Busy
+
+        p = Path(path)
+        if not p.is_file():
+            raise ActionError("That file does not exist.")
+        try:
+            when = date.fromisoformat(as_of) if as_of else None
+        except ValueError:
+            raise ActionError("--as-of must be YYYY-MM-DD.") from None
+        ctx = self.e.write_ctx
+        try:
+            with self.e.job.exclusive():
+                rep = import_file(
+                    self.e.db.repo, ctx.accounts, ctx.classifier, p,
+                    as_of=when, account_name=account_name, force=force,
+                )  # fmt: skip
+                warnings = ctx.accounts.warnings()
+                open_items = len(self.e.db.repo.list_review_items("open"))
+        except Busy as e:
+            raise ActionError(str(e)) from None
+        from ..progress import mask_name
+
+        return {
+            "path": mask_name(rep.path), "status": rep.status, "detail": rep.detail,
+            "snapshots": rep.snapshots, "open_review_items": open_items, "warnings": warnings,
+            "provider_errors": len(getattr(ctx.classifier.provider, "errors", [])),
+        }  # fmt: skip
 
 
 __all__ = ["Writes", "ActionError", "json"]

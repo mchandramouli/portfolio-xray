@@ -36,3 +36,14 @@ class ClassifyBody(_Body):
     proxy: str | None = Field(default=None, max_length=20)
     rows: list[dict] | None = None
     status: str = "confirmed"
+
+
+class CloseBody(_Body):
+    on: str | None = Field(default=None, max_length=10)
+
+
+class ImportBody(_Body):
+    path: str = Field(max_length=1000)
+    as_of: str | None = Field(default=None, max_length=10)
+    account_name: str | None = Field(default=None, max_length=200)
+    force: bool = False

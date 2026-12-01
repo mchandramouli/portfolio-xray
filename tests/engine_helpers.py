@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import shutil
+import socket
 import threading
 import time
 from pathlib import Path
@@ -145,4 +146,18 @@ def wait_done(c: TestClient, timeout: float = 60.0) -> dict:
     return wait_for(
         lambda: (s := c.get("/sync").json())["status"] in ("done", "failed", "interrupted") and s,
         timeout,
+    )
+
+
+def free_port() -> int:
+    with socket.socket() as sk:
+        sk.bind(("127.0.0.1", 0))
+        return sk.getsockname()[1]
+
+
+def offline_ctx(paths, repo):
+    """A context for a command that runs its own engine in a test: recorded provider answers,
+    a fixed salt, and an HTTP client that refuses everything."""
+    return build_context(
+        paths, repo, FixedSalt("t"), RECORDED.get, http=NoNetwork(paths.root / ".none")
     )

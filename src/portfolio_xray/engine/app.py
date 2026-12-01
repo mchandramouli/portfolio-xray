@@ -22,8 +22,10 @@ from .models import (
     AccountName,
     AccountType,
     ClassifyBody,
+    CloseBody,
     ContactBody,
     FileName,
+    ImportBody,
     KeyBody,
 )
 from .writes import ActionError
@@ -60,7 +62,8 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        eng.start()  # opens the database, seeds, recovers: only after the port is taken
+        if not eng.ready:  # the server has usually started it already, after taking the port
+            eng.start()
         try:
             yield
         finally:
@@ -161,6 +164,14 @@ def create_app(
     def review_counts() -> dict:
         return q.review_counts(eng.read())
 
+    @app.get("/accounts")
+    def accounts_all() -> list[dict]:
+        return q.accounts_all(eng.read())
+
+    @app.get("/review/list")
+    def review_list(status: str = "open") -> list[dict]:
+        return q.review_list(eng.read(), None if status == "all" else status)
+
     @app.get("/review/accounts")
     def review_accounts() -> list[dict]:
         return q.accounts_for_editing(eng.read())
@@ -220,8 +231,22 @@ def create_app(
 
     @app.post("/review/items/{item_id}/dismiss")
     def dismiss(item_id: int) -> dict:
-        eng.writes.dismiss_item(item_id)
+        return {"ok": True, **eng.writes.dismiss_item(item_id)}
+
+    @app.post("/review/items/{item_id}/resolve")
+    def resolve(item_id: int) -> dict:
+        return {"ok": True, **eng.writes.resolve_item(item_id)}
+
+    @app.post("/accounts/{account_key}/close")
+    def close_account(account_key: str, body: CloseBody) -> dict:
+        eng.writes.close_account(account_key, body.on)
         return {"ok": True}
+
+    @app.post("/import")
+    def import_file(body: ImportBody) -> dict:
+        return eng.writes.import_file(
+            body.path, as_of=body.as_of, account_name=body.account_name, force=body.force
+        )
 
     @app.post("/classify")
     def classify(body: ClassifyBody) -> dict:
