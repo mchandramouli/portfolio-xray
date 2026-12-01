@@ -73,6 +73,9 @@ def make_context(
         typer.echo(f"config error: {e}", err=True)
         raise typer.Exit(2) from e
     repo = Repo.open(paths.db)
+    from .bundle import seed_if_empty
+
+    seed_if_empty(repo)  # an empty database starts with the bundled lookups
     from .background import recover_stale_runs
 
     recover_stale_runs(repo, paths)  # a run the last stop cut short: files wait again
@@ -440,6 +443,30 @@ def sync_cmd(
     )
     typer.echo(f"report: {report['report_file']}")
     raise typer.Exit(1 if any(f["status"] == "failed" for f in report["files"]) else 0)
+
+
+bundle_app = typer.Typer(help="Bundled lookups", no_args_is_help=True)
+app.add_typer(bundle_app, name="bundle")
+
+
+@bundle_app.command("export")
+def bundle_export(
+    out: Path = typer.Option(None, "--out", help="Where to write the bundle"),
+    source: Path = typer.Option(None, "--source", help="A database file to take lookups from"),
+    data_dir: Path = DataDir,
+):
+    """Write the lookup (cache) tables to one compressed file. Nothing else goes in it."""
+    from .bundle import DEFAULT_PATH, export_bundle
+
+    paths = DataPaths.for_root(data_dir)
+    src = source or paths.db
+    if not Path(src).exists():
+        typer.echo(f"no database at {src}", err=True)
+        raise typer.Exit(2)
+    res = export_bundle(src, out or DEFAULT_PATH)
+    for t, n in res["rows"].items():
+        typer.echo(f"  {t}: {n:,}")
+    typer.echo(f"bundle written ({res['bytes'] / 1e6:.1f} MB)")
 
 
 @app.command("backup")
