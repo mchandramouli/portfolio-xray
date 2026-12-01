@@ -75,7 +75,12 @@ def make_context(
     classifier = Classifier(provider, overrides, config, repo=repo)
     classifier.progress = progress
     if lookthrough_on(config):
-        wire_lookthrough(classifier, repo, config, http, progress)
+        # an injected salt (tests) means no keychain lookups; the environment key still counts
+        key = salt.openfigi_key() if isinstance(salt, SecretStore) else None
+        if key is None and salt is None:
+            key = SecretStore(root).openfigi_key()
+        key = key or os.environ.get("OPENFIGI_API_KEY", "").strip() or None
+        wire_lookthrough(classifier, repo, config, http, progress, figi_key=key)
     return Context(repo, Accounts(repo, salt or SecretStore(root), config), classifier, root)
 
 
@@ -88,7 +93,14 @@ def lookthrough_on(config) -> bool:
     return bool(config.sec_contact())
 
 
-def wire_lookthrough(classifier: Classifier, repo: Repo, config, http=None, progress=None) -> None:
+def wire_lookthrough(
+    classifier: Classifier,
+    repo: Repo,
+    config,
+    http=None,
+    progress=None,
+    figi_key: str | None = None,
+) -> None:
     """Attach N-PORT look-through, OpenFIGI and the reference sets to a classifier."""
     from .classify.reference_sets import ReferenceIndex
     from .figi import FigiResolver
@@ -97,7 +109,7 @@ def wire_lookthrough(classifier: Classifier, repo: Repo, config, http=None, prog
     from .sec.nport import NPortStore
     from .sec.tickers import TickerMap
 
-    client = http or client_from_config(config)
+    client = http or client_from_config(config, openfigi_key=figi_key)
     figi = FigiResolver(repo, client)
     nport, tickers = NPortStore(repo, client), TickerMap(repo, client)
     classifier.lookthrough = LookThrough(repo, nport, tickers, figi, progress=progress)

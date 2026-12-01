@@ -94,7 +94,7 @@ portfolio-xray/
 | Host | Headers | Limit |
 |---|---|---|
 | `sec.gov`, `data.sec.gov` | User-Agent from `sec_user_agent` in config. No request is made if it is unset | 10 requests a second at most; the spike used about 7 |
-| `api.openfigi.com` | Generic client name. Optional API key from the keychain | 10 identifiers per request, 25 requests a minute without a key |
+| `api.openfigi.com` | Generic client name. Optional API key from the secrets store or `OPENFIGI_API_KEY` | Without a key: 10 jobs per request, 25 requests a minute. With a key: 100 jobs per request, 250 requests a minute. Source: openfigi.com/api/documentation, checked 2026-11-30 |
 | Data provider (Yahoo) | The library's own | About 0.34 s per ticker, sequential |
 
 - Headers are set per host inside `http.py`. No caller passes a User-Agent.
@@ -395,7 +395,7 @@ Brokers and data providers write some symbols differently (`BRKB` at Wealthscape
 ## Config files (`data/config/`)
 | File | Content |
 |---|---|
-| `config.yaml` | `keep_processed`, `stale_account_days`, `mixed_dates_days`, `drop_guard_pct`, `cd_short_as_cash`, `stable_value_as`, `sec_user_agent` (contact for SEC requests; no default), `llm_enabled`. The optional OpenFIGI key is in the keychain, not here |
+| `config.yaml` | `keep_processed`, `stale_account_days`, `mixed_dates_days`, `drop_guard_pct`, `cd_short_as_cash`, `stable_value_as`, `sec_user_agent` (contact for SEC requests; no default), `llm_enabled`. The optional OpenFIGI key is in the secrets store (or `OPENFIGI_API_KEY`), not here |
 | `sources.yaml` | MCP and API sources, tool allowlists, mappings |
 | `overrides.yaml` | Manual classifications and symbol aliases. Format below. Written by the classify screen as well as by hand |
 | `targets.yaml` | Target allocation weights |
