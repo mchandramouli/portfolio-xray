@@ -8,6 +8,7 @@ from typing import Any
 
 from ..bundle import seed_if_empty
 from ..config import ConfigError, load_config
+from ..db.repo import Repo
 from ..paths import DataPaths
 from ..secrets import SecretStore
 from .context import build_context
@@ -27,7 +28,6 @@ class Engine:
         self.write_ctx = None  # the page's saves use their own classifier, not the run's
         self.ready = False
         self.recovered: dict[str, int] = {}
-        self.pending_context = False
         self._mu = threading.Lock()
         self.job = None
         self.writes = None
@@ -62,10 +62,36 @@ class Engine:
         """Rebuild the classifier after a setting changed (the SEC contact turns look-through
         on; an OpenFIGI key speeds it up). Not while a run is using the old one."""
         self.write_ctx = self.build_ctx()  # saves from the page never share the run's classifier
-        if self.job is not None and self.job.running:
-            self.pending_context = True  # the run's own is replaced when it ends
-            return
-        self.ctx = self.build_ctx()
+        # the run's own context is rebuilt from disk when the next run starts
+
+    def _force_end_run(self) -> bool:
+        """The grace period ran out and the run is still going (it is inside one long step).
+
+        The engine is about to exit, so this settles the record first: interrupt whatever SQL
+        the run is executing, give it a moment to leave, and if it has not, roll back its open
+        transaction and write the run as interrupted and delete the snapshot being built, on
+        the raw connection (the run holds the in-process write lock, which is why the guarded
+        one cannot be used). The run's thread is a daemon, so it does not keep the process
+        alive; if it ever woke it would find its snapshot gone and stop at its next check.
+        Returns False: the run is not out, and the database is left open for the exit."""
+        job = self.job
+        raw = self.db.conn._conn
+        try:
+            raw.interrupt()
+        except Exception:
+            pass
+        job.join(2.0)
+        if not job.running:
+            return True
+        try:
+            raw.rollback()
+            run_id = job.sink.run_id
+            if run_id:
+                Repo(raw).abort_run(int(run_id), "interrupted")
+        except Exception:
+            pass  # the next start's recovery does the same
+        job.sink.run_finished("interrupted", {})
+        return False
 
     def stop(self, grace: float = 15.0) -> bool:
         """End a run at its next position, then close the database. True when it ended inside
@@ -74,6 +100,8 @@ class Engine:
         ended = True
         if self.job is not None and self.job.running:
             ended = self.job.stop(grace)
+            if not ended:
+                ended = self._force_end_run()
         if self.db is not None and ended:
             self.db.close()
             self.db = None

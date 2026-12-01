@@ -59,9 +59,7 @@ def setup(tmp_path, *files):
 
 
 def held_second_run(c, pace, at=7):
-    pace.count, pace.hold_at = 0, at
-    pace.reached.clear()
-    pace.release.clear()
+    pace.hold(at)
     c.post("/sync")
     assert pace.reached.wait(20)
 

@@ -167,7 +167,8 @@ class Writes:
     def backup(self) -> str:
         from ..sync import KEEP_BACKUPS, backup_database
 
-        return backup_database(self.e.write_ctx, keep=KEEP_BACKUPS).name
+        # from a read connection: it copies the last committed state and never waits for a run
+        return backup_database(self.e.write_ctx, keep=KEEP_BACKUPS, source=self.e.db.reader()).name
 
     def rebuild(self) -> dict:
         """Recompute every stored snapshot. Long, and it uses the classifier: not while a run

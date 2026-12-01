@@ -46,7 +46,7 @@ def make(tmp_path, **kw):
 @pytest.fixture
 def client(tmp_path):
     paths, app = make(tmp_path)
-    with TestClient(app, headers=H) as c:
+    with TestClient(app, headers=H, base_url="http://127.0.0.1:8502") as c:
         c.paths = paths
         yield c
 
@@ -61,7 +61,7 @@ def test_health_and_state(client):
 
 def test_a_request_without_the_client_header_gets_403(tmp_path):
     paths, app = make(tmp_path)
-    with TestClient(app) as c:  # no default header
+    with TestClient(app, base_url="http://127.0.0.1:8502") as c:  # no default header
         for path in ("/health", "/state"):
             r = c.get(path)
             assert r.status_code == 403 and "not allowed" in r.json()["error"]
@@ -71,6 +71,7 @@ def test_a_request_with_another_host_gets_403(client):
     for host in ("evil.example", "127.0.0.1.evil.example", "attacker.test:8502"):
         r = client.get("/health", headers={**H, "Host": host})
         assert r.status_code == 403, host
+    assert client.get("/health", headers={**H, "Host": "testserver"}).status_code == 403
     assert client.get("/health", headers={**H, "Host": "127.0.0.1:8502"}).status_code == 200
     assert client.get("/health", headers={**H, "Host": "localhost"}).status_code == 200
 
@@ -79,7 +80,7 @@ def test_state_returns_no_contact_and_no_key_only_whether_they_are_set(tmp_path)
     from portfolio_xray import settings
 
     paths, app = make(tmp_path)
-    with TestClient(app, headers=H) as c:
+    with TestClient(app, headers=H, base_url="http://127.0.0.1:8502") as c:
         settings.save_sec_contact(paths, CONTACT)
         settings.save_openfigi_key(paths, "abcd-1234-efgh")
         body = c.get("/state").text
@@ -103,7 +104,7 @@ def test_startup_clears_a_running_row_and_a_building_snapshot(tmp_path):
         repo.insert_snapshot("k", "2025-12-01", "file", "x", "active", True)
     db.close()
     app = create_app(paths, offline_ctx)
-    with TestClient(app, headers=H) as c:
+    with TestClient(app, headers=H, base_url="http://127.0.0.1:8502") as c:
         assert c.get("/state").json()["recovered"] == {"runs": 1, "building": 1}
     c2 = sqlite3.connect(paths.db)
     assert (
@@ -118,7 +119,7 @@ def test_startup_seeds_the_bundle_into_an_empty_database(tmp_path, monkeypatch):
 
     monkeypatch.setenv("PORTFOLIO_BUNDLE", str(DEFAULT_PATH))
     paths, app = make(tmp_path)
-    with TestClient(app, headers=H):
+    with TestClient(app, headers=H, base_url="http://127.0.0.1:8502"):
         pass
     assert (
         sqlite3.connect(paths.db).execute("SELECT COUNT(*) FROM fund_filings").fetchone()[0] == 70
@@ -132,7 +133,7 @@ def test_startup_makes_the_data_folder_owner_only(tmp_path):
     old = os.umask(0o022)
     try:
         paths, app = make(tmp_path)
-        with TestClient(app, headers=H):
+        with TestClient(app, headers=H, base_url="http://127.0.0.1:8502"):
             pass
     finally:
         os.umask(old)
@@ -195,7 +196,7 @@ def test_the_engine_listens_on_loopback_only():
 # --- the client ----------------------------------------------------------------------------
 def test_the_client_sends_the_header_and_reads_errors_as_plain_sentences(tmp_path):
     paths, app = make(tmp_path)
-    with TestClient(app) as raw:
+    with TestClient(app, base_url="http://127.0.0.1:8502") as raw:
         c = EngineClient("http://testserver", http=raw)
         raw.headers[CLIENT_HEADER] = "portfolio-xray"
         assert c.health()["ok"] is True and c.is_up()

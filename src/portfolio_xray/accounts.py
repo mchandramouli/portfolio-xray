@@ -84,14 +84,17 @@ class Accounts:
         return self._salt.get_salt()
 
     # --- identity -----------------------------------------------------------------
-    def resolve(self, st: Statement, user_name: str | None = None) -> Resolved:
+    def resolve(
+        self, st: Statement, user_name: str | None = None, file_hash: str | None = None
+    ) -> Resolved:
         """Find or create the account for a statement. Never stores a clear account number."""
         inst = st.institution.lower()
         ident = st.account_id or user_name
         if not ident:
-            self.repo.add_review_item(
-                "unnamed_account", {"institution": inst, "source": st.source_id}
-            )
+            ref = {"institution": inst, "source": st.source_id}
+            if file_hash:  # one item per file, so naming one file closes only its own
+                ref["file_hash"] = file_hash
+            self.repo.add_review_item("unnamed_account", ref)
             raise NeedsName(inst, st.source_id)
         key = account_key(self.salt, inst, ident)
         row = self.repo.get_account(key)

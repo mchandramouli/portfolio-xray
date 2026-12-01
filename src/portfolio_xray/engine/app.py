@@ -80,12 +80,7 @@ def create_app(
         # rebinding attack arrives with another Host: both are refused before anything runs.
         host = request.headers.get("host", "")
         allowed = app.state.allowed
-        host_ok = host in allowed or host.split(":")[0] in (
-            "127.0.0.1",
-            "localhost",
-            "[::1]",
-            "testserver",
-        )
+        host_ok = host in allowed or host.split(":")[0] in ("127.0.0.1", "localhost", "[::1]")
         if not request.headers.get(CLIENT_HEADER) or not host_ok:
             return JSONResponse({"error": "This request is not allowed."}, status_code=403)
         return await call_next(request)
@@ -265,7 +260,15 @@ def create_app(
 
     @app.post("/sync")
     def start_sync() -> dict:
-        res = eng.job.start()
+        from ..config import ConfigError
+
+        try:
+            res = eng.job.start()
+        except ConfigError:
+            raise ApiError(
+                "The settings file could not be read. Check config/config.yaml in the data folder.",
+                400,
+            ) from None
         return {"run_id": res.run_id, "started": res.started}
 
     @app.get("/sync")

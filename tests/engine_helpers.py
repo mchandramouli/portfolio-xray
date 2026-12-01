@@ -26,6 +26,7 @@ WSC = B / "wealthscape/Portfolio_Positions_Nov-29-2026_910PMET.csv"
 WFA = B / "wellsfargo/WFA_Portfolio_Positions_112926_2141.xls"
 RECORDED = json.loads((HERE / "fixtures/yfinance/holdings.json").read_text())
 HEADERS = {CLIENT_HEADER: "test"}
+LOOPBACK = "http://127.0.0.1:8502"  # a test client says it is on loopback, like a real one
 
 
 class NoNetwork(HttpClient):
@@ -81,6 +82,12 @@ class Pace:
         self.reached = threading.Event()
         self.release = threading.Event()
 
+    def hold(self, at: int) -> None:
+        """Hold the next run at its `at`-th position. Clears the state of an earlier hold."""
+        self.count, self.hold_at = 0, at
+        self.reached.clear()
+        self.release.clear()
+
     def __call__(self) -> None:
         self.count += 1
         if self.delay:
@@ -120,7 +127,7 @@ def make_app(tmp_path, fetch=None, make_ctx=None, **kw):
 def engine_client(tmp_path, fetch=None, make_ctx=None):
     """(TestClient, paths): an offline engine, started."""
     paths, app = make_app(tmp_path, fetch, make_ctx)
-    c = TestClient(app, headers=HEADERS)
+    c = TestClient(app, headers=HEADERS, base_url=LOOPBACK)
     c.__enter__()
     c.paths = paths
     return c

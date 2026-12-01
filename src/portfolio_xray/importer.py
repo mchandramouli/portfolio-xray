@@ -71,7 +71,7 @@ def import_file(
     waiting = 0
     for st in statements:
         try:
-            acct = accounts.resolve(st, user_name=account_name)
+            acct = accounts.resolve(st, user_name=account_name, file_hash=digest)
         except NeedsName as e:
             waiting += 1
             report.snapshots.append({"account": None, "status": "waiting", "detail": str(e)})
@@ -100,11 +100,16 @@ def import_file(
                 classifier,
                 res.statement_date,
                 on_position=events.position if events else None,
+                check=events.check if events else None,
             )
-            for pid, reason in built.unclassified:
+            for n, (pid, reason) in enumerate(built.unclassified):
+                if events and n % 200 == 0:
+                    events.check()  # a stop while the review items are written
                 repo.add_review_item(
                     "unclassified", {"snapshot": res.snapshot_id, "position": pid, "reason": reason}
                 )
+            if events:
+                events.check()  # a stop before the snapshot becomes visible
             snapshots.finalize(repo, res)  # visible only now, replacing any same-date snapshot
         except Exception as e:
             repo.rollback()
@@ -137,8 +142,7 @@ def import_file(
         report.detail = f"{waiting} account(s) need a name (use --account-name)"
     else:
         repo.upsert_import_file(digest, name, cls.id, "processed", None)
-        if account_name:  # the file needed a name and has one: its open item is done
-            repo.close_unnamed_items_for(cls.institution.lower(), cls.id)
+        repo.close_unnamed_items_for(digest)  # this file is imported: its own item is done
     accounts.find_identical_positions()
     return report
 

@@ -113,6 +113,7 @@ CREATE TABLE exposures (
 CREATE INDEX idx_exposures_snapshot ON exposures(snapshot_id);
 CREATE INDEX idx_exposures_position ON exposures(position_id);
 
+
 CREATE TABLE review_items (
   item_id     INTEGER PRIMARY KEY,
   kind        TEXT NOT NULL,
@@ -121,6 +122,7 @@ CREATE TABLE review_items (
   created_at  TEXT NOT NULL,
   resolved_at TEXT
 );
+CREATE INDEX idx_review_items_open ON review_items(kind, status, ref);
 
 -- Latest active or incomplete snapshot per open account, joined to its exposure rows.
 -- Phase 2: look-through

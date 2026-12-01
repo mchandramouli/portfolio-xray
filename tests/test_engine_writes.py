@@ -86,13 +86,6 @@ def test_a_bad_contact_or_key_is_refused_without_echoing_it(eng):
     assert eng.post("/settings/contact", json={"contact": CONTACT * 20}).status_code == 422
 
 
-def test_a_saved_contact_turns_look_through_on_for_the_next_run(eng):
-    e = eng.app.state.engine
-    assert e.ctx.classifier.lookthrough is None
-    eng.post("/settings/contact", json={"contact": CONTACT})
-    assert e.ctx.classifier.lookthrough is not None
-
-
 # --- accounts and review -------------------------------------------------------------------
 def test_name_and_type_an_account_and_its_review_item_closes(eng):
     run_once(eng, WFR)

@@ -2,13 +2,13 @@
 samples. In-process engine, offline."""
 
 import json
+import shutil
 from datetime import date
 
 import pandas as pd
 import pytest
 
 from engine_helpers import FID, WFA, WFR, WSC, Pace, drop, engine_client, pace_context, wait_done
-from portfolio_xray.config import load_overrides
 from portfolio_xray.paths import INBOX_ENV
 from portfolio_xray.ui import queries as old  # the page's own queries, until 3.20 removes them
 
@@ -36,8 +36,8 @@ def sample(tmp_path_factory):
     os.environ["PORTFOLIO_NO_KEYCHAIN"] = "1"
     tmp = tmp_path_factory.mktemp("reads")
     c = engine_client(tmp)
-    eng = c.app.state.engine
-    eng.ctx.classifier.overrides = load_overrides(ROOT / "config/overrides.401k.example.yaml")
+    c.paths.config_dir.mkdir(parents=True, exist_ok=True)  # what a user's saved overrides are
+    shutil.copy(ROOT / "config/overrides.401k.example.yaml", c.paths.overrides_file)
     drop(c.paths, FID, WSC, WFR, WFA)
     c.post("/sync")
     s = wait_done(c)
@@ -197,9 +197,7 @@ def test_reads_answer_during_a_slow_sync_and_never_include_a_building_snapshot(t
         lines = WFR.read_text().splitlines()
         lines[0] = lines[0].replace("11/27/2026", "12/04/2026")
         (c.paths.inbox / "later.csv").write_text("\n".join(lines))
-        pace.count, pace.hold_at = 0, 8
-        pace.reached.clear()
-        pace.release.clear()
+        pace.hold(8)
         c.post("/sync")
         assert pace.reached.wait(20)
         import time

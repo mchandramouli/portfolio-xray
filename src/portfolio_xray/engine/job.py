@@ -62,17 +62,34 @@ class SyncJob:
         t = self._thread
         return t is not None and t.is_alive()
 
+    @property
+    def busy(self) -> bool:
+        """A run that has not yet reported it is over (its thread may still be finishing)."""
+        return self.running and self.sink.status == "running"
+
     def start(self) -> Started:
         with self._mu:
+            t = self._thread
+            if (
+                t is not None
+                and t.is_alive()
+                and self.sink.status in ("done", "failed", "interrupted")
+            ):
+                # the run has said it is over and is only writing its backup copy: a person who
+                # presses Start the moment the page says "done" must not be told it is running
+                t.join(10)
             if self.running:
                 return Started(int(self.sink.run_id or 0), False)
             self._stop.clear()
+            # Every run starts from what is on disk now: a classification, contact or key saved
+            # since the engine started (or since the last run) is used, with no restart.
+            self.engine.ctx = self.engine.build_ctx()
             with self.engine.db.write() as repo:
                 run_id = repo.start_sync_run()
             self.sink = MemorySink()
             self.sink.run_id, self.sink.status = run_id, "running"
             self._thread = threading.Thread(
-                target=self._run, args=(run_id, self.sink), name=f"sync-{run_id}", daemon=False
+                target=self._run, args=(run_id, self.sink), name=f"sync-{run_id}", daemon=True
             )
             self._thread.start()
             return Started(run_id, True)
@@ -105,13 +122,10 @@ class SyncJob:
         try:
             report = run_sync(ctx, sink=sink, run_id=run_id, should_stop=self._stop.is_set)
             try:  # a copy of the database after each finished run; keeps the last three
-                backup_database(ctx, keep=KEEP_BACKUPS)
+                backup_database(ctx, keep=KEEP_BACKUPS, source=eng.db.reader())
             except Exception:  # a failed copy never fails the run
                 sink.activity("The backup copy could not be written.")
             eng.paths.tighten()
-            if eng.pending_context:
-                eng.pending_context = False
-                eng.ctx = eng.build_ctx()
             del report
         except StopRequested:
             sink.fail(STOPPED_REASON)

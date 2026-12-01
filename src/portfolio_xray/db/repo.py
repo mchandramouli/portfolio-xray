@@ -15,6 +15,17 @@ def now() -> str:
     return datetime.now(UTC).isoformat(timespec="seconds")
 
 
+def backup_connection(conn: sqlite3.Connection, path: str | Path) -> None:
+    """A consistent copy of what `conn` can see, written to `path`. With a read-only connection
+    that is the last committed state: it never waits for a writer and never includes a
+    transaction still open (a snapshot being built)."""
+    dest = sqlite3.connect(str(path))
+    try:
+        conn.backup(dest)
+    finally:
+        dest.close()
+
+
 class Repo:
     def __init__(self, conn: sqlite3.Connection):
         self.conn = conn
@@ -241,14 +252,14 @@ class Repo:
         self.conn.commit()
         return True
 
-    def close_unnamed_items_for(self, institution: str, source: str) -> int:
-        """Close the open `unnamed_account` items of this institution and source: the file
-        that raised them has been named and imported."""
+    def close_unnamed_items_for(self, file_hash: str) -> int:
+        """Close the open `unnamed_account` item of this file: it has been named and imported.
+        Other files' items are left open."""
         cur = self.conn.execute(
             "UPDATE review_items SET status = 'resolved', resolved_at = ? "
             "WHERE kind = 'unnamed_account' AND status = 'open' "
-            "AND json_extract(ref, '$.institution') = ? AND json_extract(ref, '$.source') = ?",
-            (now(), institution, source),
+            "AND json_extract(ref, '$.file_hash') = ?",
+            (now(), file_hash),
         )
         self.conn.commit()
         return cur.rowcount
