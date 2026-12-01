@@ -73,6 +73,8 @@ portfolio-xray/
     paths.py                   # data folder layout, inbox override, create-if-missing (Phase 3)
     settings.py                # run-time settings the app writes: SEC contact, OpenFIGI key (Phase 3)
     sync.py                    # one-shot orchestration, run report (Phase 3)
+    progress.py                # DbSink: writes per-file progress and activity lines (Phase 3)
+    background.py  synclock.py # start a sync in the background; one at a time; stale-lock recovery (Phase 3)
     cli.py
     ui/
       app.py
