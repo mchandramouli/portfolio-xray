@@ -574,5 +574,37 @@ All in `deviations.md` under Phase 3c-2. The ones that matter: a save no longer 
 - **The first-time user.** I followed the guide's install, stop, start, backup and restore steps in a fresh copy of the project and ran them; nobody has read it cold.
 - **The page on a phone or a narrow window.**
 - **A statement of hundreds of thousands of rows.** A save waits for 250 positions, which for these files is milliseconds; the largest file tested was 30,000 rows.
-- **The parked bundle expiry.** Not touched, as instructed. The guide now tells the user plainly that entries older than 30 days are looked up again, and that a copy that has sat for a month needs the internet on its first run. After 2026-12-30 the bundle stops helping.
+- **The parked bundle expiry.** Not touched in 3c; fixed in Phase 3d. The guide now tells the user plainly that entries older than 30 days are looked up again, and that a copy that has sat for a month needs the internet on its first run. After 2026-12-30 the bundle stops helping.
 - **Windows.** The supervisor uses POSIX process groups.
+
+# Phase 3d summary (tasks 3.25 and 3.26)
+
+## What was built
+- One age limit, `lookup_max_age_days` (config, default 90), in a new `freshness.py`. Every store (data provider cache, fund filings, fund ticker list) shares one `Freshness`. No other age is left in `src/`; a test fails if one comes back.
+- A refresh that fails for any reason uses the stored data and does not stamp it, so the next run asks again. Only a lookup with nothing stored can fail, and it goes to fund level or Unclassified as before.
+- A host that is unreachable or overloaded (transport error, timeout, 429, 5xx, refused offline) is asked once per run. A 404 or a bad answer about one item does not take the host out.
+- The run report carries `refresh_failures`; the summary page and `GET /warnings` show one plain line (count and oldest fetch date, no amount, no contact).
+- Not changed: what is fetched, the bundle, the OpenFIGI identifier map (identifiers do not go stale), anything else about caching.
+
+## Tests
+- 756 passed after 3.25; ruff clean. 3.26 changes only docs and one docstring.
+- `tests/test_lookup_age.py` (17 tests): offline, stored fetch dates aged in place, requests refused or answered by stub.
+
+## Aged-bundle numbers (shipped bundle, four samples, no live call)
+| Run | Total | Unclassified | Look-through | Time | Failed refreshes |
+|---|---|---|---|---|---|
+| Fresh | $10,982,628.03 | 0.93% | 32.3% | 1.8 s | 0 |
+| Aged 60 days | $10,982,628.03 | 0.93% | 32.3% | 1.9 s | 0 |
+| Aged 120 days, no network | $10,982,628.03 | 0.93% | 32.3% | 2.0 s | 6,277 |
+
+- At 120 days the 6,277 failed refreshes are 6,214 `yahoo finance` + 63 `sec.gov`; oldest data used 2026-08-04. Each stock held through a fund is a stored lookup, hence the count.
+- Every run makes one request for a money-market fund the bundle has no filing for.
+- At 120 days with the network answering (stub): 51 held-fund filings refreshed and stamped; the 19 reference funds nobody holds stay aged.
+
+## Could not verify
+- **A live run.** No live call was made; answers were stubs or refusals.
+- **The line in a real session.** A count in the thousands was not shown to a user; it may read as alarming.
+- **Aged data inside the container.** Run in-process only.
+- **The bundle was not rebuilt**, so its dates are still the build dates; they cross 90 days in late February 2027.
+- **Slow or partial answers** (a host that answers but very slowly) beyond the timeout handling.
+- Release steps before testers were not done (not builder tasks).

@@ -64,7 +64,8 @@ The app comes with lookups for **a fixed set of funds and stocks it has already 
 - A fund or stock that is in that set is not looked up again.
 - Anything else is looked up once, over the internet, then remembered. A portfolio full of funds the app has not met takes longer the first time (a large fund can take several minutes), and the box on the page says which step it is on.
 - Later runs only look up what is new.
-- The built-in lookups carry the date they were collected, and the app treats entries older than 30 days as due for a fresh look-up. A copy of the app that has sat for more than a month will therefore look things up again on its first run, and will need the internet to do it.
+- **How long a lookup is reused.** Every lookup the app keeps (a fund's holdings, the list of funds, a stock's details) is reused for **90 days** from the day it was collected. After that the app asks for it again on the next run. You can change this with `lookup_max_age_days` in `config/config.yaml` in the data folder (a whole number of days, at least 1). The lookups that come with the app have the date they were collected, so they follow the same rule.
+- **If asking again fails** (you are offline, a site is down or busy, an answer is bad), the app uses what it has stored, however old, and carries on. Your total and the way holdings are sorted do not change, and fund look-through stays on. The summary after the run, and the warnings under **Coverage**, then say in one line how many stored lookups could not be refreshed and the date of the oldest data used. The app asks again on the next run. A fund or stock that has never been looked up and cannot be now is shown at fund level or as Unclassified, as before.
 
 ## Your accounts
 Under **Accounts and review** you can:
