@@ -9,9 +9,10 @@ refreshed when older than `max_age_days`.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 
 from ..db.repo import Repo
+from ..freshness import FetchError, Freshness
 from ..http import HttpClient
 from ..providers.symbols import normalize_symbol
 
@@ -27,8 +28,12 @@ class FundSeries:
 
 
 class TickerMap:
-    def __init__(self, repo: Repo, http: HttpClient, max_age_days: int = 30):
-        self.repo, self.http, self.max_age = repo, http, timedelta(days=max_age_days)
+    def __init__(
+        self, repo: Repo, http: HttpClient, max_age_days: int | None = None,
+        freshness: Freshness | None = None,
+    ):  # fmt: skip
+        self.freshness = freshness or Freshness(max_age_days or 90)
+        self.repo, self.http, self.max_age = repo, http, self.freshness.max_age
         self._checked = False
 
     def _stale(self) -> bool:
@@ -43,7 +48,7 @@ class TickerMap:
             return 0
         r = self.http.get(TICKERS_URL)
         if not r.ok:
-            raise RuntimeError(f"SEC ticker file: HTTP {r.status}")
+            raise FetchError(f"SEC ticker file: HTTP {r.status}", r.status)
         d = r.json()
         idx = {f: i for i, f in enumerate(d["fields"])}
         rows = [
@@ -66,8 +71,13 @@ class TickerMap:
         if not t:
             return None
         if not self._checked:
-            self.load()
-            self._checked = True
+            self._checked = True  # once per run, whatever happens
+            try:
+                self.load()
+            except Exception as e:  # any reason: the stored list is used; nothing stored: no match
+                stored = self.repo.funds_fetched_at()
+                self.freshness.failure("sec.gov", "fund list", e, stored=stored is not None)
+                self.freshness.used_stored(stored)
         row = self.repo.get_fund(t.upper())
         if row is None:
             return None

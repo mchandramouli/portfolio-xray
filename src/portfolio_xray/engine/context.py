@@ -15,6 +15,7 @@ from ..accounts import Accounts, SaltStore
 from ..classify.precedence import Classifier
 from ..config import load_config, load_overrides
 from ..db.repo import Repo
+from ..freshness import Freshness
 from ..paths import DataPaths
 from ..providers.cache import CachedProvider
 from ..providers.yfinance_provider import YFinanceProvider
@@ -58,7 +59,9 @@ def wire_lookthrough(
 
     client = http or client_from_config(config, openfigi_key=figi_key)
     figi = FigiResolver(repo, client)
-    nport, tickers = NPortStore(repo, client), TickerMap(repo, client)
+    fresh = classifier.provider.freshness  # one limit and one set of failures for the whole run
+    nport = NPortStore(repo, client, freshness=fresh)
+    tickers = TickerMap(repo, client, freshness=fresh)
     classifier.lookthrough = LookThrough(repo, nport, tickers, figi, progress=progress)
     classifier.reference = ReferenceIndex(repo)
     classifier.figi = figi
@@ -102,7 +105,10 @@ def build_context(
 
         http = Refusing(mode="replay", recorder=Recorder(paths.root / ".no-recordings"))
     provider = CachedProvider(
-        YFinanceProvider(raw_fetch, aliases=overrides.aliases), repo, aliases=overrides.aliases
+        YFinanceProvider(raw_fetch, aliases=overrides.aliases),
+        repo,
+        aliases=overrides.aliases,
+        freshness=Freshness(config.lookup_max_age_days),
     )
     classifier = Classifier(provider, overrides, config, repo=repo)
     classifier.progress = progress

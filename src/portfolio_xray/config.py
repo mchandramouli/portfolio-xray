@@ -29,6 +29,7 @@ class ConfigError(ValueError):
 class Config:
     keep_processed: str = "90d"
     stale_account_days: int = 45
+    lookup_max_age_days: int = 90  # age after which a stored lookup is asked for again
     mixed_dates_days: int = 14
     drop_guard_pct: float = 25.0
     cd_short_as_cash: bool = False
@@ -127,6 +128,7 @@ def load_config(path: Path | None) -> Config:
     return Config(
         keep_processed=keep,
         stale_account_days=_int(data, "stale_account_days", d.stale_account_days, 1),
+        lookup_max_age_days=_int(data, "lookup_max_age_days", d.lookup_max_age_days, 1),
         mixed_dates_days=_int(data, "mixed_dates_days", d.mixed_dates_days, 0),
         drop_guard_pct=float(pct),
         cd_short_as_cash=data.get("cd_short_as_cash", d.cd_short_as_cash),
