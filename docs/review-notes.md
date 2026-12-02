@@ -12,10 +12,10 @@ Start here after a break. Check `git log` and the ticks in [tasks.md](tasks.md) 
 
 | Item | State |
 |---|---|
-| Built and reviewed | Phases 0, 1, 1b, 2, 3a, 3b, 3c-1, 3c-2, and 3d (passed with fixes). 756 tests at the end of 3d |
+| Built and reviewed | Phases 0, 1, 1b, 2, 3a, 3b, 3c-1, 3c-2, 3d and task 3.27. 775 tests at the end of 3.27 |
 | What the app is now | One engine process owns the database and does all the work; the web app and the CLI call its local API; one container runs both; the data is a host folder |
-| With the builder | Task 3.27, the Phase 3d review fixes. Docs written 2026-12-02, not yet committed by the user when this was written; the prompt was given to the user the same day |
-| Next for the reviewer | Review 3.27 with the "Task 3.27 review checklist" below |
+| With the builder | Task 3.28, the 3.27 review fixes (user said go, 2026-12-02). Docs not yet committed by the user when this was written; the prompt was given the same day |
+| Next for the reviewer | Review 3.28 with the "Task 3.28 review checklist" below. Still to confirm with the user: the warning wording (funds, not every stock). Then the live cold run |
 | After that | "Release steps before testers" in tasks.md: live cold run, fix docs, squash to a new root commit and push (user), the user's own clean test, then testers |
 | Then | Phase 4, not broken into tasks: targets and drift, account-type view, history, MCP source adapter |
 
@@ -218,6 +218,34 @@ Settled, do not reopen without a reason:
 - A realistic feed: answer `FEED_URL` per `params["CIK"]` with `<accession-number>` entries read from the bundle's `fund_filings`.
 - No bundle: `PORTFOLIO_BUNDLE=/nonexistent`. One failure: a fetch that raises `ProviderError` on its Nth call only.
 - Engine: `engine_client(tmp, make_ctx=...)` with a fetch and an HTTP client that fail on a flag; age the tables inside `eng.db.write()`.
+
+## Task 3.27 review (2026-12-02)
+Passed. 775 tests, ruff clean. All seven parts confirmed by the reviewer's probes. Deviations accepted, including the extra ask at the end of a run (212 calls, not 211).
+
+### What the 3.27 review found
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| 1 | Medium | A held fund with no stored filing whose SEC lookup failed is not asked for again on the next run, and the line goes away. Shown by deleting VOO's stored filings, running with SEC down (VOO at fund level, "1 holding could not be looked up"), then running with SEC back and nothing new in the inbox: SEC asked 0 times, VOO still at fund level, no line. Part (c) covers the data provider only. Not tested: whether a later statement or a rebuild repairs it | 3.28 |
+| 2 | Low | The line said "70 funds" on the aged run; the reviewer counted 51 held funds with a stored filing, and the bundle holds 70. The task said held funds. The reviewer's count joins on the symbol and may miss funds held inside funds | 3.28 |
+| 3 | Low | A fresh offline run on the bundle now says "1 holding could not be looked up": it is the money-market fund inside GSIMX, not a holding of the user's | Open |
+| 4 | Nit | Comments still say "asked once per run" (`freshness.py` line 9, `sync.py` line 308) | 3.28 |
+| 5 | Note, older than 3.27 | An "unknown" answer from the provider replaces stored stock details and is stamped. The reviewer's own stub did this (UNKNOWN securities 92 to 6,003, sector lost on 25,290 rows). Whether the real provider answers empty when throttled is not known; watch for it in the live run | Open |
+
+### What the 3.27 review confirmed
+- No bundle, 5th lookup failing once: 212 calls, every row equal to the no-failure run, Unclassified 4.23%, 14 open items.
+- Failures at calls 3, 4, 6, 7: host stays in, rows equal. Failures at 3, 4, 5: host out after 5 calls, 209 missing, Unclassified 71.13%, said in the line; the next run with nothing in the inbox made 209 calls and every row equalled the no-failure run.
+- Aged 120 days, no network: 37,996 rows equal to fresh, GSIMX looked through in both; provider asked 3 times, SEC once; 2.0 s.
+- Aged 120, SEC answering: an empty feed keeps look-through (32.28%); one 503 costs one fund ("1 fund and its holdings") and 51 filings are still stamped; three 503s in a row end the host with look-through kept.
+- Save path through the engine: after four offline saves, the next save asked the provider and classified; the offline reason says the data source did not answer.
+- No amount and no contact in the warnings or the run state. Zero occurrences of the SEC contact in the 3.27 diff, commit message and tracked files.
+
+## Task 3.28 review checklist
+- **Tests and lint.**
+- **Rerun finding 1:** delete one held fund's stored filings, run with SEC down, then with SEC back and nothing in the inbox; the fund is asked for, looked through, and the line is gone.
+- **A fund with no filing at SEC:** asked once per run, not per position; count requests on a fresh bundle run (it was 1).
+- **The count:** aged 120, no network; N against the reviewer's own count of directly held funds (51 by symbol join; check funds held under an alias).
+- **Row for row:** aged 120 equals fresh, and the cold-run cases from 3.27 are unchanged.
+- **Not in 3.28, still open:** findings 3 and 5 of the 3.27 review.
 
 ## Task 3.27 review checklist
 - **Tests and lint.**
