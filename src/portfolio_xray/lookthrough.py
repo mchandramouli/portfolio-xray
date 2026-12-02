@@ -96,9 +96,14 @@ class LookThrough:
         self._memo: dict[tuple[str, date | None], LookThroughResult | None] = {}
         self.activity: Callable[[str], None] | None = None  # set by sync
 
+    def forget_expansions(self) -> None:
+        """Drop the remembered expansions: one that found no filing is looked at again."""
+        self._memo.clear()
+
     def new_run(self) -> None:
-        self._memo.clear()  # an expansion that failed offline is tried again
+        self.forget_expansions()
         self.tickers.new_run()
+        self.nport.new_run()
 
     # --- public ------------------------------------------------------------------------
     def expand_ticker(self, ticker: str, as_of: date | None = None) -> LookThroughResult | None:

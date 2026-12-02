@@ -169,6 +169,10 @@ class NPortStore:
         self.label: str | None = None  # the ticker being expanded, for activity lines
         self.activity = None  # callable(text), set by sync
         self.last_refresh_failed = False
+        self.no_filing: set[str] = set()  # SEC answered: no filing for this series, this run
+
+    def new_run(self) -> None:
+        self.no_filing.clear()
 
     def _fresh(self, row) -> bool:
         return self.freshness.is_fresh(row["fetched_at"])
@@ -198,8 +202,10 @@ class NPortStore:
                         return h
                     usable = h
                     break
-        if self.freshness.host_down(self.SEC):  # it failed earlier this run: not asked again
+        if self.freshness.host_down(self.SEC):  # three failures in a row: not asked again
             return self._use_stored(series_id, usable, None)
+        if usable is None and series_id in self.no_filing:  # SEC said none, earlier this run
+            raise FilingNotFound(f"no NPORT-P filing found for series {series_id}")
         if self.activity:
             self.activity(f"Fetching holdings for {self.label or series_id}...")
         try:
@@ -220,6 +226,7 @@ class NPortStore:
         for h in held:
             if as_of is None or h["period_date"] <= as_of.isoformat():
                 return h
+        self.no_filing.add(series_id)
         raise FilingNotFound(f"no NPORT-P filing found for series {series_id}")
 
     def _use_stored(self, series_id: str, usable, exc: BaseException | None):

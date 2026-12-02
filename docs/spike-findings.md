@@ -630,3 +630,16 @@ Tests: **775 passed** (756 + 19 new in `tests/test_lookup_failures.py` and `test
 - Three timeouts in a row cost three real waits before a host is out (accepted in the task).
 - The wording of the line in a real session, and the container, were not run.
 - The `list` case ("Could not refresh the list of funds") has wording the task does not give; I chose it.
+
+## Task 3.28 results (Task 3.27 review fixes)
+Tests: **779 passed** (775 + 4 new); ruff clean.
+
+| Exit check | Result |
+|---|---|
+| (a) The test fails before and passes after | `tests/test_fund_without_filing.py`: first run SEC refusing (fund level, counted missing), second run SEC answering with nothing new in the inbox. Before: 0 feed requests and the fund stays at fund level. After: SEC is asked for the fund, VOO is looked through, the line is gone |
+| (a) One request per run for a fund with no filing at SEC | Two statements, two dates, many steps: 1 feed request in the run, and 1 again in the next run. On the shipped bundle, fresh: still 1 SEC request (the money-market child), unchanged |
+| (b) N equals the directly held funds with stored data, computed in the test | Aged 120 days, no network, four samples: the line says **58** funds (was 70), the test computes 58 from the database. `funds_all` stays 70, `failed` stays 6,277 |
+| Rows equal a fresh run, row for row | 0 rows differ either way, GSIMX included; Unclassified 0.93%, look-through 32.3% |
+| Nothing says "asked once per run" for a failed host | `grep` finds none; the one left is the fund list, which is tried once per run |
+
+**Could not verify.** No live call: a fund with no filing at SEC costing one request per run is shown against a stub, not the real feed. "Held directly" ignores funds reached only through an override proxy.

@@ -305,7 +305,7 @@ def _refresh_stale(ctx, sink: SyncSink) -> dict[str, int]:
         if not fresh.lookup_missing(t):
             repaired += 1
     for t in funds:
-        if fresh.host_down(provider.HOST):  # one failed host is asked once per run
+        if fresh.host_down(provider.HOST):  # out after three failures in a row
             break
         sink.activity(f"Refreshing fund data for {t}...")
         provider.fund(t)
@@ -327,8 +327,24 @@ def _refresh_stale(ctx, sink: SyncSink) -> dict[str, int]:
                 out["filings"] += 1
             except Exception:  # counted by freshness; the stored filing stays in use
                 continue
+        # a held fund with an SEC series and no stored filing: asked for again (one request a run;
+        # a fund SEC has no filing for costs one request per run). A filing that arrives
+        # means the positions are reclassified below.
+        for series, cik in repo.funds_without_filing(tickers):
+            if fresh.host_down(nport.SEC):
+                break
+            if series in nport.no_filing:  # SEC already said none, earlier in this run
+                continue
+            sink.activity(f"Looking for holdings of fund series {series}...")
+            try:
+                nport.ensure(series, cik)
+                out["filings"] += 1
+            except Exception:  # none at SEC, or the host failed: counted by freshness
+                continue
     if any(out.values()) or repaired:  # anything refreshed counts, even if another refresh failed
         sink.activity("Applying refreshed data...")
+        if clf.lookthrough is not None:
+            clf.lookthrough.forget_expansions()  # a fund first found "no filing" is looked at again
         reclassify_current(repo, clf)
     return out
 
@@ -391,7 +407,14 @@ def _failures(ctx) -> dict[str, Any]:
         row = repo.get_fund(ticker.upper())
         return row["series_id"] if row else None
 
-    return fresh.report(series_of)
+    held = {t for s in repo.held_symbols() if (t := normalize_symbol(s, ctx.classifier.aliases))}
+    held_series = {sid for t in held if (sid := series_of(t))}
+
+    def is_held(key: str) -> bool:
+        """`key` is a series ID or, for a fund with no SEC series, its ticker."""
+        return key in held_series or key in held
+
+    return fresh.report(series_of, is_held)
 
 
 def _write_report(paths: DataPaths, run_id: int, started: datetime, report: dict) -> Path:

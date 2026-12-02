@@ -230,6 +230,20 @@ class Repo:
             out.append(t)
         return out
 
+    def funds_without_filing(self, tickers: list[str]) -> list[tuple[str, str]]:
+        """(series_id, cik) of the funds among `tickers` that have an SEC series and no stored
+        filing at all."""
+        out = []
+        for t in dict.fromkeys(tickers):
+            r = self.conn.execute(
+                "SELECT f.series_id, f.cik FROM funds f WHERE f.fund_ticker = ? AND NOT EXISTS "
+                "(SELECT 1 FROM fund_filings ff WHERE ff.series_id = f.series_id)",
+                (t,),
+            ).fetchone()
+            if r and (r["series_id"], r["cik"]) not in out:
+                out.append((r["series_id"], r["cik"]))
+        return out
+
     def stale_filing_series(self, cutoff: str, tickers: list[str]) -> list[tuple[str, str]]:
         """(series_id, cik) of the funds among `tickers` whose newest stored filing was fetched
         before `cutoff`."""

@@ -6,8 +6,9 @@ answer) the stored data is used and the lookup is tried again on the next run: a
 is never stamped as checked. A lookup with nothing stored is the only one that can fail.
 
 `Freshness` is one per run (the engine builds a new context for each). It remembers which hosts
-failed, so a host that failed is asked once per run and not once per position, and counts what
-could not be refreshed and how old the stored data used was. It holds names and dates only.
+failed: a host that fails three times in a row (or refuses at once, offline) is not asked again
+this run, rather than once per position. It counts what could not be refreshed and how old the
+stored data used was. It holds names and dates only.
 """
 
 from __future__ import annotations
@@ -125,9 +126,11 @@ class Freshness:
             self.oldest_used = t
 
     # --- what the run says -------------------------------------------------------------
-    def report(self, series_of=None) -> dict:
-        """`series_of(ticker)` gives a fund's series ID so a fund whose profile and filing both
-        failed counts once."""
+    def report(self, series_of=None, held=None) -> dict:
+        """`series_of(ticker)` gives a fund's series ID, so a fund whose profile and filing both
+        failed counts once. `held(series_id)` says whether the user holds that fund directly:
+        `funds` counts those only. `funds_all` counts every fund that failed (reference funds
+        and funds inside funds too)."""
         funds: set[str] = set()
         stocks = lists = 0
         for key in self.failed:
@@ -140,10 +143,14 @@ class Freshness:
                 lists += 1
             else:
                 stocks += 1
+        funds_all = len(funds)
+        if held is not None:
+            funds = {f for f in funds if held(f)}
         oldest = self.oldest_used.date().isoformat() if self.oldest_used else None
         return {
             "failed": len(self.failed),
             "funds": len(funds),
+            "funds_all": funds_all,
             "stocks": stocks,
             "missing": len(self.missing),
             "hosts": sorted(self.down),

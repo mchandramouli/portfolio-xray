@@ -415,3 +415,44 @@ def test_neither_sentence_carries_an_amount(tmp_path):
     finally:
         ctx.repo.close()
     assert os and sqlite3 and age  # imported for the helpers' side effects only
+
+
+# --- 3.28 (b): the line counts the funds the user holds -------------------------------------------
+def test_the_line_counts_directly_held_funds_with_stored_data_computed_from_the_database(tmp_path):
+    from portfolio_xray.providers.symbols import normalize_symbol
+
+    http, calls = Refusing(tmp_path / "n"), Counting(fail=True)
+    ctx, rep = run_samples(tmp_path / "a", http=http, fetch=calls, age_days=120)
+    try:
+        repo = ctx.repo
+        held = {
+            t for s in repo.held_symbols() if (t := normalize_symbol(s, ctx.classifier.aliases))
+        }
+
+        def series(t):
+            row = repo.get_fund(t.upper())
+            return row["series_id"] if row else None
+
+        def has_data(t):
+            return repo.get_fund_profile(t) is not None or bool(
+                series(t) and repo.list_filings(series(t))
+            )
+
+        want = len({series(t) or t for t in held if has_data(t)})
+        rf = rep["refresh_failures"]
+        assert want > 20 and rf["funds"] == want  # computed here, not typed in
+        assert rf["funds_all"] > rf["funds"]  # reference funds and funds inside funds, kept
+        assert f"{want} funds and their holdings" in rf["line"]
+        assert str(rf["funds_all"]) not in rf["line"]
+        assert rf["failed"] > 6000  # the full count is kept
+    finally:
+        ctx.repo.close()
+
+
+def test_a_fund_that_is_not_held_is_kept_in_the_full_count_only():
+    f = Freshness(90)
+    for tk, kind in (("VOO", "profile"), ("S000009999", "filing")):
+        f.failure("h", tk, FetchError("x", 503), kind=kind)
+    rep = f.report(lambda t: {"VOO": "S1"}.get(t), lambda k: k == "S1")
+    assert rep["funds"] == 1 and rep["funds_all"] == 2
+    assert rep["line"].startswith("Could not refresh data for 1 fund and its holdings")
