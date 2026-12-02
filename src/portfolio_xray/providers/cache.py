@@ -36,6 +36,7 @@ class CachedProvider:
         self.max_age = self.freshness.max_age
         self.provider_name = provider_name
         self.errors: list[str] = []
+        self._failed: set[str] = set()  # tickers whose lookup failed this run: not asked twice
         self.activity = None  # callable(text), set by sync
 
     def _fresh(self, fetched_at: str | None) -> bool:
@@ -45,11 +46,27 @@ class CachedProvider:
 
     HOST = "yahoo finance"
 
-    def _stored_or_none(self, row, what: str, exc: BaseException | None):
+    def failed_lookup(self, ticker: str) -> bool:
+        """True when asking the data provider about `ticker` failed during this run."""
+        return ticker in self._failed
+
+    def retry(self, ticker: str) -> None:
+        """Allow one more ask for a ticker that failed earlier in this run (the refresh step at
+        the end of a run does this once for each missing lookup)."""
+        self._failed.discard(ticker)
+
+    def new_run(self) -> None:
+        """Forget this run's failures (a save from the page starts with a clean slate)."""
+        self._failed.clear()
+        self.errors.clear()
+        self.freshness.reset()
+
+    def _stored_or_none(self, row, what: str, exc: BaseException | None, kind: str = "stock"):
         """A refresh did not happen. The stored row, if it has a fetch date, is used and the
-        failure is counted; the row is not stamped, so the next run asks again."""
+        failure is counted; the row is not stamped, so the next run asks again. With nothing
+        stored the lookup is counted as missing, and is asked for again next run."""
         stored = row is not None and bool(row["fetched_at"])
-        self.freshness.failure(self.HOST, what, exc, stored=stored)
+        self.freshness.failure(self.HOST, what, exc, stored=stored, kind=kind)
         if stored:
             self.freshness.used_stored(row["fetched_at"])
 
@@ -61,7 +78,7 @@ class CachedProvider:
         row = self.repo.get_security(sid)
         if row and self._fresh(row["fetched_at"]):
             return None if row["security_type"] == UNKNOWN else _security_from_row(row)
-        if self.freshness.host_down(self.HOST):  # it failed earlier this run: not asked again
+        if self.freshness.host_down(self.HOST) or ticker in self._failed:  # not asked again
             self._stored_or_none(row, ticker, None)
             usable = row is not None and row["security_type"] not in (UNKNOWN, None)
             return _security_from_row(row) if usable and row["fetched_at"] else None
@@ -72,8 +89,10 @@ class CachedProvider:
         except Exception as e:  # any reason: use what is stored; try again next run
             if isinstance(e, ProviderError):
                 self.errors.append(str(e))
+            self._failed.add(ticker)
             self._stored_or_none(row, ticker, e)
             return _security_from_row(row) if row and row["security_type"] != UNKNOWN else None
+        self.freshness.success(self.HOST, ticker)
         if info is None:
             self.repo.put_security(
                 sid, ticker=sid.removeprefix("TICKER:"), security_type=UNKNOWN,
@@ -104,8 +123,11 @@ class CachedProvider:
             and known["security_type"] not in FUND_TYPES
         ):
             return None  # already looked up, and it is a stock (or unknown), not a fund
-        if self.freshness.host_down(self.HOST):  # it failed earlier this run: not asked again
-            self._stored_or_none(row, ticker, None)
+        # What is stored for this ticker: its fund profile, or else the stock row that says it is
+        # not a fund (stale, so asked again). Either one means a failure is a failed refresh.
+        basis, kind = (row, "profile") if row is not None else (known, "stock")
+        if self.freshness.host_down(self.HOST) or ticker in self._failed:  # not asked again
+            self._stored_or_none(basis, ticker, None, kind)
             return _fund_from_row(row) if row is not None else None
         if self.activity:
             self.activity(f"Looking up ticker {ticker}...")  # most tickers are stocks
@@ -114,8 +136,10 @@ class CachedProvider:
         except Exception as e:  # any reason: use what is stored; try again next run
             if isinstance(e, ProviderError):
                 self.errors.append(str(e))
-            self._stored_or_none(row, ticker, e)
+            self._failed.add(ticker)
+            self._stored_or_none(basis, ticker, e, kind)
             return _fund_from_row(row) if row else None
+        self.freshness.success(self.HOST, ticker)
         if info is None:
             return None  # not a fund, or unknown; the securities row records which
         if self.activity:

@@ -202,6 +202,34 @@ class Repo:
                 secs.append(t)
         return funds, secs
 
+    def unanswered_provider_tickers(self, tickers: list[str]) -> list[str]:
+        """Among `tickers`, those held as an open "provider does not know this symbol" item with
+        no stored answer at all (no security row, no fund profile): a lookup that failed with
+        nothing stored. A symbol the provider really does not know has an UNKNOWN row, so it is
+        not here."""
+        reason = "provider does not know this symbol"
+        asked = {
+            r[0].upper()
+            for r in self.conn.execute(
+                "SELECT p.symbol FROM review_items r "
+                "JOIN positions p ON p.position_id = json_extract(r.ref, '$.position') "
+                "WHERE r.kind = 'unclassified' AND r.status = 'open' "
+                "AND json_extract(r.ref, '$.reason') = ?",
+                (reason,),
+            )
+            if r[0]
+        }
+        out = []
+        for t in dict.fromkeys(tickers):
+            if t.upper() not in asked:
+                continue
+            if self.conn.execute(
+                "SELECT 1 FROM securities WHERE security_id = ?", (f"TICKER:{t}",)
+            ).fetchone() or self.get_fund_profile(t):
+                continue
+            out.append(t)
+        return out
+
     def stale_filing_series(self, cutoff: str, tickers: list[str]) -> list[tuple[str, str]]:
         """(series_id, cik) of the funds among `tickers` whose newest stored filing was fetched
         before `cutoff`."""

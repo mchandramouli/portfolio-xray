@@ -3,6 +3,7 @@ and every outbound request is refused or answered by a stub. The four samples ru
 bundle, so the numbers are the bundle's."""
 
 import json
+import re
 import shutil
 import sqlite3
 from datetime import UTC, datetime, timedelta
@@ -15,7 +16,7 @@ from portfolio_xray.accounts import FixedSalt
 from portfolio_xray.bundle import BUNDLE_ENV, DEFAULT_PATH
 from portfolio_xray.config import Config, load_config, load_overrides
 from portfolio_xray.freshness import FetchError, Freshness, host_failure, line
-from portfolio_xray.http import HttpClient, NotRecorded, Recorder, Response
+from portfolio_xray.http import HttpClient, NotRecorded, Recorder, Response, SecContactMissing
 from portfolio_xray.paths import INBOX_ENV
 from portfolio_xray.sync import run_sync
 
@@ -192,8 +193,6 @@ def test_aged_120_days_with_no_network_gives_the_same_numbers_as_a_fresh_run(tmp
         assert rf["failed"] > 0 and "sec.gov" in rf["hosts"] and rf["oldest_used"]
         assert rf["oldest_used"] <= (datetime.now(UTC) - timedelta(days=119)).date().isoformat()
         assert rf["line"].startswith("Could not refresh")
-        import re
-
         assert "$" not in rf["line"] and not re.search(r"\d\.\d", rf["line"])  # no amount
     finally:
         ctx.repo.close()
@@ -205,7 +204,7 @@ def test_one_failed_host_is_asked_once_per_run(tmp_path):
     try:
         sec = [u for u in http.asked if "sec.gov" in u]
         assert len(sec) == 1, sec  # the first request failed; no other fund asked again
-        assert len(calls.calls) <= 2, calls.calls  # and the provider: once, then not again
+        assert len(calls.calls) == 3, calls.calls  # the provider: three failures in a row, then out
         assert not [u for u in http.asked if "openfigi" in u]  # stored identifiers, not stale-asked
     finally:
         ctx.repo.close()
@@ -264,7 +263,10 @@ def test_aged_60_days_nothing_is_refetched(tmp_path):
         # request a fresh run makes. Nothing stored was asked for again.
         assert len(http.asked) == 1 and "browse-edgar" in http.asked[0] and calls.calls == []
         assert rep["refreshed"] == {"funds": 0, "securities": 0, "filings": 0}
-        assert rep["refresh_failures"]["failed"] == 0 and rep["refresh_failures"]["line"] is None
+        rf = rep["refresh_failures"]
+        assert rf["failed"] == 0 and rf["funds"] == 0
+        # the money-market child fund has no stored filing: missing, not a failed refresh
+        assert rf["missing"] == 1 and rf["line"].startswith("1 holding could not be looked up")
     finally:
         ctx.repo.close()
 
@@ -317,8 +319,12 @@ def test_nothing_stored_and_no_network_is_unclassified_never_an_error(tmp_path):
         assert (
             sum(r[0] for r in ctx.repo.conn.execute("SELECT value_cents FROM exposures")) == 150000
         )
-        # nothing was stored for them, so this is not a "failed refresh" of stored data
-        assert rep["refresh_failures"]["failed"] == 0 and rep["refresh_failures"]["line"] is None
+        # nothing was stored for them: not a failed refresh of stored data, but counted
+        rf = rep["refresh_failures"]
+        assert rf["failed"] == 0 and rf["missing"] == 2
+        assert rf["line"] == (
+            "2 holdings could not be looked up and are shown at fund level or as Unclassified."
+        )
     finally:
         ctx.repo.close()
 
@@ -342,7 +348,8 @@ def test_a_stored_filing_is_kept_when_the_feed_returns_an_error_status(tmp_path)
     try:
         assert [f["status"] for f in rep["files"]] == ["done"] * 4
         assert rep["refresh_failures"]["failed"] > 0
-        assert sum(1 for u in http.asked if "browse-edgar" in u) == 1  # a 503 takes the host out
+        # three 503s in a row take the host out; not one
+        assert sum(1 for u in http.asked if "browse-edgar" in u) == 3
     finally:
         ctx.repo.close()
 
@@ -385,13 +392,54 @@ def test_a_row_with_no_fetch_date_is_a_placeholder_not_stale():
     assert f.is_fresh((datetime.now(UTC) - timedelta(days=89)).isoformat())
 
 
-def test_the_line_is_one_plain_sentence_with_no_amount():
-    assert line(0, None) is None
-    one = line(1, "2026-08-01")
-    many = line(40, "2026-08-01")
-    assert one.startswith("Could not refresh 1 stored lookup,") and "40 stored lookups" in many
-    for s in (one, many):
-        assert "$" not in s and s.count(".") == 3 and "2026-08-01" in s
+def test_the_line_counts_funds_and_names_no_amount():
+    assert line(0, 0, 0, None) is None
+    one, many = line(1, 5, 0, "2026-08-01"), line(40, 6000, 0, "2026-08-01")
+    assert one == (
+        "Could not refresh data for 1 fund and its holdings, so the stored data was used. "
+        "It is tried again next run. The oldest data used was fetched 2026-08-01."
+    )
+    assert many.startswith("Could not refresh data for 40 funds and their holdings,")
+    assert "6000" not in many and "6,000" not in many  # funds, not every stock inside them
+    only_stocks = line(0, 9, 0, "2026-08-01")
+    assert only_stocks.startswith("Could not refresh stock details, so the stored data was used.")
+    both = line(2, 0, 3, "2026-08-01")
+    assert both.endswith("3 holdings could not be looked up and are shown at fund level or as "
+                         "Unclassified.")  # fmt: skip
+    assert line(0, 0, 1, None) == (
+        "1 holding could not be looked up and is shown at fund level or as Unclassified."
+    )
+    for t in (one, many, only_stocks, both):
+        assert "$" not in t and not re.search(r"\d\.\d", t)
+
+
+def test_three_failures_in_a_row_take_a_host_out_and_a_success_resets_the_count():
+    f = Freshness(90)
+    boom = FetchError("x", 503)
+    f.failure("h", "a", boom)
+    f.failure("h", "b", boom)
+    assert not f.host_down("h")
+    f.success("h")
+    f.failure("h", "c", boom)
+    f.failure("h", "d", boom)
+    assert not f.host_down("h")  # a success between them: the count started again
+    f.failure("h", "e", boom)
+    assert f.host_down("h")  # three in a row
+
+
+def test_an_offline_refusal_or_a_missing_contact_takes_a_host_out_at_once():
+    for exc in (NotRecorded("offline"), SecContactMissing("no contact")):
+        f = Freshness(90)
+        f.failure("h", "a", exc)
+        assert f.host_down("h")
+
+
+def test_a_404_or_a_bad_answer_never_counts():
+    f = Freshness(90)
+    for i in range(10):
+        f.failure("h", str(i), FetchError("x", 404))
+        f.failure("h", f"b{i}", ValueError("bad xml"))
+    assert not f.host_down("h")
 
 
 def test_the_fund_list_failure_keeps_the_stored_list_and_is_asked_once(tmp_path):
@@ -426,11 +474,73 @@ def test_the_page_and_the_warnings_endpoint_carry_the_line(tmp_path):
         with eng.db.write() as repo:
             rid = repo.start_sync_run()
             repo.finish_sync_run(
-                rid, "done", json.dumps({"refresh_failures": {"line": line(3, "2026-07-01")}})
+                rid, "done", json.dumps({"refresh_failures": {"line": line(3, 9, 0, "2026-07-01")}})
             )
         w = c.get("/warnings").json()
-        assert len(w) == 1 and w[0].startswith("Could not refresh 3 stored lookups")
+        assert len(w) == 1 and w[0].startswith("Could not refresh data for 3 funds")
         assert "$" not in w[0]
     finally:
         c.__exit__(None, None, None)
     _ = wait_done
+
+
+# --- (c) a missing lookup is retried and repaired by the next run ---------------------------------
+class Flaky:
+    """The data provider: fails (like no network) for `down`, answers from the recording else."""
+
+    def __init__(self, down=()):
+        self.down, self.calls = set(down), []
+
+    def __call__(self, t):
+        self.calls.append(t)
+        if t in self.down:
+            from portfolio_xray.providers.base import ProviderError
+
+            raise ProviderError(f"{t}: offline")
+        return RECORDED.get(t)
+
+
+def _held(tmp, symbols):
+    rows = "".join(
+        f"Acme,A-1,Main,taxable,{s},Held {s},STOCK,1000.00,2026-11-20\n" for s in symbols
+    )
+    f = tmp / "in.csv"
+    f.write_text(
+        "institution,account,account_name,account_type,symbol,description,security_type,"
+        "market_value,as_of\n" + rows
+    )
+    return f
+
+
+def test_a_missing_lookup_is_asked_for_and_repaired_by_the_next_run(tmp_path, monkeypatch):
+    monkeypatch.setenv(BUNDLE_ENV, str(tmp_path / "no-bundle.gz"))  # nothing stored at the start
+    data = tmp_path / "data"
+    http = Refusing(tmp_path / "n")
+    down = Flaky(down={"AAPL"})
+    ctx = cli.make_context(data, FixedSalt("a"), down, http=http)
+    try:
+        shutil.copy(_held(tmp_path, ["AAPL", "MSFT"]), ctx.paths.inbox / "a.csv")
+        rep = run_sync(ctx)
+        assert rep["refresh_failures"]["missing"] == 1  # AAPL: nothing stored, lookup failed
+        q = ctx.repo.conn.execute
+        before = q("SELECT method FROM exposures e JOIN positions p USING(position_id) "
+                   "WHERE p.symbol='AAPL'").fetchall()  # fmt: skip
+        assert {r[0] for r in before} == {"unclassified"}
+        assert ctx.repo.get_security("TICKER:AAPL") is None  # nothing stored for it
+    finally:
+        ctx.repo.close()
+    # the next run: the network is back; nothing new is dropped in the inbox
+    back = Flaky()
+    ctx2 = cli.make_context(data, FixedSalt("a"), back, http=http)
+    try:
+        rep2 = run_sync(ctx2)
+        assert "AAPL" in back.calls  # asked for again, though no file was imported
+        assert rep2["refresh_failures"]["missing"] == 0 and rep2["refresh_failures"]["line"] is None
+        after = ctx2.repo.conn.execute(
+            "SELECT method FROM exposures e JOIN positions p USING(position_id) "
+            "WHERE p.symbol='AAPL'"
+        ).fetchall()
+        assert {r[0] for r in after} != {"unclassified"}  # reclassified without a re-import
+        assert ctx2.repo.get_security("TICKER:AAPL") is not None
+    finally:
+        ctx2.repo.close()

@@ -203,7 +203,9 @@ class NPortStore:
         if self.activity:
             self.activity(f"Fetching holdings for {self.label or series_id}...")
         try:
-            for accession, _filed in list_feed(self.http, series_id):
+            feed = list_feed(self.http, series_id)
+            self.freshness.success(self.SEC, series_id)  # the host answered
+            for accession, _filed in feed:
                 row = self.repo.get_filing_by_accession(accession)
                 if row is None:
                     parsed = parse_nport(fetch_filing_xml(self.http, cik, accession))
@@ -213,17 +215,20 @@ class NPortStore:
                     return row
         except Exception as e:  # any reason: no network, a status, a timeout, a bad answer
             return self._use_stored(series_id, usable, e)
-        if held and as_of is None:
-            return held[0]
+        # The feed answered with no usable filing. A stored filing is never replaced by that:
+        # use it, with or without a statement date (the newest one on or before the date).
+        for h in held:
+            if as_of is None or h["period_date"] <= as_of.isoformat():
+                return h
         raise FilingNotFound(f"no NPORT-P filing found for series {series_id}")
 
     def _use_stored(self, series_id: str, usable, exc: BaseException | None):
         if usable is None:  # nothing stored: this is the one lookup that can fail
             if exc is not None:
-                self.freshness.failure(self.SEC, f"filings {series_id}", exc, stored=False)
+                self.freshness.failure(self.SEC, series_id, exc, stored=False, kind="filing")
                 raise exc
             raise FilingNotFound(f"no stored filing for series {series_id}")
         self.last_refresh_failed = True
-        self.freshness.failure(self.SEC, f"filings {series_id}", exc)
+        self.freshness.failure(self.SEC, series_id, exc, kind="filing")
         self.freshness.used_stored(usable["fetched_at"])
         return usable

@@ -61,6 +61,14 @@ class Classifier:
         self.lookthrough_notes: list[str] = []  # warnings from the last look-through
         self.flagged: set[str] = set()  # tickers whose Other/Derivatives share is over 10%
 
+    def new_run(self) -> None:
+        """Start with no memory of earlier failures: used by every save from the page, whose
+        classifier lives for many saves."""
+        getattr(self.provider, "new_run", lambda: None)()
+        if self.lookthrough is not None:
+            self.lookthrough.new_run()
+        self.lookthrough_notes.clear()
+
     @property
     def aliases(self) -> dict[str, str]:
         return self.overrides.aliases
@@ -255,6 +263,12 @@ class Classifier:
             return unclassified(p, "proxy loop")
         res = self.classify_position(proxy_pos, as_of, depth + 1)
         if res.review_reason:
+            failed = getattr(self.provider, "failed_lookup", lambda t: False)
+            if failed(normalize_symbol(ov.proxy, self.aliases) or ov.proxy):
+                return unclassified(
+                    p, f"proxy {ov.proxy} could not be looked up just now (the data source did "
+                    "not answer); it is tried again on the next run or save"
+                )  # fmt: skip
             return unclassified(p, f"proxy {ov.proxy} could not be classified: {res.review_reason}")
         parts = tuple(
             Part(
