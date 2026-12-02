@@ -118,7 +118,7 @@ def test_a_fund_with_no_filing_at_sec_is_asked_once_per_run(tmp_path):
     ctx2 = cli.make_context(tmp_path / "data", FixedSalt("a"), Counting(), http=http2)
     try:
         run_sync(ctx2)
-        assert http2.feeds == 1  # and once again in the next run
+        assert http2.feeds == 0  # 3.29: SEC said none, so the next run does not ask again
     finally:
         ctx2.repo.close()
     assert gzip and Path

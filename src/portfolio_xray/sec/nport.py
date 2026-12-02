@@ -174,6 +174,12 @@ class NPortStore:
     def new_run(self) -> None:
         self.no_filing.clear()
 
+    def _marked(self, series_id: str) -> bool:
+        """SEC said "no filing" for this series less than the lookup age ago."""
+        return (at := self.repo.no_filing_mark(series_id)) is not None and self.freshness.is_fresh(
+            at
+        )
+
     def _fresh(self, row) -> bool:
         return self.freshness.is_fresh(row["fetched_at"])
 
@@ -204,7 +210,7 @@ class NPortStore:
                     break
         if self.freshness.host_down(self.SEC):  # three failures in a row: not asked again
             return self._use_stored(series_id, usable, None)
-        if usable is None and series_id in self.no_filing:  # SEC said none, earlier this run
+        if usable is None and (series_id in self.no_filing or self._marked(series_id)):
             raise FilingNotFound(f"no NPORT-P filing found for series {series_id}")
         if self.activity:
             self.activity(f"Fetching holdings for {self.label or series_id}...")
@@ -226,7 +232,10 @@ class NPortStore:
         for h in held:
             if as_of is None or h["period_date"] <= as_of.isoformat():
                 return h
+        # SEC answered and has nothing for this fund: remember it for the lookup age. A failed
+        # request never gets here (it raised above), so a failure is never remembered.
         self.no_filing.add(series_id)
+        self.repo.mark_no_filing(series_id)
         raise FilingNotFound(f"no NPORT-P filing found for series {series_id}")
 
     def _use_stored(self, series_id: str, usable, exc: BaseException | None):

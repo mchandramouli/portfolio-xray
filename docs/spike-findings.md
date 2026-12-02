@@ -643,3 +643,28 @@ Tests: **779 passed** (775 + 4 new); ruff clean.
 | Nothing says "asked once per run" for a failed host | `grep` finds none; the one left is the fund list, which is tried once per run |
 
 **Could not verify.** No live call: a fund with no filing at SEC costing one request per run is shown against a stub, not the real feed. "Held directly" ignores funds reached only through an override proxy.
+
+## Task 3.29 results (remember that a fund has no filing)
+Tests: **789 passed** (779 + 10 new in `tests/test_no_filing_mark.py`); ruff clean.
+
+| Exit check | Result |
+|---|---|
+| Run 1 on the shipped bundle, four samples, SEC answering from a stub | **6 feed requests before and 6 after** (the same series). Marks written: those 6 series |
+| Run 2, empty inbox | **5 feed requests before, 0 after.** The failing test (written first) asserted none and failed with the 5 |
+| A new statement for an existing account | No request for a marked series |
+| Marks aged 120 days | Each held series asked once and restamped; the one only reached through a look-through (the money-market fund inside GSIMX) is not asked by an empty-inbox run and stays aged |
+| `lookup_max_age_days: 1`, marks two days old | Asked again; with 90 it is not |
+| SEC refusing, or answering 503 | Nothing stamped; the next run asks and then stamps |
+| Expired mark, feed now lists a filing | Stored, mark deleted, no line |
+| Exposure rows on the samples | **Equal to the rows before this task, row for row** (23,559 rows compared) |
+| The 3.28 test (SEC down, then answering) | Passes unchanged |
+| New database still seeds from the bundle | Yes; `fund_no_filing` is not a bundle table |
+
+A mutation that stamps on a failed request fails three tests.
+
+**Changed test.** `test_a_fund_with_no_filing_at_sec_is_asked_once_per_run` (3.28) said the next run asks once more; with the mark it asks none. Its last assertion was changed from 1 to 0. Logged in `deviations.md`.
+
+**Could not verify.**
+- No live call: SEC's real feed behaviour for a fund with no filing is a stub.
+- A fund that starts filing is seen up to `lookup_max_age_days` late (accepted).
+- The skip in a container or across an engine restart was not run; the mark is in the database, so it should persist.
