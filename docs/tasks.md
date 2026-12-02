@@ -172,5 +172,28 @@ Notes for the builder:
 - **Schema changes** go into `0001_init.sql` in place.
 - **Live calls:** none are needed in this phase. Tests stay offline.
 
+## Phase 3d — Lookup age and failed refresh
+Decided 2026-12-02 at the 3c-2 review. Read "Changes after the Phase 3c review" in design-v2.md first.
+Purpose: the bundled lookups were fetched on 2026-11-30 and every age limit is 30 days, so from 2026-12-30 a first run refetches everything, and with no network it loses look-through. Fix both before testers get the app.
+
+| # | Task | Exit check |
+|---|---|---|
+| [ ] 3.25 | One age limit and a safe failure. Add `lookup_max_age_days` (default 90) to the config and use it everywhere an age is tested: the provider cache, the fund ticker list, fund filings and the stale refresh in `sync.py`. Remove the separate 30-day defaults. When a refresh fails for any reason (no network, an error status, a timeout, a bad answer), use the stored data and continue: the fund ticker list keeps the stored list; a fund keeps its newest stored filing; a security keeps its stored details. A failed refresh is not stamped as checked, so the next run tries again, and it is tried once per run, not once per position. Only a lookup with nothing stored can fail. The run report counts refreshes that failed and gives the oldest fetch date used; `GET /warnings` and the run summary say so in one plain line | With every stored fetch date aged 120 days and every outbound request refused, the four samples on the shipped bundle give the same total, the same Unclassified share and the same look-through share (32.3% of dollars) as a fresh run, and the run finishes in seconds. The same aged data with the network answering refreshes and stamps it. Aged 60 days: nothing is refetched. A ticker with nothing stored and no network is Unclassified or fund-level as today, never an error. One failed host is asked once per run. The warning line names no amount |
+| [ ] 3.26 | Guide and docs. `docs/user-guide.md`: replace the 30-day wording with the real rule (stored lookups are reused for 90 days; if a refresh cannot be done the stored data is used and the page says so). Update the "Network rules" and config tables in build-spec.md. Append a "Phase 3d summary" to `spike-findings.md`: what was built, test count, the aged-bundle numbers, anything not verified. **Review point** | The guide states no age other than the configured one; nothing in the docs says 30 days for a lookup |
+
+Notes for the builder:
+- **No live calls.** Tests stay offline: age the stored dates and refuse or replay requests.
+- **Do not rebuild the bundle.** Its fetch dates stay as they are.
+- **Do not change what is fetched or when anything else is cached**, only the age test and what happens when a refresh fails.
+
+## Release steps before testers (user and reviewer, not the builder)
+In this order, after the Phase 3d review:
+1. **Live cold run** by the reviewer with the user's go-ahead: the real network, the user's SEC contact read from config, a temporary data folder, the four samples. Record first-run time, request counts and how long a save waits during the run.
+2. **Fix the docs** from what that run shows: the guide, the README, the pitch's alpha-status paragraph.
+3. **Squash to one new root commit** (user). The contact email is in commits 0.2 to 0.8, so the squash must start a new history with no parent, not squash the recent commits onto the old ones. Check the result holds no email before any push.
+4. **Push to a remote** (user).
+5. **The user's own clean test:** clone fresh, follow `docs/user-guide.md` from nothing, with real statements.
+6. **Then alpha testers.**
+
 ## Phases 4–5
 Not broken down yet. Phase 4: targets and drift, account-type view, history, the MCP source adapter. Phase 5: the agent.

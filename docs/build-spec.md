@@ -520,7 +520,7 @@ CLI: `portfolio engine` starts the engine; `portfolio ui` starts the web app; `p
 ## Config files (`data/config/`)
 | File | Content |
 |---|---|
-| `config.yaml` | `keep_processed`, `stale_account_days`, `mixed_dates_days`, `drop_guard_pct`, `cd_short_as_cash`, `stable_value_as`, `sec_user_agent` (contact for SEC requests; no default), `llm_enabled`. The optional OpenFIGI key is in the secrets store (or `OPENFIGI_API_KEY`), not here. Clearing it removes it from the keychain and the file |
+| `config.yaml` | `keep_processed`, `stale_account_days`, `lookup_max_age_days` (default 90: age after which a stored lookup is checked again), `mixed_dates_days`, `drop_guard_pct`, `cd_short_as_cash`, `stable_value_as`, `sec_user_agent` (contact for SEC requests; no default), `llm_enabled`. The optional OpenFIGI key is in the secrets store (or `OPENFIGI_API_KEY`), not here. Clearing it removes it from the keychain and the file |
 | `sources.yaml` | MCP and API sources, tool allowlists, mappings |
 | `overrides.yaml` | Manual classifications and symbol aliases. Format below. Written by the classify screen as well as by hand |
 | `targets.yaml` | Target allocation weights |
