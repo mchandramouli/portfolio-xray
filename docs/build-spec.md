@@ -17,91 +17,84 @@ How [design-v2.md](design-v2.md) is laid out in code. The design says what the s
 ```
 portfolio-xray/
   CLAUDE.md
-  pyproject.toml
+  pyproject.toml  uv.lock
+  Dockerfile  compose.yaml  start.sh   # one container running `portfolio start`
   config/                      # example files only; real ones live in data/config/
     config.example.yaml
     sources.example.yaml
     overrides.example.yaml
     overrides.401k.example.yaml   # nine plan funds from the Fidelity sample
     targets.example.yaml
-  data/                        # git-ignored
+  data/                        # a folder on the user's machine (mounted at /data); git-ignored
     portfolio.db
     config/                    # config.yaml, sources.yaml, overrides.yaml, targets.yaml
-    inbox/  processed/  failed/  reports/  backups/
+    secrets/  reports/  backups/   # backups/ keeps the engine's last three database copies
+  statements/                  # a second folder on the user's machine (mounted at /statements)
+    inbox/  processed/  failed/
   docs/
   src/portfolio_xray/
     models.py                  # Position, SecurityInfo, FundInfo, enums
     config.py                  # loads and validates the YAML files
+    paths.py                   # data folder layout, inbox override, owner-only permissions
+    secrets.py                 # salt and API keys: OS keychain, else an owner-only file
+    settings.py                # SEC contact and OpenFIGI key, written by the engine
     db/
       connection.py
       migrate.py               # applies migrations/NNNN_*.sql in order
       migrations/
-      repo.py                  # all SQL lives here
+      repo.py                  # all write SQL lives here
     sources/
       base.py                  # HoldingsSource protocol
       registry.py              # @register_source, entry points, auto-detect
-      file_base.py             # FileSource: detect(path), parse(path)
-      csv_base.py              # CsvSource(FileSource)
-      xls_base.py              # XlsSource(FileSource), sectioned workbooks
+      file_base.py  csv_base.py  xls_base.py
       generic.py  fidelity.py  wealthscape.py  wealthfront.py  wellsfargo.py
-      mcp.py                   # McpSource, McpAdapter            (Phase 3)
+      mcp.py                   # McpSource, McpAdapter            (later phase)
     accounts.py                # identity, hashing, naming, close, duplicates
-    snapshots.py               # statement semantics, current view, drop guard
-    http.py                    # one client: per-host headers and rate limits, record/replay (Phase 2)
-    providers/
-      base.py                  # SecurityDataProvider protocol
-      yfinance_provider.py
-    sec/
-      tickers.py               # ticker → CIK / series / class      (Phase 2)
-      nport.py                 # fetch and parse N-PORT             (Phase 2)
-    figi.py                    # OpenFIGI client                    (Phase 2)
-    lookthrough.py             # normalization, fund-of-funds       (Phase 2)
-    classify/
-      precedence.py            # manual → lookthrough → fund_level → heuristic → unclassified
-      overrides.py
-      overrides_file.py        # atomic write of one entry into overrides.yaml
-      fund_level.py            # category lookup table, asset-class and sector splits
-      equity.py                # region, cap, style, sector
-      bonds.py                 # bond type, maturity, CD and bond description parsing
-      reference_sets.py        # cap and style from reference ETFs  (Phase 2)
+    snapshots.py               # statement semantics, building -> visible, drop guard
+    http.py                    # one client: per-host headers and rate limits, record/replay
+    providers/                 # SecurityDataProvider; yfinance; the cache
+    sec/                       # ticker -> series; N-PORT fetch and parse
+    figi.py                    # OpenFIGI client
+    lookthrough.py             # normalization, fund-of-funds
+    classify/                  # precedence, overrides, fund level, equity, bonds, reference sets
     exposure.py                # allocation, largest-remainder rounding, reconciliation
     review.py                  # review queue
-    classifying.py             # Classify screen and `classify set`: save entry, reclassify current snapshots
+    classifying.py             # save an override, reclassify current snapshots, rebuild
     importer.py                # the one import path: detect, parse, snapshot, classify, build
-    classifying.py             # save an override, then reclassify current snapshots in place
-    secrets.py                 # salt and API keys: OS keychain, else an owner-only file (Phase 3)
-    paths.py                   # data folder layout, inbox override, create-if-missing (Phase 3)
-    settings.py                # run-time settings the app writes: SEC contact, OpenFIGI key (Phase 3)
-    sync.py                    # one-shot orchestration, run report (Phase 3)
-    progress.py                # progress kept in memory by the engine; plain-text sink for the CLI (Phase 3c)
-    actions.py                 # what a user may change: settings, account name and type, held statements (Phase 3)
-    bundle.py                  # export and seed the bundled lookups (Phase 3)
-    engine/                    # the one process that owns the data (Phase 3c)
-      app.py                   # API routes; create_app(make_ctx) so tests inject an offline context
-      db.py                    # connections for one process: reads at any time, one write at a time
-      jobs.py                  # the sync job: start, one at a time, stop, in-memory progress
-      queries.py               # read-only SQL behind the read endpoints (moved from ui/queries.py)
-      server.py                # bind the port, then open the database; startup recovery; stop signal
+    sync.py                    # one run: inbox scan, import, move files, refresh, report, backup
+    progress.py                # MemorySink (the engine's progress), EchoSink (the terminal)
+    bundle.py  bundled/        # export and seed the bundled lookups; the shipped bundle
+    engine/                    # the one process that owns the data
+      server.py                # bind the port first, then open the database; EmbeddedEngine
+      app.py                   # FastAPI routes; the client header and Host check
+      core.py                  # Engine: start (seed, recover), state, stop
+      db.py                    # one write transaction at a time; a read connection per thread
+      job.py                   # the sync as a thread: one at a time, stop, in-memory progress
+      queries.py               # every read the page needs, as plain rows
+      writes.py                # every change the page or the CLI may make
+      models.py                # request bodies
+      context.py               # wiring: classifier, accounts, look-through
+      session.py               # how a command reaches the engine, or runs one for its length
       client.py                # the only way the web app and the CLI reach the engine
-    (removed in 3c: background.py, synclock.py)
+    supervisor.py              # `portfolio start`: engine, then web app; stop order; exit if one ends
     cli.py
-    ui/
+    ui/                        # the web app: no database, no data path
       app.py
-      frames.py                # data-frame shaping for the views; no SQL, no database
-      views/
+      frames.py                # data-frame shaping; no SQL
+      views/                   # processing, review, setup
   tests/
     fixtures/
       brokers/<broker>/        # sample exports with fake values
       nport/  figi/  yfinance/ # recorded responses
+    engine_helpers.py  browser_helpers.py  old_queries.py
 ```
 
 ## Dependency rules
 - `sources/` depends only on `models.py`. A plugin never touches the database, the salt or the network (except `mcp.py`). It returns `Statement`s; `accounts.py` derives the account key.
 - Only `http.py`, `providers/`, `sec/`, `figi.py` and `sources/mcp.py` reach the network.
 - `classify/` and `lookthrough.py` read cached data through `db/repo.py`; they do not fetch.
-- `ui/` reads through `ui/queries.py` only and never writes, except to trigger an import/sync and resolve review items.
-- All SQL is in `db/repo.py` and `ui/queries.py`. The migration runner (`db/migrate.py`) is the one exception.
-- The UI opens the database read-only and contains no SQL. Its only writes go through `importer.py`, `review.py` and `classifying.py`. The Classify screen's Save button calls `classifying.py`, which writes the overrides file and rebuilds the affected exposure rows through `db/repo.py`, on its own short-lived writable connection. `portfolio classify set` calls the same function.
+- All write SQL is in `db/repo.py`; all read SQL for the page is in `engine/queries.py`. The migration runner (`db/migrate.py`) is the one exception.
+- Only the engine opens the database. `ui/` and a client of the API never do.
 
 ### Engine and web app (Phase 3c)
 These replace the two UI rules above.
@@ -554,7 +547,7 @@ aliases:
 ## Data folders
 All paths hang off one data folder: `./data` by default, `--data-dir` or `PORTFOLIO_DATA_DIR` to change it.
 
-`PORTFOLIO_PROVIDER_FIXTURE` is for tests only: it makes the app answer provider lookups from a recorded JSON file, so a browser test can run the real app offline. It is unset in normal use.
+These are for tests only, and unset in normal use: `PORTFOLIO_PROVIDER_FIXTURE` makes the engine answer provider lookups from a recorded JSON file; `PORTFOLIO_PROVIDER_DELAY` adds seconds to each lookup (a slow run to watch); `PORTFOLIO_HTTP_OFFLINE` makes every outbound request fail at once; `PORTFOLIO_BUNDLE` points at another bundle file or none.
 
 | Path | Content |
 |---|---|
@@ -564,7 +557,7 @@ All paths hang off one data folder: `./data` by default, `--data-dir` or `PORTFO
 | `inbox/`, `processed/`, `failed/` | Statement files (Phase 3). `PORTFOLIO_INBOX_DIR` can point the inbox at a separate folder |
 | `reports/`, `backups/` | Run reports and database copies |
 
-In the container the data folder and the statements folder are two mounted volumes. Nothing else in the container holds state.
+In the container the data folder and the statements folder are two host folders mounted at `/data` and `/statements`. Nothing else in the container holds state. The data folder is 0700 and its files 0600, set by the engine when it creates them. A full backup is a copy of the data folder while the app is stopped; the engine's own copies in `backups/` are database files only and do not hold the key in `secrets/`.
 
 ## CLI
 | Command | Phase | Purpose |
