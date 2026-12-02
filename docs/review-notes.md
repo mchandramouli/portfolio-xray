@@ -12,10 +12,10 @@ Start here after a break. Check `git log` and the ticks in [tasks.md](tasks.md) 
 
 | Item | State |
 |---|---|
-| Built and reviewed | Phases 0, 1, 1b, 2, 3a, 3b, 3c-1, 3c-2. 739 tests at the end of 3c-2 |
+| Built and reviewed | Phases 0, 1, 1b, 2, 3a, 3b, 3c-1, 3c-2, and 3d (passed with fixes). 756 tests at the end of 3d |
 | What the app is now | One engine process owns the database and does all the work; the web app and the CLI call its local API; one container runs both; the data is a host folder |
-| With the builder | Phase 3d, tasks 3.25 and 3.26: one lookup age limit of 90 days, and a failed refresh uses stored data. Docs committed as `9295d16`; the prompt was given to the user on 2026-12-02 |
-| Next for the reviewer | Review Phase 3d with the "Phase 3d review checklist" below |
+| With the builder | Task 3.27, the Phase 3d review fixes. Docs written 2026-12-02, not yet committed by the user when this was written; the prompt was given to the user the same day |
+| Next for the reviewer | Review 3.27 with the "Task 3.27 review checklist" below |
 | After that | "Release steps before testers" in tasks.md: live cold run, fix docs, squash to a new root commit and push (user), the user's own clean test, then testers |
 | Then | Phase 4, not broken into tasks: targets and drift, account-type view, history, MCP source adapter |
 
@@ -48,6 +48,7 @@ Settled, do not reopen without a reason:
 | 2026-12-01 | Phase 3c-1 (engine and API) built and reviewed. Passed with fixes. 713 tests, 2 skipped. The fixes are task 3.19b at the start of 3c-2. Next: review of 3c-2 after task 3.24 |
 | 2026-12-02 | Phase 3c-2 (web app on the API, container, guide) built and reviewed. Passed. 739 tests. Phase 3 is complete. Open: the bundle-expiry decision, then a live cold run before alpha testers |
 | 2026-12-02 | Bundle expiry decided (user): a failed refresh uses stored data; one age limit of 90 days. Phase 3d (tasks 3.25, 3.26) written. Then the release steps in tasks.md, then Phase 4 |
+| 2026-12-02 | Phase 3d built and reviewed. Passed with fixes. 756 tests. The fixes are task 3.27. Next: review of 3.27, then the release steps |
 
 ## Decisions so far
 - **Treasury-bill and ultrashort funds are US Bonds**, not Cash. A bond fund's reported cash is counted as bonds. Only money market funds and bank sweeps are Cash.
@@ -187,6 +188,49 @@ Settled, do not reopen without a reason:
 - The image has no `curl` and no `kill` binary. Reach the engine with `docker exec <c> python -c` and a proxy-free opener; kill a process with `sh -c "kill -9 PID"`; find it with a pattern such as `[c]li engine --port` so the search does not match itself.
 - Read the database from the host with a `mode=ro` connection only while the container is stopped or just killed.
 
+## Decisions in the Phase 3d review (2026-12-02)
+- **Task 3.27 (user said go ahead):** the six fixes below.
+- **Warning wording:** written into 3.27 as the reviewer's recommendation (count funds, not stocks). The user approved the task without answering this point separately; confirm it at the 3.27 review.
+- **Deviations:** all Phase 3d entries accepted, except "one failed host is asked once per run", replaced by three in a row.
+
+### What the 3d review found
+| # | Severity | Finding | Fixed in |
+|---|---|---|---|
+| 1 | High | One failed lookup takes the host out for the rest of the run, including lookups with nothing stored. Any `ProviderError` counts, and the Yahoo wrapper raises it for any one-ticker error. No bundle, 5th lookup failing once: 5 provider calls instead of 211, Unclassified 70.64% instead of 4.23%, 293 open review items instead of 14; total exact | 3.27a |
+| 2 | High | That run reported `failed: 0` and no line, because lookups with nothing stored are not counted | 3.27b, c |
+| 3 | Medium | The save path's `Freshness` lives as long as the engine. After one offline save, three later saves with the network back asked the provider nothing and said "provider does not know this symbol"; a run in between did not clear it | 3.27d |
+| 4 | Low | An empty, successful feed answer with a statement date drops the stored filing: look-through went to zero and Unclassified to 4.23%. The builder's "network answering" test uses that stub and checks no numbers | 3.27e |
+| 5 | Low | Fresh and aged 120 differ on GSIMX. Fresh, the refused request for its money-market child (S000009242) drops the fund to fund level; aged, the host is already out, the child is kept as a fund and GSIMX is looked through. 32.28% against 32.27%, 59 more rows | 3.27f |
+| 6 | Low | "Could not refresh 6277 stored lookups" for 320 positions | 3.27g |
+| 7 | Low | Read in the code, not run: `_refresh_stale` skips the reclassify when anything failed, so data refreshed in the same run is not applied until a later statement | 3.27c |
+
+### What the 3d review confirmed
+- Aged 120 days, no network: $10,982,628.03, Unclassified 0.93%, reconciliation clean, 1.8 s; SEC asked once, the provider once.
+- Aged 60 days: every exposure row equal to a fresh run (37,937 rows); nothing stored asked for.
+- Aged 120 days, the feed listing each fund's stored filings: 51 held filings stamped, 6,214 stock details refreshed, nothing held left stale; a second run made no request.
+- Not stamped on failure: the next run with the network back refreshed 58 funds, 150 securities, 51 filings, and the line cleared.
+- The line is in the run summary data and `GET /warnings`, with no amount and no contact.
+- Zero occurrences of the SEC contact in the 3d diff, commit messages and tracked files. No "30 days" for a lookup outside historical records.
+
+### How the 3d review was done (reusable)
+- Import `tests/test_lookup_age.py` from a probe: `run_samples`, `age`, `Refusing`, `Counting`, `stored_fund_list_answer`.
+- Compare runs by every exposure row joined to its position's symbol, not by shares.
+- A realistic feed: answer `FEED_URL` per `params["CIK"]` with `<accession-number>` entries read from the bundle's `fund_filings`.
+- No bundle: `PORTFOLIO_BUNDLE=/nonexistent`. One failure: a fetch that raises `ProviderError` on its Nth call only.
+- Engine: `engine_client(tmp, make_ctx=...)` with a fetch and an HTTP client that fail on a flag; age the tables inside `eng.db.write()`.
+
+## Task 3.27 review checklist
+- **Tests and lint.**
+- **Rerun finding 1:** no bundle, 5th lookup failing once; 211 calls and 4.23%. Then three in a row, and two, a success, two.
+- **Aged 120, no network:** row-for-row equal to fresh; each host asked at most three times; time.
+- **Missing lookups:** counted, in the line, and repaired by the next run with the network back, with no new statement for that account.
+- **Mixed run:** some refreshes work and one fails; the refreshed data is applied.
+- **Save path:** offline save, then network back; the provider is asked. The reason text when offline.
+- **Empty feed with a statement date;** the builder's test now asserts numbers.
+- **GSIMX** the same fresh and aged; the child kept as a fund when its lookup errors.
+- **The line:** wording, no amount, in the summary and `GET /warnings`; look at it on the page. Confirm the wording with the user.
+- **Docs:** guide and build-spec match.
+
 ## For the user guide (do not lose these)
 - **Optional OpenFIGI key:** tell users that a free key from openfigi.com speeds up the first run, how to get one and where to put it, and that it ties their lookups (which securities, never amounts) to their OpenFIGI account.
 - **First run is slower than later runs:** holdings not in the bundle are looked up once and then cached.
@@ -309,3 +353,4 @@ Settled, do not reopen without a reason:
 - Phase 3b: any live call, so first-run time on a real network; Linux and Windows; the lock warning as rendered on the page; a person following the guide from nothing.
 - Phase 3c-1: that each read endpoint returns what the old query did (the builder's tests only); a save's wait during a very large file; containers; Windows; any live call.
 - Phase 3c-2: the guide's backup and restore steps (the builder ran them; the reviewer did not rerun them); each read endpoint against the old page beyond the total, look-through share and top names; any live call; Linux and Windows; power loss or the Docker VM dying.
+- Phase 3d: the line as drawn on the page; aged data inside the container; whether a later run repairs positions left Unclassified by a failed first lookup; a new fund with nothing stored after one SEC 503; any live call. Estimate, not measured: once the bundle passes 90 days a first run refetches about 6,200 stock details, about 35 minutes at 0.34 s each.
