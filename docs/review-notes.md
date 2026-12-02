@@ -12,10 +12,10 @@ Start here after a break. Check `git log` and the ticks in [tasks.md](tasks.md) 
 
 | Item | State |
 |---|---|
-| Built and reviewed | Phases 0, 1, 1b, 2, 3a, 3b, 3c-1, 3c-2, 3d and task 3.27. 775 tests at the end of 3.27 |
+| Built and reviewed | Phases 0, 1, 1b, 2, 3a, 3b, 3c-1, 3c-2, 3d and tasks 3.27 and 3.28. 779 tests at the end of 3.28 |
 | What the app is now | One engine process owns the database and does all the work; the web app and the CLI call its local API; one container runs both; the data is a host folder |
-| With the builder | Task 3.28, the 3.27 review fixes (user said go, 2026-12-02). Docs not yet committed by the user when this was written; the prompt was given the same day |
-| Next for the reviewer | Review 3.28 with the "Task 3.28 review checklist" below. Still to confirm with the user: the warning wording (funds, not every stock). Then the live cold run |
+| With the builder | Task 3.29: remember "no filing at SEC" for a fund for `lookup_max_age_days` (user said go, 2026-12-02). Then the live cold run, from a second prompt, after 3.29 is reviewed |
+| Next for the reviewer | Review 3.29 with the "Task 3.29 review checklist" below. Then review the written results of the live cold run ("Live cold run" in spike-findings.md). The builder runs it from a prompt given to the user on 2026-12-02 (user's decision, to save cost); pasting the prompt is the user's go-ahead. Also waiting on the user: the warning wording (funds, as built, or the full count) |
 | After that | "Release steps before testers" in tasks.md: live cold run, fix docs, squash to a new root commit and push (user), the user's own clean test, then testers |
 | Then | Phase 4, not broken into tasks: targets and drift, account-type view, history, MCP source adapter |
 
@@ -238,6 +238,36 @@ Passed. 775 tests, ruff clean. All seven parts confirmed by the reviewer's probe
 - Aged 120, SEC answering: an empty feed keeps look-through (32.28%); one 503 costs one fund ("1 fund and its holdings") and 51 filings are still stamped; three 503s in a row end the host with look-through kept.
 - Save path through the engine: after four offline saves, the next save asked the provider and classified; the offline reason says the data source did not answer.
 - No amount and no contact in the warnings or the run state. Zero occurrences of the SEC contact in the 3.27 diff, commit message and tracked files.
+
+## Task 3.28 review (2026-12-02)
+Passed. 779 tests, ruff clean. Deviations accepted, including the memo clear before the reclassify.
+
+### What the 3.28 review confirmed
+- **Finding 1 of the 3.27 review, rerun:** VOO's stored filings deleted, SEC down (fund level, "1 holding could not be looked up"), then SEC back with nothing in the inbox: the series was asked once, the filing stored, VOO looked through (157 rows), the line gone, total and reconciliation exact. A third run did not ask for it again.
+- **The count:** aged 120, no network: the line says 58 funds. The reviewer's own count from the database is 58 (58 held tickers with a stored profile, 51 of them with a stored filing; the 51 in the 3.27 review counted filings only and was the reviewer's undercount). `funds_all` 70, `failed` 6,277.
+- **Row for row:** aged 120 equals fresh (37,996 rows). The cold-run cases from 3.27 are unchanged (212 calls; 3,4,6,7 stays in; 3,4,5 out and repaired by the next run).
+- No "asked once per run" left for a failed host. Zero occurrences of the SEC contact in the diff, commit message and tracked files.
+
+### What the 3.28 review found
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| 1 | Low | Every run, including one with an empty inbox, now asks SEC once for each held fund that has a series and no filing: 5 requests a run on the samples (ARCIX, ECSWX, QDSRX, QLERX, WMPXX), against the stub. The task accepted one request per such fund; the number for a real portfolio is not known. The user asked for a way to skip the lookup for n days | 3.29 |
+| 2 | Low | Carried from 3.27: a fresh offline run says "1 holding could not be looked up" for the money-market fund inside GSIMX | Open |
+
+## Decision after the 3.28 review (user, 2026-12-02)
+- **Task 3.29:** a "no filing" answer from SEC is remembered per series for `lookup_max_age_days`. The user accepts that a fund which starts filing is picked up late: "if this is an issue we can come back and change it", or lower the setting for a while to force a refresh. Note: the setting is one number for every lookup, so lowering it also refetches everything else older than it.
+- **Live cold run by the builder** (user, to save cost): the reviewer writes the prompt and reviews the written results.
+
+## Task 3.29 review checklist
+- **Tests and lint.**
+- **Requests:** shipped bundle, stub SEC answering: run 1 feed requests (6 before 3.29: ARCIX, ECSWX, QDSRX, QLERX, WMPXX and S000009242 inside GSIMX); run 2 with an empty inbox: none; a later statement: none for marked series.
+- **Never stamped on failure:** SEC refusing, and a 503; then the 3.28 probe (VOO filings deleted, SEC down, SEC back) still repairs.
+- **Expiry:** marks aged 120 days asked once and restamped; a filing arriving deletes the mark and the fund is looked through; `lookup_max_age_days: 1`.
+- **Fund list refresh** does not drop the marks (aged `funds`, SEC answering).
+- **Bundle:** a new database still seeds; the mark table is not in the bundle.
+- **Row for row:** samples equal the 3.28 rows; aged 120 with no network still equals fresh.
+- **Save path and rebuild** honour the mark; nothing counted as missing for a marked series.
+- **Docs:** schema in build-spec, guide sentence.
 
 ## Task 3.28 review checklist
 - **Tests and lint.**

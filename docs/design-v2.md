@@ -123,6 +123,7 @@ Reviewed 2026-12-02. Phase 3d met its exit checks; one rule was wrong and is cha
 | Empty answer | A feed answer with no usable filing never replaces a stored filing |
 | Child fund | A child fund that cannot be looked up is kept as a fund; the parent is still looked through |
 | Warning wording | Counts funds, not every stock inside them |
+| A fund with no filing | When SEC answers that a fund has no filing, that is remembered for `lookup_max_age_days` and the fund is not asked for again until then (task 3.29; user, 2026-12-02). A failed request is never remembered this way. A fund that starts filing is picked up late by up to that many days; lowering the setting forces a recheck |
 
 Product direction, stated by the user on 2026-11-30: anyone can download the app and run it locally as a container pointed at the folder where they drop new statements; brokerages are added over time; it later becomes an interactive agent.
 
