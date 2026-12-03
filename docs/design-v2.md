@@ -134,6 +134,20 @@ Run 2026-12-02 in the container on the real network: 49 s for the four samples, 
 | Funds that are never looked through | Not asked for at SEC. Alternatives and cash funds are kept whole, so their filings were being downloaded and never used |
 | Run report | Carries the number of requests sent to each host and how many failed, as counts only |
 
+### Changes after the first clean test
+The user ran the four sample files from a fresh clone on 2026-12-03 and noted what confused. Tasks 3.32 and 3.33. The engine and its API do not change.
+
+| Area | Change |
+|---|---|
+| Views | One page becomes five views: Setup, Processing, Portfolio, App settings, Account settings. With no SEC contact the app shows Setup alone. After that it opens on Processing. A menu at the top reaches the others |
+| After a run | Under "What changed" the user is offered "Set account types" and "View the portfolio". The first is highlighted while any account has no type. No type is guessed |
+| Account types | A filter, and it takes several values at once: IRA, Roth and 401k together show all retirement money. There is no grouped view yet (Phase 4) |
+| Settings | App settings holds the SEC contact and the OpenFIGI key. Account settings holds each account's name and type. Classifying a holding stays on the Portfolio view |
+| SEC contact | Entered as a name and an email, stored as one value as before |
+| Drill-down | A level where every row has the same value is skipped, whatever the value. The breadcrumb reads `All > US Equity > Large`. The chart is a picture: clicking it changes nothing |
+| Tables that show the top rows | Say so ("Top 25 of N") and give the amount not shown, so the user can add the parts to the total |
+| Coverage | Opens by explaining each method in a sentence, then one table with a total. The rest is under "Details" |
+
 Product direction, stated by the user on 2026-11-30: anyone can download the app and run it locally as a container pointed at the folder where they drop new statements; brokerages are added over time; it later becomes an interactive agent.
 
 ## Goal
