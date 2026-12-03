@@ -46,10 +46,17 @@ def test_first_run_to_a_confirmed_held_snapshot_without_the_command_line(tmp_pat
             body = page.inner_text("body")
             assert "only to sec.gov" in body and "look-through" in body
             assert st.client.state()["contact_set"] is False
-            page.get_by_label("Name and email").fill("x")
+            name, email = FAKE_CONTACT.split(" ", 2)[:2], FAKE_CONTACT.split(" ")[-1]
+            name = " ".join(name)
+            page.get_by_label("Name", exact=True).fill(name)
+            page.get_by_label("Email", exact=True).fill("not-an-email")  # no @: refused here
             page.get_by_role("button", name="Save contact").click()
-            page.get_by_text("must be a name and an email").wait_for(timeout=20000)
-            page.get_by_label("Name and email").fill(FAKE_CONTACT)
+            page.get_by_text("The email must look like").wait_for(timeout=20000)
+            assert st.client.state()["contact_set"] is False  # nothing was sent to the engine
+            page.get_by_label("Email", exact=True).fill("")
+            page.get_by_role("button", name="Save contact").click()
+            page.get_by_text("Enter both a name and an email").wait_for(timeout=20000)
+            page.get_by_label("Email", exact=True).fill(email)
             page.get_by_role("button", name="Save contact").click()
             page.get_by_text("a contact for the SEC").wait_for(state="detached", timeout=20000)
             assert st.client.state()["contact_set"] is True

@@ -32,7 +32,7 @@ Both are ordinary folders on your computer. `./start.sh` creates them next to th
 | **Statements** | `./statements` | `inbox/` for new files, `processed/` for files already read, `failed/` for files the app could not read |
 | **Data** | `./data` | Your database, settings, a key that protects account numbers, run reports, and the app's own copies of the database in `backups/` |
 
-Put new statements in `statements/inbox`. The app moves each file out of the inbox when it has read it. Files the app writes there belong to you, not to root.
+Put new statements in `statements/inbox`. **Do not rename a Wealthscape statement**: its date is read from the file name (`Mon-DD-YYYY`, as in `Portfolio_Positions_Nov-29-2026.csv`), and a renamed file loses it. The app moves each file out of the inbox when it has read it. Files the app writes there belong to you, not to root.
 
 The data folder is private to you (only your user can open it) and holds your financial data: treat it like a statement. Do not edit its files while the app is running; use the page.
 
@@ -42,9 +42,9 @@ Open the page. At the top you will see **One thing to set up: a contact for the 
 ### The SEC contact
 To look inside a fund, the app reads the fund's public holdings filings from the US Securities and Exchange Commission (sec.gov). The SEC asks everyone who downloads from it to say who they are, so each request carries a contact.
 
-- Enter a name and an email address, for example `Your Name you@example.com`.
+- Enter your name and an email address in the two fields. The page joins them into the one contact the SEC sees.
 - It is sent **only to sec.gov**. No other site ever sees it.
-- It is saved in the settings file in your data folder, readable only by you.
+- It is saved in the settings file in your data folder, readable only by you. Once saved, the page never shows it again; to change it, enter a new one.
 - Until you set it, funds are sorted from their category only, with no look-through. Everything else works.
 
 ### Dropping statements and Start Processing
@@ -87,10 +87,12 @@ To fix one, open the **Classify** tab:
 4. Save. Your portfolio is reclassified at once, and the choice is remembered for future statements.
 
 ## Reading the portfolio
-- **Allocation**: asset class, then region, size, style, sector, the stock, and the fund it came from. Click a row to go deeper; use the breadcrumb to go back.
-- **Top names**: your biggest single stocks across everything you own, funds included.
+- **Allocation**: asset class, then size, style, sector, the holding, and the fund it came from. The path above the table reads like `All > US Equity > Large`; click an earlier part to go back. **Tick a row** in the table to go deeper. A level where every row has the same value (for example a single "US" region under US Equity) is skipped, so the path is shorter than the full list. The chart is a picture of the current level: clicking it does nothing.
+- **Contributors** (under the table): the largest rows at this level. When there are more than 25 the title says "Top 25 of N contributors" and one line gives the amount in the rows not shown, so what is shown plus what is not shown is the level's value.
+- **Top names**: your biggest single stocks across everything you own, funds included. Below the table, the top 25, the other single names, and everything that is not a single name (funds that could not be looked through, bond groups, cash, long-tail names) add up to your portfolio total.
 - **Overlap**: how much two of your funds hold the same stocks.
-- **Coverage**: how each dollar was classified, what is Unclassified and why, and warnings (an old statement, mixed statement dates, an export with no cash).
+- **Coverage**: opens with one plain sentence for each way a dollar can be classified, then a table of dollars by method with a total equal to your portfolio. What is Unclassified and why, and warnings (an old statement, mixed statement dates, an export with no cash), stay in view. The per-fund look-through tables, filing dates and accounts are under **Details**.
+- **Classify**: tick a row (or use the list) to choose a holding, then give it a proxy ticker or your own rows. A holding with no symbol is chosen by its CUSIP, or by its description when it has neither.
 
 ## The optional OpenFIGI key
 OpenFIGI is a free service that turns securities identifiers into a common form. The app works without a key. A key makes the lookups faster, which matters on a large first run.

@@ -105,10 +105,11 @@ def drill(df) -> None:
     path = fr.effective_path(df, st.session_state["path"])
     total = int(df["value_cents"].sum())
 
-    crumbs = fr.breadcrumb(path)
-    cols = st.columns(len(crumbs) + 1)
+    crumbs = fr.breadcrumb(df, path)
+    parts = st.columns([1] * len(crumbs) + [max(1, 8 - len(crumbs))])  # the last is spacing
     for i, (label, keep) in enumerate(crumbs):
-        if cols[i].button(label, key=f"crumb{i}", disabled=(i == len(crumbs) - 1)):
+        last = i == len(crumbs) - 1
+        if parts[i].button(label if last else f"{label} >", key=f"crumb{i}", disabled=last):
             st.session_state["path"] = fr.drill_up(path, keep)
             st.session_state["nav"] += 1
             st.rerun()
@@ -118,8 +119,8 @@ def drill(df) -> None:
     here = int(sub["value_cents"].sum())
     st.caption(
         f"Level: **{fr.LEVEL_LABELS.get(level, 'Holdings')}**. "
-        "The chart is a picture of this level and is not clickable. "
-        "Click a table row to go deeper, or a breadcrumb to go back."
+        "The chart is a picture of this level and does nothing when clicked. "
+        "To go deeper, tick a row in the table; to go back, click a part of the path above."
     )
     c1, c2 = st.columns(2)
     c1.metric("Value here", fr.fmt_money(here))
@@ -137,18 +138,16 @@ def drill(df) -> None:
     with left:
         plot = kids[kids["value_cents"] > 0]  # a treemap cannot draw negative areas
         if len(plot):
-            fig = px.treemap(
-                plot, path=[px.Constant("here"), level], values="value_cents",
-                hover_data={"value_cents": ":,d"},
-            )  # fmt: skip
-            st.plotly_chart(fig, width="stretch")
+            st.plotly_chart(
+                fr.level_chart(plot, level),
+                width="stretch",
+                config=fr.CHART_CONFIG,
+                key=f"chart{st.session_state['nav']}",
+            )
         if len(kids) != len(plot):
             st.caption("Negative values (shorts, margin debt) are in the table, not the chart.")
     with right:
-        shown = kids.assign(
-            value=kids["value_cents"].map(fr.fmt_money),
-            share=kids["value_cents"].map(lambda v: fr.pct(int(v), here)),
-        )[[level, "value", "share"]]
+        shown = fr.drill_table(kids, level, here)
         event = st.dataframe(
             shown, hide_index=True, on_select="rerun", selection_mode="single-row",
             key=f"tbl{st.session_state['nav']}", width="stretch",
@@ -159,26 +158,28 @@ def drill(df) -> None:
             st.session_state["nav"] += 1
             st.rerun()
 
-    st.subheader("Contributors")
-    contrib = (
-        sub.groupby(["underlying_name", "source_holding", "method"], as_index=False)["value_cents"]
-        .sum()
-        .sort_values("value_cents", ascending=False)
-        .head(25)
-    )
-    contrib["value"] = contrib["value_cents"].map(fr.fmt_money)
+    top, count, not_shown = fr.contributors(sub)
+    st.subheader(fr.contributors_title(count))
+    top["Value"] = top["value_cents"].map(fr.fmt_money)
     st.dataframe(
-        contrib[["underlying_name", "source_holding", "method", "value"]], hide_index=True,
-        width="stretch",
+        top[["underlying_name", "source_holding", "method", "Value", "Share"]].rename(
+            columns={"underlying_name": "Holding", "source_holding": "Source holding",
+                     "method": "Method"}
+        ),
+        hide_index=True, width="stretch",
     )  # fmt: skip
+    if count > len(top):
+        st.caption(
+            f"The other {count - len(top):,} rows add up to {fr.fmt_money(not_shown)}. "
+            f"Shown plus not shown is {fr.fmt_money(here)}, the value of this level."
+        )
 
 
 def top_names(df) -> None:
-    st.subheader("Largest underlying names")
+    st.subheader(f"Top 25 of {fr.name_count(df):,} names" if fr.name_count(df) > 25 else "Names")
     st.caption(
         "One line per company across every fund and direct holding. Funds that could not be "
-        "looked through, bond groups, cash and long-tail names are not single names and are "
-        "left out."
+        "looked through, bond groups, cash and long-tail names are not single names."
     )
     t = fr.top_names(df, 25)
     if t.empty:
@@ -187,11 +188,20 @@ def top_names(df) -> None:
     t["value"] = t["value_cents"].map(fr.fmt_money)
     st.dataframe(
         t[["name", "value", "share", "held_through", "funds"]].rename(
-            columns={"held_through": "held via", "funds": "through"}
+            columns={"name": "Name", "value": "Value", "share": "Share",
+                     "held_through": "Held via", "funds": "Through"}
         ),
         hide_index=True,
         key="top_names_table",
+    )  # fmt: skip
+    parts = fr.name_totals(df, 25)
+    st.markdown(f"**Total of these {len(t)}:** {fr.fmt_money(parts['top'])}")
+    st.markdown(
+        f"- **Other single names:** {fr.fmt_money(parts['other_singles'])}\n"
+        "- **Not single names** (funds not looked through, bond groups, cash, long-tail "
+        f"names): {fr.fmt_money(parts['not_single'])}"
     )
+    st.caption(f"These three add up to the portfolio total, {fr.fmt_money(parts['total'])}.")
 
 
 def overlap(df) -> None:
@@ -213,10 +223,19 @@ def overlap(df) -> None:
 
 def coverage(client: EngineClient, df) -> None:
     total = int(df["value_cents"].sum())
-    st.subheader("Dollars by method")
-    m = fr.method_share(df)
-    m["value"] = m["value_cents"].map(fr.fmt_money)
-    st.dataframe(m[["method", "value", "share"]], hide_index=True)
+    st.subheader("How each dollar was classified")
+    st.caption(
+        "Every dollar is counted once, by the first of these that could identify it. The "
+        "total is the portfolio total under the current filters."
+    )
+    table = fr.method_table(df)
+    for method, text in zip(table["Method"], table["What it means"], strict=True):
+        if text:  # one plain line per method that appears, then the numbers
+            st.markdown(f"- **{method}**: {text}")
+    st.dataframe(
+        table[["Method", "Value", "Share"]], hide_index=True, width="stretch",
+        key="method_table",
+    )  # fmt: skip
     est, _ = fr.estimate_share(df)
     if est:
         st.info(
@@ -233,43 +252,6 @@ def coverage(client: EngineClient, df) -> None:
         why["value"] = why["value_cents"].map(fr.fmt_money)
         st.dataframe(why[["account", "holding", "reason", "value"]], hide_index=True)
 
-    share = fr.share_by_method_group(df)
-    st.metric(
-        "Dollars classified by look-through, proxy or manual entry", f"{share['resolved']:.1f}%"
-    )
-    known, stock_total = fr.market_type_coverage(df)
-    if stock_total:
-        st.metric(
-            "Look-through stock dollars with a developed/emerging value (US counts as US)",
-            fr.pct(known, stock_total),
-        )
-    cov = pd.DataFrame(
-        client.get("/coverage/lookthrough"),
-        columns=["fund", "oldest", "newest", "value_cents", "tail_cents", "other_cents"],
-    )
-    lt = fr.lookthrough_table(cov)
-    if len(lt):
-        st.subheader("Look-through by fund")
-        st.caption(
-            "Filing dates are per fund and can differ between funds. 'Tail' is the share left in "
-            "'Other (N names)' rows; 'Other' is the netted derivatives and short positions."
-        )
-        st.dataframe(lt, hide_index=True)
-        for f in lt.loc[lt["flag"] != "", "fund"]:
-            st.warning(f"{f}: Other/Derivatives is over 10% of the fund; its look-through is thin.")
-        dates = fr.dollars_by_filing_date(df)
-        dates["value"] = dates["value_cents"].map(fr.fmt_money)
-        st.dataframe(dates[["data_as_of", "value"]], hide_index=True)
-
-    st.subheader("Accounts")
-    a = pd.DataFrame(client.get("/coverage/accounts"))
-    a["value"] = a["value_cents"].map(fr.fmt_money)
-    a["cash_included"] = a["cash_included"].map({1: "yes", 0: "NOT INCLUDED"})
-    st.dataframe(
-        a[["account", "institution", "account_type", "statement_date", "status",
-           "cash_included", "value"]],
-        hide_index=True,
-    )  # fmt: skip
     for w in client.get("/warnings"):
         st.warning(w)
     counts = client.get("/review/counts")
@@ -282,6 +264,50 @@ def coverage(client: EngineClient, df) -> None:
     if counts["by_kind"]:
         st.subheader("Review queue")
         st.write({k: v for k, v in sorted(counts["by_kind"].items())})
+
+    with st.expander("Details", expanded=False):
+        share = fr.share_by_method_group(df)
+        st.metric(
+            "Dollars classified by look-through, proxy or manual entry",
+            f"{share['resolved']:.1f}%",
+        )
+        known, stock_total = fr.market_type_coverage(df)
+        if stock_total:
+            st.metric(
+                "Look-through stock dollars with a developed/emerging value (US counts as US)",
+                fr.pct(known, stock_total),
+            )
+        cov = pd.DataFrame(
+            client.get("/coverage/lookthrough"),
+            columns=["fund", "oldest", "newest", "value_cents", "tail_cents", "other_cents"],
+        )
+        lt = fr.lookthrough_table(cov)
+        if len(lt):
+            st.subheader("Look-through by fund")
+            st.caption(
+                "Filing dates are per fund and can differ between funds. 'Tail' is the share "
+                "left in 'Other (N names)' rows; 'Other' is the netted derivatives and short "
+                "positions."
+            )
+            st.dataframe(lt, hide_index=True)
+            for f in lt.loc[lt["flag"] != "", "fund"]:
+                st.warning(
+                    f"{f}: Other/Derivatives is over 10% of the fund; its look-through is thin."
+                )
+            dates = fr.dollars_by_filing_date(df)
+            dates["value"] = dates["value_cents"].map(fr.fmt_money)
+            st.subheader("Dollars by filing date")
+            st.dataframe(dates[["data_as_of", "value"]], hide_index=True)
+
+        st.subheader("Accounts")
+        a = pd.DataFrame(client.get("/coverage/accounts"))
+        a["value"] = a["value_cents"].map(fr.fmt_money)
+        a["cash_included"] = a["cash_included"].map({1: "yes", 0: "NOT INCLUDED"})
+        st.dataframe(
+            a[["account", "institution", "account_type", "statement_date", "status",
+               "cash_included", "value"]],
+            hide_index=True,
+        )  # fmt: skip
 
 
 ROW_FIELDS = [
@@ -313,13 +339,19 @@ def classify(client: EngineClient) -> None:
     if held.empty:
         st.info("Nothing is Unclassified.")
         return
-    held["value"] = held["value_cents"].map(fr.fmt_money)
-    st.dataframe(held[["symbol", "cusip", "description", "value", "reason"]], hide_index=True)
-
-    names = [
-        f"{r.symbol or r.cusip or '-'} | {r.description} | {fr.fmt_money(int(r.value_cents))}"
-        for r in held.itertuples()
-    ]
+    held = fr.held_frame(held)
+    names = [fr.holding_label(r) for r in held.to_dict("records")]
+    st.caption("Tick a row to choose that holding below, or pick one from the list.")
+    event = st.dataframe(
+        held[["symbol", "cusip", "description", "value", "reason"]], hide_index=True,
+        on_select="rerun", selection_mode="single-row", key="cl_table", width="stretch",
+    )  # fmt: skip
+    rows = event.selection.rows if event else []
+    if rows and st.session_state.get("cl_last_row") != rows[0]:
+        st.session_state["cl_pick"] = rows[0]  # the table chose; the dropdown shows it
+    st.session_state["cl_last_row"] = rows[0] if rows else None
+    if st.session_state.get("cl_pick", 0) >= len(names):
+        st.session_state["cl_pick"] = 0  # the list got shorter after a save
     pick = st.selectbox("Holding", range(len(names)), format_func=names.__getitem__, key="cl_pick")
     mode = st.radio("Classify by", ["Proxy ticker", "Rows"], horizontal=True, key="cl_mode")
     status = st.selectbox("Status", ["confirmed", "estimate"], key="cl_status")
@@ -342,11 +374,7 @@ def classify(client: EngineClient) -> None:
             st.error("Enter a proxy ticker, or at least one row with an asset class.")
             return
         # the engine decides how a holding is matched: symbol, else CUSIP, else description
-        body = {
-            "symbol": r["symbol"] or None, "cusip": None if r["symbol"] else (r["cusip"] or None),
-            "description": r["description"] if not (r["symbol"] or r["cusip"]) else None,
-            "proxy": proxy or None, "rows": rows or None, "status": status,
-        }  # fmt: skip
+        body = fr.classify_body(r.to_dict(), proxy, rows, status)
         try:
             res = client.post("/classify", body)
         except EngineError as e:

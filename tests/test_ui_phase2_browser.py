@@ -4,6 +4,7 @@ Runs the real Streamlit app against a database built from recorded filings (Well
 through look-through). Skipped when no Chromium is installed.
 """
 
+import re
 import sqlite3
 
 import pytest
@@ -39,7 +40,7 @@ def test_top_names_overlap_and_coverage_views(app_url):
         page.goto(app_url)
 
         page.get_by_role("tab", name="Top names").click()
-        page.get_by_text("Largest underlying names").wait_for(timeout=30000)
+        page.get_by_text(re.compile(r"^(Top 25 of [\d,]+ names|Names)$")).wait_for(timeout=30000)
         page.get_by_text("One line per company across every fund").wait_for(timeout=10000)
         assert page.get_by_text("No look-through data yet").count() == 0
 
@@ -50,7 +51,9 @@ def test_top_names_overlap_and_coverage_views(app_url):
         assert page.get_by_text("Overlap needs at least two funds").count() == 0
 
         page.get_by_role("tab", name="Coverage").click()
-        page.get_by_text("Look-through by fund").wait_for(timeout=30000)
+        page.get_by_text("How each dollar was classified").wait_for(timeout=30000)
+        page.get_by_text("Details", exact=True).click()  # the rest of the coverage is under it
+        page.get_by_text("Look-through by fund").wait_for(timeout=10000)
         page.get_by_text("Dollars classified by look-through, proxy or manual entry").wait_for(
             timeout=10000
         )

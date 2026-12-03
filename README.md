@@ -7,7 +7,7 @@ See what you really own. Drop your brokerage statements in a folder, press one b
 Everything runs on your own computer. Your statements and your numbers never leave it.
 
 ## Brokerages
-Fidelity, Wealthscape (Fidelity's advisor platform), Wealthfront and Wells Fargo Advisors, plus a generic CSV template for anything else. More are added over time, each as a small plugin.
+Fidelity, Wealthscape (Fidelity's advisor platform), Wealthfront and Wells Fargo Advisors, plus a generic CSV template (`tests/fixtures/brokers/generic/template.csv` in the project) for anything else. More are added over time, each as a small plugin.
 
 ## What leaves your computer
 | What | Where it goes | What it contains |
