@@ -816,3 +816,9 @@ Tests: **816 passed** (800 + 16); ruff clean. Browser tests ran on the four samp
 - The table's own row count and the dollars figures on the real, un-recorded provider data: the samples ran against the recording.
 - Reading order and look of the new Coverage page by a person; only the text and numbers are tested.
 - Whether a screen reader reads the static chart (it carries no tooltip).
+
+## Phase 3e summary (task 3.33, pages)
+- **Built:** five views through Streamlit 1.67.0's own `st.navigation` (Setup alone with no menu; Processing, Portfolio, App settings, Account settings under one top menu; Portfolio absent until data exists). Processing carries the file list, bars, "What changed", the two buttons, files needing a name, held statements and the review queue. Account settings holds names and types. App settings holds the contact (write-only) and the OpenFIGI key. The asset-class level is never skipped (item 0). No engine change, no new dependency, no live call.
+- **Streamlit navigation:** gave all three things asked for (see deviations.md). It cannot show a greyed entry, so Portfolio is absent, not disabled.
+- **Tests:** 822 passed (816 before), ruff clean. Browser tests moved to the new layout through `open_portfolio` and a `contact=` option on `stack()`; new `test_ui_pages_browser.py`. The 3.30 and 3.31 tests pass unchanged.
+- **Not verified:** the look of the top menu on a narrow window; behaviour with a real (non-placeholder) contact; a run left open across a browser reload on a very slow machine.

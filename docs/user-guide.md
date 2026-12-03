@@ -37,24 +37,26 @@ Put new statements in `statements/inbox`. **Do not rename a Wealthscape statemen
 The data folder is private to you (only your user can open it) and holds your financial data: treat it like a statement. Do not edit its files while the app is running; use the page.
 
 ## First run
-Open the page. At the top you will see **One thing to set up: a contact for the SEC**.
+Open the page. With no SEC contact saved it shows one view, **Setup**: the contact form and nothing else, with no menu. Saving the contact takes you to **Processing**. From then on a menu at the top of every view reaches **Processing**, **Portfolio**, **App settings** and **Account settings**. Portfolio appears once there is processed data.
 
 ### The SEC contact
 To look inside a fund, the app reads the fund's public holdings filings from the US Securities and Exchange Commission (sec.gov). The SEC asks everyone who downloads from it to say who they are, so each request carries a contact.
 
 - Enter your name and an email address in the two fields. The page joins them into the one contact the SEC sees.
 - It is sent **only to sec.gov**. No other site ever sees it.
-- It is saved in the settings file in your data folder, readable only by you. Once saved, the page never shows it again; to change it, enter a new one.
+- It is saved in the settings file in your data folder, readable only by you. Once saved, the page never shows it again; to change it, open **App settings** and enter a new one.
 - Until you set it, funds are sorted from their category only, with no look-through. Everything else works.
 
 ### Dropping statements and Start Processing
 1. Put your statement files in `statements/inbox`.
-2. On the page, the **Processing** section lists the files waiting: name, size, and which brokerage it recognised. Press **Refresh list** if you just added one.
+2. On the **Processing** view, the page lists the files waiting: name, size, and which brokerage it recognised. Press **Refresh list** if you just added one.
 3. Press **Start Processing**.
 
 Each file gets its own progress bar. Below them, a box says what the app is doing right now ("Looking up ticker XYZ...", "Looking up 1,240 identifiers..."), with an estimate for long steps. The button is greyed out while it runs, and pressing it twice starts nothing extra. You can close the page and come back; the run continues in the background.
 
-When it finishes, the page refreshes and a summary shows what changed: each account's total and the change since the last statement, new securities found, and anything that needs your attention.
+Leaving Processing for another view does not stop a run; come back and the bars are there.
+
+When it finishes, **What changed** shows each account's total and the change since the last statement, new securities found, and anything that needs your attention (files needing an account name, held statements and other review items are listed further down the same view). Under it are two buttons: **Set account types** and **View the portfolio**. Whichever is highlighted is the next step: **Set account types** while any account has no type, **View the portfolio** once all have one. When you open the app later with data already processed, Processing shows **View the portfolio**.
 
 Nothing is ever processed until you press the button.
 
@@ -71,8 +73,9 @@ The app comes with lookups for **a fixed set of funds and stocks it has already 
 - **A holding that could not be looked up at all** (nothing was stored and the site did not answer) is shown at fund level or as Unclassified, and a second sentence says how many ("3 holdings could not be looked up and are shown at fund level or as Unclassified."). The next run asks for it again and fixes it without you doing anything. A fund the SEC has no holdings filing for (some funds, such as money-market funds, file none) is remembered for the same 90 days and not asked about again until then; a fund that starts filing is picked up up to that many days late.
 
 ## Your accounts
-Under **Accounts and review** you can:
-- **Name** an account and set its **type** (taxable, IRA, Roth, 401k, HSA). The type is used for filtering. Until you set it the account shows as "Unknown type".
+Open **Account settings** to give each account a **name** and a **type** (taxable, IRA, Roth, 401k, HSA). Setting a type for each account lets you view accounts together, for example IRA, Roth and 401k for all retirement money, or taxable alone. Until you set it the account shows as "Unknown type".
+
+On the **Processing** view you can also:
 - **Name a file with no account number.** Some exports do not say which account they are. They stay in the inbox and appear under "Files that need an account name". Type a name, press Save name, then Start Processing.
 - **Confirm or discard a held statement.** If a new statement is much smaller than the one before it (a quarter less in value or in number of holdings), the app holds it: it looks like a truncated export. Confirm if the drop is real, or Discard it. Until you decide, the earlier statement stays current.
 - **Dismiss** other items you have looked at.
@@ -80,14 +83,16 @@ Under **Accounts and review** you can:
 ### Classifying a holding
 Some holdings cannot be identified automatically: a 401(k) plan fund, a collective trust, a private fund. They show as **Unclassified** at their full value, so your totals always match your statements.
 
-To fix one, open the **Classify** tab:
+To fix one, open **Portfolio** and its **Classify** tab:
 1. Pick the holding.
 2. Either give a **proxy ticker**, a public fund that behaves like it (for a plan's "500 index" fund, `VOO`), or enter the **rows** yourself: asset class, region, and so on, with weights.
 3. Choose **confirmed** if you are sure, or **estimate** if it is a best guess. Estimates are shown as estimates.
 4. Save. Your portfolio is reclassified at once, and the choice is remembered for future statements.
 
 ## Reading the portfolio
-- **Allocation**: asset class, then size, style, sector, the holding, and the fund it came from. The path above the table reads like `All > US Equity > Large`; click an earlier part to go back. **Tick a row** in the table to go deeper. A level where every row has the same value (for example a single "US" region under US Equity) is skipped, so the path is shorter than the full list. The chart is a picture of the current level: clicking it does nothing.
+Open **Portfolio** from the menu, or press **View the portfolio** on Processing. The filters are at the left; the tabs below are:
+
+- **Allocation**: asset class, then size, style, sector, the holding, and the fund it came from. The first table is always the asset classes, even when only one is left after a filter. The path above the table reads like `All > US Equity > Large`; click an earlier part to go back. **Tick a row** in the table to go deeper. A level where every row has the same value (for example a single "US" region under US Equity) is skipped, so the path is shorter than the full list. The chart is a picture of the current level: clicking it does nothing.
 - **Contributors** (under the table): the largest rows at this level. When there are more than 25 the title says "Top 25 of N contributors" and one line gives the amount in the rows not shown, so what is shown plus what is not shown is the level's value.
 - **Top names**: your biggest single stocks across everything you own, funds included. Below the table, the top 25, the other single names, and everything that is not a single name (funds that could not be looked through, bond groups, cash, long-tail names) add up to your portfolio total.
 - **Overlap**: how much two of your funds hold the same stocks.
@@ -95,6 +100,8 @@ To fix one, open the **Classify** tab:
 - **Classify**: tick a row (or use the list) to choose a holding, then give it a proxy ticker or your own rows. A holding with no symbol is chosen by its CUSIP, or by its description when it has neither.
 
 ## The optional OpenFIGI key
+Set it in **App settings**.
+
 OpenFIGI is a free service that turns securities identifiers into a common form. The app works without a key. A key makes the lookups faster, which matters on a large first run.
 
 - **How to get one:** register for a free key at openfigi.com.

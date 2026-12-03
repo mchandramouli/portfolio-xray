@@ -36,7 +36,7 @@ def truncated(src):
 
 def test_first_run_to_a_confirmed_held_snapshot_without_the_command_line(tmp_path):
     data = tmp_path / "data"  # nothing exists yet
-    with stack(data) as st:
+    with stack(data, contact=False) as st:
         with playwright_sync.sync_playwright() as p:
             b = p.chromium.launch(executable_path=SHELLS[-1])
             page = b.new_page(viewport={"width": 1400, "height": 1600})
@@ -46,6 +46,11 @@ def test_first_run_to_a_confirmed_held_snapshot_without_the_command_line(tmp_pat
             body = page.inner_text("body")
             assert "only to sec.gov" in body and "look-through" in body
             assert st.client.state()["contact_set"] is False
+            # Setup alone: the form only. No menu, no file list, no tabs, no Start Processing.
+            assert page.get_by_role("link", name="Processing").count() == 0
+            assert page.get_by_role("link", name="App settings").count() == 0
+            assert page.get_by_role("button", name="Start Processing").count() == 0
+            assert page.get_by_role("tab").count() == 0
             name, email = FAKE_CONTACT.split(" ", 2)[:2], FAKE_CONTACT.split(" ")[-1]
             name = " ".join(name)
             page.get_by_label("Name", exact=True).fill(name)
@@ -59,7 +64,8 @@ def test_first_run_to_a_confirmed_held_snapshot_without_the_command_line(tmp_pat
             page.get_by_label("Email", exact=True).fill(email)
             page.get_by_role("button", name="Save contact").click()
             page.get_by_text("a contact for the SEC").wait_for(state="detached", timeout=20000)
-            assert st.client.state()["contact_set"] is True
+            page.get_by_role("button", name="Start Processing", exact=True).wait_for(timeout=20000)
+            assert st.client.state()["contact_set"] is True  # saving went to Processing
             assert FAKE_CONTACT not in page.inner_text("body")  # never echoed back
             assert (data / "config" / "config.yaml").read_text().count("example.invalid") == 1
 
@@ -68,9 +74,13 @@ def test_first_run_to_a_confirmed_held_snapshot_without_the_command_line(tmp_pat
             page.get_by_text("1 file waiting in the inbox").wait_for(timeout=20000)
             press_and_wait(page)
 
-            # set the account type (the panel opens by itself while something needs review)
+            # "Set account types" is the highlighted button and opens Account settings
+            set_types = page.get_by_role("button", name="Set account types")
+            set_types.wait_for(timeout=20000)
+            assert "primary" in set_types.get_attribute("data-testid")
+            set_types.click()
             page.get_by_role("button", name="Save account").wait_for(timeout=20000)
-            for _ in range(4):  # the page refreshes itself once more after a run: retry the form
+            for _ in range(4):  # the page may refresh once more: retry the form
                 box = page.get_by_role("combobox", name=re.compile("Type")).first
                 box.click()
                 box.fill("taxable")
@@ -86,6 +96,7 @@ def test_first_run_to_a_confirmed_held_snapshot_without_the_command_line(tmp_pat
                     break
             page.get_by_text("Saved.", exact=True).first.wait_for(timeout=20000)
             assert st.client.get("/review/accounts")[0]["account_type"] == "taxable"
+            page.get_by_role("link", name="Processing").click()
 
             # a truncated later statement is held; confirm it in the page
             (data / "inbox" / "later.csv").write_text(truncated(WFR))

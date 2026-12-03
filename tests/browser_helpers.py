@@ -66,7 +66,14 @@ class Stack:
 
 
 @contextmanager
-def stack(data: Path, *, delay: float = 0.0, fixture: Path | None = None, env: dict | None = None):
+def stack(
+    data: Path,
+    *,
+    delay: float = 0.0,
+    fixture: Path | None = None,
+    env: dict | None = None,
+    contact: bool = True,
+):
     eport, uport = free_port(), free_port()
     base = {
         k: v for k, v in os.environ.items() if k not in ("SEC_USER_AGENT", "PORTFOLIO_DATA_DIR")
@@ -97,9 +104,19 @@ def stack(data: Path, *, delay: float = 0.0, fixture: Path | None = None, env: d
             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         )  # fmt: skip
         wait_port(uport)
+        if contact:  # a placeholder, so the page is past Setup; first-run tests pass False
+            client.post("/settings/contact", {"contact": "Test Person x@example.invalid"})
         yield Stack(data, f"http://127.0.0.1:{uport}", client, engine, ui, eport)
     finally:
         if ui is not None:
             _stop(ui, 5)
         _stop(engine, 20)
         client.close()
+
+
+def open_portfolio(page, url: str) -> None:
+    """Open the app and go to the Portfolio view the way a returning user does: the app opens on
+    Processing, whose "View the portfolio" button leads to the tabs."""
+    page.goto(url)
+    page.get_by_role("button", name="View the portfolio").click(timeout=30000)
+    page.get_by_role("tab", name="Allocation").wait_for(timeout=30000)

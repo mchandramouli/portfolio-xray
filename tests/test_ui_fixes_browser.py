@@ -4,12 +4,13 @@ holdings the plan funds make up are Unclassified (what the first clean test saw)
 Runs the real engine and web app as separate processes. Provider answers come from the
 recording; the shipped bundle is used. Skipped when no Chromium is installed."""
 
+import re
 import time
 from pathlib import Path
 
 import pytest
 
-from browser_helpers import stack
+from browser_helpers import open_portfolio, stack
 from portfolio_xray.bundle import DEFAULT_PATH
 from test_lookup_age import SAMPLES
 from test_ui_browser import SHELLS, playwright_sync
@@ -50,7 +51,7 @@ def pick_holding(page, description: str) -> None:
 
 
 def open_classify(page, st):
-    page.goto(st.url)
+    open_portfolio(page, st.url)
     page.get_by_role("tab", name="Classify").click()
     page.get_by_text("Public fund ticker to classify it as").wait_for(timeout=40000)
 
@@ -69,7 +70,9 @@ def test_a_holding_with_no_symbol_can_be_classified_from_the_page(samples):
         box.fill("VOO")
         box.press("Enter")
         page.get_by_role("button", name="Save", exact=True).click()
-        page.get_by_text("Classified.").wait_for(timeout=40000)  # saved by its CUSIP (no symbol)
+        page.get_by_text(re.compile(r"^Saved .*Classified\.$")).wait_for(
+            timeout=40000
+        )  # saved by its CUSIP (no symbol)
         assert "Out of range" not in page.inner_text("body")
         b.close()
     assert "VANG 500 INDEX TRUST" not in unclassified(st)
@@ -102,7 +105,9 @@ def test_the_classify_screen_has_no_nan_and_a_row_click_chooses_the_holding(samp
         page.keyboard.press("Escape")
         assert "tick a row" in page.inner_text("body").lower()
         canvas_click(page, 0, 15, 2)  # the checkbox column, third row
-        label = f"{third['symbol']} | {third['description']}"  # the third holding has a symbol
+        from portfolio_xray.ui import frames as fr
+
+        label = fr.holding_label(third)  # computed from the engine's row, whatever its identifier
         box = page.get_by_label("Holding")
         page.wait_for_function(
             "t => [...document.querySelectorAll('input[aria-label=Holding]')]"
@@ -155,7 +160,7 @@ def test_drill_skips_one_value_levels_and_the_breadcrumb_reads_as_a_path(samples
     with playwright_sync.sync_playwright() as p:
         b = p.chromium.launch(executable_path=SHELLS[-1])
         page = b.new_page(viewport={"width": 1400, "height": 1400})
-        page.goto(st.url)
+        open_portfolio(page, st.url)
         page.get_by_text("Level: ").first.wait_for(timeout=40000)
         level, crumbs = drill_state(page)
         assert level == "Asset class" and crumbs == ["All"]
@@ -180,7 +185,7 @@ def test_clicking_the_chart_changes_nothing_and_the_caption_says_so(samples):
     with playwright_sync.sync_playwright() as p:
         b = p.chromium.launch(executable_path=SHELLS[-1])
         page = b.new_page(viewport={"width": 1400, "height": 1400})
-        page.goto(st.url)
+        open_portfolio(page, st.url)
         page.get_by_text("Level: ").first.wait_for(timeout=40000)
         chart = page.locator(".js-plotly-plot:visible").first
         chart.wait_for(timeout=20000)
@@ -235,7 +240,7 @@ def test_contributors_under_us_equity_say_what_is_not_shown(samples):
     with playwright_sync.sync_playwright() as p:
         b = p.chromium.launch(executable_path=SHELLS[-1])
         page = b.new_page(viewport={"width": 1400, "height": 1400})
-        page.goto(st.url)
+        open_portfolio(page, st.url)
         page.get_by_text("Level: ").first.wait_for(timeout=40000)
         names = fr.level_children(df, [])["asset_class"].tolist()
         canvas_click(page, 0, 15, names.index("US Equity"))
@@ -266,7 +271,7 @@ def test_top_names_three_amounts_add_to_the_total_with_and_without_a_filter(samp
     with playwright_sync.sync_playwright() as p:
         b = p.chromium.launch(executable_path=SHELLS[-1])
         page = b.new_page(viewport={"width": 1400, "height": 1400})
-        page.goto(st.url)
+        open_portfolio(page, st.url)
         page.get_by_role("tab", name="Top names").click()
         page.get_by_text(f"Top 25 of {n:,} names").wait_for(timeout=30000)
         body = page.inner_text("body")
@@ -290,7 +295,7 @@ def test_coverage_opens_with_each_method_explained_and_a_total_row(samples):
     with playwright_sync.sync_playwright() as p:
         b = p.chromium.launch(executable_path=SHELLS[-1])
         page = b.new_page(viewport={"width": 1400, "height": 1400})
-        page.goto(st.url)
+        open_portfolio(page, st.url)
         page.get_by_role("tab", name="Coverage").click()
         page.get_by_text("How each dollar was classified").wait_for(timeout=30000)
         body = page.inner_text("body")

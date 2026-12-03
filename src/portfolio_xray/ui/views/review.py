@@ -20,6 +20,12 @@ PLAIN = {
 }
 
 
+def show_message() -> None:
+    """The line the last action left, shown once on the page that follows it."""
+    if msg := st.session_state.pop("review_msg", None):
+        st.success(msg)
+
+
 def _do(client, path: str, body: dict | None = None, *, ok: str) -> None:
     try:
         client.post(path, body)
@@ -32,7 +38,7 @@ def _do(client, path: str, body: dict | None = None, *, ok: str) -> None:
         st.rerun()
 
 
-def render(client) -> None:
+def files_needing_name(client) -> None:
     waiting = client.get("/review/files")
     if waiting:
         st.subheader("Files that need an account name")
@@ -49,11 +55,20 @@ def render(client) -> None:
                         ok="Saved. Press Start Processing to import the file.",
                     )  # fmt: skip
 
+
+def accounts_without_type(client) -> int:
+    """How many open accounts have no type yet (the Processing page's highlighted button)."""
+    return sum(1 for a in client.get("/review/accounts") if not a["account_type"])
+
+
+def account_settings(client) -> None:
     accts = client.get("/review/accounts")
+    if not accts:
+        st.info("No accounts yet. Process a statement first.")
     if accts:
         st.subheader("Accounts")
         st.caption(
-            "The type is used to filter the portfolio views (taxable, IRA, Roth, 401k, HSA). "
+            "The type is used to filter the portfolio (taxable, IRA, Roth, 401k, HSA). "
             "Until you set it, an account shows as Unknown type."
         )
         for a in accts:
@@ -78,6 +93,8 @@ def render(client) -> None:
                             {"account_type": typ}, ok="Saved.",
                         )  # fmt: skip
 
+
+def needs_review(client) -> None:
     items = client.get("/review/items")
     if items:
         st.subheader("Needs review")

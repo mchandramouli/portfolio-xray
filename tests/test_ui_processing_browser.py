@@ -41,7 +41,7 @@ def test_start_processing_shows_bars_activity_and_a_summary(tmp_path):
             body = page.inner_text("body")
             assert "Portfolio_Positions_Nov-29-2026.csv: fidelity" in body
             assert "open-tax-lots-2026-11-29.csv: wealthfront" in body
-            assert "No portfolio yet" in body  # an empty database does not stop the page
+            assert page.get_by_role("button", name="View the portfolio").count() == 0  # no data
             assert str(tmp_path) not in body  # the engine's own path is not the user's folder
 
             btn = page.get_by_role("button", name="Start Processing", exact=True)
@@ -70,6 +70,15 @@ def test_start_processing_shows_bars_activity_and_a_summary(tmp_path):
             body = page.inner_text("body")
             assert "Fidelity" in body and "positions" in body
             assert page.get_by_role("button", name="Start Processing", exact=True).is_enabled()
+            # both buttons under "What changed"; untyped accounts, so "Set account types" leads
+            set_types = page.get_by_role("button", name="Set account types")
+            view = page.get_by_role("button", name="View the portfolio")
+            set_types.wait_for(timeout=40000)
+            assert view.is_visible()
+            untyped = [a for a in st.client.get("/review/accounts") if not a["account_type"]]
+            assert untyped and "primary" in (set_types.get_attribute("data-testid") or "")
+            assert "Setting a type for each account lets you view accounts together" in body
+            view.click()  # the portfolio view: the drill-down is there
             page.get_by_text(re.compile(r"Level: ")).first.wait_for(timeout=40000)
             b.close()
         assert st.client.get("/state")["counts"]["current_snapshots"] == 2
@@ -95,17 +104,19 @@ def test_a_second_click_starts_nothing_and_the_bars_after_a_stop_are_the_newest_
 
 def test_a_run_that_cannot_start_shows_its_reason(tmp_path):
     with stack(tmp_path / "data") as st:
-        (tmp_path / "data" / "config").mkdir(parents=True, exist_ok=True)
-        (tmp_path / "data" / "config" / "config.yaml").write_text("keep_processed: forever\n")
         st.drop(WFR)
         with playwright_sync.sync_playwright() as p:
             b, page = page_of(p, st.url)
             page.get_by_role("button", name="Start Processing", exact=True).wait_for(timeout=40000)
+            cfg = tmp_path / "data" / "config" / "config.yaml"
+            cfg.write_text("keep_processed: forever\n")  # now the settings file cannot be read
             page.get_by_role("button", name="Start Processing", exact=True).click()
+            # an unreadable settings file reads as "no contact", so the page returns to Setup
+            # (logged in deviations.md, 3.33); the engine's sentence is still shown there
             page.get_by_text("settings file could not be read").wait_for(timeout=40000)
             body = page.inner_text("body")
             assert "Traceback" not in body and "forever" not in body
-            assert page.get_by_role("button", name="Start Processing", exact=True).is_enabled()
+            assert page.get_by_text("a contact for the SEC").is_visible()
             b.close()
 
 
@@ -125,5 +136,5 @@ def test_one_position_reads_1_position_and_the_bars_after_a_run_are_headed_last_
             assert "1 position," in body and "1 positions" not in body
             assert "Last run" in body  # the bars below are the run that just ended
             assert "No files waiting" in body
-            assert "used to filter" in body  # what the account type is for
+            assert "Setting a type for each account" in body  # what the account type is for
             b.close()
