@@ -87,7 +87,7 @@ def test_generic_without_account_waits_for_a_name(tmp_path):
     r = run(tmp_path, "import", str(f), "--as-of", "2026-11-01")
     assert "waiting_review" in r.output and "--account-name" in r.output
     r = run(tmp_path, "import", str(f), "--as-of", "2026-11-01", "--account-name", "Joint savings")
-    assert r.exit_code == 0 and "1 positions, $100.00" in r.output
+    assert r.exit_code == 0 and "1 position, $100.00" in r.output
     assert "Generic Joint savings" in run(tmp_path, "accounts", "list").output
 
 
