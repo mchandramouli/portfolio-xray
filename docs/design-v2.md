@@ -125,6 +125,15 @@ Reviewed 2026-12-02. Phase 3d met its exit checks; one rule was wrong and is cha
 | Warning wording | Counts funds, not every stock inside them |
 | A fund with no filing | When SEC answers that a fund has no filing, that is remembered for `lookup_max_age_days` and the fund is not asked for again until then (task 3.29; user, 2026-12-02). A failed request is never remembered this way. A fund that starts filing is picked up late by up to that many days; lowering the setting forces a recheck |
 
+### Changes after the live cold run
+Run 2026-12-02 in the container on the real network: 49 s for the four samples, the offline numbers exactly. Three rules are added (task 3.30).
+
+| Area | Change |
+|---|---|
+| Outside calls by the web app | None. The web framework asked an outside service for the machine's public address at start-up, to print a line in the log. The only outside calls the app makes are lookups of public facts about securities, as promised to testers |
+| Funds that are never looked through | Not asked for at SEC. Alternatives and cash funds are kept whole, so their filings were being downloaded and never used |
+| Run report | Carries the number of requests sent to each host and how many failed, as counts only |
+
 Product direction, stated by the user on 2026-11-30: anyone can download the app and run it locally as a container pointed at the folder where they drop new statements; brokerages are added over time; it later becomes an interactive agent.
 
 ## Goal
