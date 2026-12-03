@@ -13,6 +13,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping
 from typing import Any
 
+from ..http import RequestCounts
 from ..models import FundInfo, SecurityInfo
 from .base import ProviderError
 from .symbols import normalize_symbol
@@ -101,10 +102,23 @@ def fund_from_raw(ticker: str, rec: Mapping[str, Any]) -> FundInfo | None:
     )
 
 
+def provider_failure_kind(exc: BaseException) -> str:
+    """429, timeout or other, from the error's type name and the type name our wrapper puts in a
+    `ProviderError` message ("TICKER: ReadTimeout"). A 5xx is not told apart: the library hides
+    the status, so it counts as other."""
+    text = f"{type(exc).__name__} {exc}".lower()
+    if "ratelimit" in text or "too many" in text or "429" in text:
+        return "429"
+    if "timeout" in text or "timed out" in text:
+        return "timeout"
+    return "other"
+
+
 class YFinanceProvider:
     """Looks tickers up through `fetch_raw` and remembers each answer for this run."""
 
     name = "yfinance"
+    HOST = "yahoo finance"
 
     def __init__(
         self, fetch_raw: RawFetcher | None = None, aliases: Mapping[str, str] | None = None
@@ -113,6 +127,7 @@ class YFinanceProvider:
         self._aliases = aliases
         self._memo: dict[str, dict[str, Any] | None] = {}
         self.calls = 0
+        self.counts = RequestCounts()  # lookups made, and how many failed
 
     def _raw(self, symbol: str) -> tuple[str | None, dict[str, Any] | None]:
         t = normalize_symbol(symbol, self._aliases)
@@ -120,7 +135,12 @@ class YFinanceProvider:
             return None, None
         if t not in self._memo:
             self.calls += 1
-            self._memo[t] = self._fetch(t)
+            try:
+                self._memo[t] = self._fetch(t)
+            except Exception as e:  # counted, then passed on (nothing is remembered for it)
+                self.counts.sent(self.HOST, provider_failure_kind(e))
+                raise
+            self.counts.sent(self.HOST)
         return t, self._memo[t]
 
     def security(self, ticker: str) -> SecurityInfo | None:

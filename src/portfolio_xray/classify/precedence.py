@@ -214,6 +214,25 @@ class Classifier:
         parts = self.leaf_classifier.parts(res, fund, fund.name or p.description, sid)
         return Classification(tuple(parts))
 
+    def keeps_whole(self, p: Position) -> bool:
+        """True when this held position is never looked through: the same early exits and the
+        same fund-category rule `classify_position` applies, judged from what is stored (no
+        request). A fund with no stored profile (class not known yet) is not kept whole."""
+        if p.flag == "non_ordinary":
+            return True
+        ov = self.overrides.find(p.symbol, p.cusip, p.description)
+        if ov is not None:
+            return bool(ov.rows)  # a proxy is classified through the proxy's own position
+        if bonds.is_money_market(p) or bonds.is_private_markets(p):
+            return True
+        ticker = normalize_symbol(p.symbol, self.aliases)
+        sid = ticker_security_id(p.symbol, self.aliases) if ticker else None
+        row = self.repo.get_fund_profile(sid.removeprefix("TICKER:")) if sid and self.repo else None
+        if row is None:
+            return False
+        cat = fund_level.lookup_category(row["category"])
+        return skips_lookthrough(cat, fund_level.alt_type_from_text(p.symbol, p.description))
+
     def _fund(
         self, p: Position, ticker: str, fund, alt: str | None, as_of: date | None = None
     ) -> Classification:
@@ -222,8 +241,7 @@ class Classifier:
         name = fund.name or p.description
         if cat is None and alt:
             return Classification((self._alt_part(p, alt, "symbol table"),))
-        # Alternatives and cash funds are never looked through (design)
-        if (cat is None or cat.kind not in ("alt", "cash")) and as_of is not None:
+        if not skips_lookthrough(cat, alt) and as_of is not None:
             lt = self._lookthrough(p, ticker, fund, as_of)
             if lt is not None:
                 return lt
@@ -284,6 +302,15 @@ class Classifier:
             for part in res.parts
         )
         return Classification(parts)
+
+
+def skips_lookthrough(cat, alt: str | None) -> bool:
+    """Alternatives and cash funds are never looked through (design). With no category, a fund
+    the symbol table or its name marks as an alternative is kept whole too. The one place this
+    is decided: `_fund` and the refresh step both ask it."""
+    if cat is None:
+        return bool(alt)
+    return cat.kind in ("alt", "cash")
 
 
 def security_type_hint(p: Position) -> SecurityType | None:

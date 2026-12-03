@@ -60,9 +60,26 @@ class Sec(Refusing):
         raise NotRecorded("offline")
 
 
+VOO_SERIES = "S000002839"
+
+
+def samples(tmp, **kw):
+    """The four samples on the shipped bundle, with VOO's stored filings deleted first. Since 3.30
+    the five held funds the classifier keeps whole are never asked for, so the fund that has a
+    series and no filing, and is looked through, is VOO."""
+    ctx0 = cli.make_context(tmp / "data", FixedSalt("a"), lambda t: None, http=Refusing(tmp / "s"))
+    c = ctx0.repo.conn
+    ids = "SELECT filing_id FROM fund_filings WHERE series_id = ?"
+    c.execute(f"DELETE FROM fund_holdings WHERE filing_id IN ({ids})", (VOO_SERIES,))  # noqa: S608
+    c.execute("DELETE FROM fund_filings WHERE series_id = ?", (VOO_SERIES,))
+    c.commit()
+    ctx0.repo.close()
+    return run_samples(tmp, **kw)
+
+
 def two_runs(tmp_path, http1, http2, **kw):
     """Run 1: the four samples. Run 2: the same data folder, an empty inbox."""
-    ctx, rep1 = run_samples(tmp_path, http=http1, fetch=Counting(), **kw)
+    ctx, rep1 = samples(tmp_path, http=http1, fetch=Counting(), **kw)
     ctx.repo.close()
     ctx2 = cli.make_context(tmp_path / "data", FixedSalt("a"), Counting(), http=http2)
     return ctx2, rep1
@@ -117,7 +134,7 @@ def test_a_new_statement_for_an_existing_account_asks_for_no_marked_series(tmp_p
 
 def test_marks_aged_120_days_are_asked_once_each_and_restamped(tmp_path):
     h1 = Sec(tmp_path / "n1")
-    ctx, _ = run_samples(tmp_path, http=h1, fetch=Counting())
+    ctx, _ = samples(tmp_path, http=h1, fetch=Counting())
     before = set(marks(ctx))
     ctx.repo.close()
     age_marks(tmp_path / "data", 120)
@@ -138,7 +155,7 @@ def test_marks_aged_120_days_are_asked_once_each_and_restamped(tmp_path):
 
 
 def test_a_shorter_limit_forces_a_recheck_of_a_two_day_old_mark(tmp_path):
-    ctx, _ = run_samples(tmp_path, http=Sec(tmp_path / "n1"), fetch=Counting())
+    ctx, _ = samples(tmp_path, http=Sec(tmp_path / "n1"), fetch=Counting())
     before = set(marks(ctx))
     ctx.repo.close()
     age_marks(tmp_path / "data", 2)
@@ -157,7 +174,7 @@ def test_a_shorter_limit_forces_a_recheck_of_a_two_day_old_mark(tmp_path):
 
 @pytest.mark.parametrize("mode", ["refuse", "503"])
 def test_a_failed_request_stamps_nothing_and_the_next_run_asks(tmp_path, mode):
-    ctx, _ = run_samples(tmp_path, http=Sec(tmp_path / "n1", mode), fetch=Counting())
+    ctx, _ = samples(tmp_path, http=Sec(tmp_path / "n1", mode), fetch=Counting())
     try:
         assert marks(ctx) == {}
     finally:
@@ -176,16 +193,17 @@ def test_an_expired_mark_whose_feed_now_lists_a_filing_stores_it_and_clears_the_
     from pathlib import Path
 
     voo = Path(__file__).parent / "fixtures/nport/VOO_S000002839_2026-09-30.xml"
-    ctx, _ = run_samples(tmp_path, http=Sec(tmp_path / "n1"), fetch=Counting())
+    ctx, _ = samples(tmp_path, http=Sec(tmp_path / "n1"), fetch=Counting())
     ctx.repo.close()
     import sqlite3
 
     c = sqlite3.connect(tmp_path / "data" / "portfolio.db")
     # a held fund with a series and no stored filing: pretend the voo filing is its feed answer
     (series, cik, tk) = c.execute(
-        "SELECT f.series_id, f.cik, f.fund_ticker FROM funds f WHERE f.series_id IN "
-        "(SELECT series_id FROM fund_no_filing) LIMIT 1"
+        "SELECT series_id, cik, fund_ticker FROM funds WHERE series_id = ? AND fund_ticker = 'VOO'",
+        (VOO_SERIES,),
     ).fetchone()
+    assert series in {r[0] for r in c.execute("SELECT series_id FROM fund_no_filing")}
     c.close()
     age_marks(tmp_path / "data", 120)
     acc = "0000000000-26-000001"

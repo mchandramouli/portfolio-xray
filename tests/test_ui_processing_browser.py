@@ -37,7 +37,7 @@ def test_start_processing_shows_bars_activity_and_a_summary(tmp_path):
         st.drop(FID, WFR)
         with playwright_sync.sync_playwright() as p:
             b, page = page_of(p, st.url)
-            page.get_by_text("2 file(s) waiting in the inbox").wait_for(timeout=40000)
+            page.get_by_text("2 files waiting in the inbox").wait_for(timeout=40000)
             body = page.inner_text("body")
             assert "Portfolio_Positions_Nov-29-2026.csv: fidelity" in body
             assert "open-tax-lots-2026-11-29.csv: wealthfront" in body
@@ -106,4 +106,24 @@ def test_a_run_that_cannot_start_shows_its_reason(tmp_path):
             body = page.inner_text("body")
             assert "Traceback" not in body and "forever" not in body
             assert page.get_by_role("button", name="Start Processing", exact=True).is_enabled()
+            b.close()
+
+
+def test_one_position_reads_1_position_and_the_bars_after_a_run_are_headed_last_run(tmp_path):
+    one = tmp_path / "one.csv"
+    one.write_text(
+        "institution,account,account_name,account_type,symbol,description,security_type,"
+        "market_value,as_of\nAcme,A-1,Main,taxable,VOO,Held VOO,ETF,1000.00,2026-11-20\n"
+    )
+    with stack(tmp_path / "data") as st:
+        st.drop(one)
+        with playwright_sync.sync_playwright() as p:
+            b, page = page_of(p, st.url)
+            page.get_by_role("button", name="Start Processing", exact=True).click()
+            page.get_by_text("What changed").wait_for(timeout=120000)
+            body = page.inner_text("body")
+            assert "1 position," in body and "1 positions" not in body
+            assert "Last run" in body  # the bars below are the run that just ended
+            assert "No files waiting" in body
+            assert "used to filter" in body  # what the account type is for
             b.close()

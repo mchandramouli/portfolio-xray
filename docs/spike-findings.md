@@ -715,3 +715,25 @@ Container (`-p pxrcold`, shipped bundle, real network, no proxy), temporary data
 - The part of the page below the fold: only the text was read, not the screenshot.
 
 **Cleanup:** container and compose project removed, temporary folders removed. Count of the SEC contact (loaded through the config loader) in `git status`, the diff, tracked files and the files written for this run: 0 in each.
+
+## Task 3.30 results (live cold run fixes)
+Tests: **799 passed** (789 + 10 new: `test_web_no_outside_call.py` 1, `test_never_looked_through.py` 3, `test_request_counts.py` 5, one browser test); ruff clean. Two 3.29 tests' helper and two browser strings changed (see `deviations.md`).
+
+| Exit check | Result |
+|---|---|
+| (a) Web app started as the container does makes no outside call | Test replaces `net_util.get_external_ip` with a recorder: **failed before** (the function was called), passes after; no "External URL" or "Network URL" line |
+| (a) Container, dead proxy, placeholder contact | Healthy in 25 s; log has no "External URL", "Network URL" or `checkip` line (one `URL: http://127.0.0.1:8501`); health and page both 200 on 127.0.0.1 |
+| (a) Other outside calls in Streamlit 1.67.0 | `checkip.amazonaws.com` is the only one the app reached. Two callers: the start-up banner and the origin check (last in its list). Others exist but are not reached here: an email submit at the interactive first-run prompt, `streamlit run <url>`, a remote config path. Usage statistics off |
+| (b) Four samples, stub SEC offering a filing for every series | Feed requests **1** (S000009242, the money-market fund inside GSIMX), downloads 1; none for ARCIX, ECSWX, QDSRX, QLERX, WMPXX; no filing stored for them. Before the change the same stub: 7 feeds, 7 downloads |
+| Exposure rows equal the rows before | **38,307 rows, identical hash** (symbol, description, method, class, region, cap, style, sector, security, value), before and after; total $10,982,628.03, Unclassified 0.93%, look-through 32.3% |
+| (c) `requests` equal the stub's own counts in run 1 | sec.gov 2 (= 1 feed + 1 download), OpenFIGI and provider equal their stubs' counts; failures 0 |
+| (c) Run 2, empty inbox | All three hosts zero |
+| (c) A 503, a 429, a timeout, another error | Each in its own column (unit test on a transport; a run of 503s counted under `5xx`); the provider's rate-limit and timeout in their columns |
+| (d) Browser test | Reads "1 position,", never "1 positions"; "Last run" above the bars; the account-type line is on the page |
+
+**Could not verify.**
+- No live call: the real provider's error names for a throttle or a timeout are guessed from the library's type names (`YFRateLimitError`, "timeout"); a provider 5xx cannot be told apart and counts as `other`.
+- The stale-filing loop's skip is the same list as the no-filing loop's, but no test ages a stored filing of a kept-whole fund: the bundle holds none for the five.
+- A fund held in two accounts with one position kept whole and one not is skipped only if both are; shown by reading, not by a test.
+- The CLI's "1 positions" and "snapshot(s)" wording is unchanged (not the page).
+- The container check ran once; the page was fetched with curl, not a browser.

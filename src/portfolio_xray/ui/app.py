@@ -141,7 +141,7 @@ def drill(df) -> None:
                 plot, path=[px.Constant("here"), level], values="value_cents",
                 hover_data={"value_cents": ":,d"},
             )  # fmt: skip
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, width="stretch")
         if len(kids) != len(plot):
             st.caption("Negative values (shorts, margin debt) are in the table, not the chart.")
     with right:
@@ -151,7 +151,7 @@ def drill(df) -> None:
         )[[level, "value", "share"]]
         event = st.dataframe(
             shown, hide_index=True, on_select="rerun", selection_mode="single-row",
-            key=f"tbl{st.session_state['nav']}", use_container_width=True,
+            key=f"tbl{st.session_state['nav']}", width="stretch",
         )  # fmt: skip
         rows = event.selection.rows if event else []
         if rows:
@@ -169,7 +169,7 @@ def drill(df) -> None:
     contrib["value"] = contrib["value_cents"].map(fr.fmt_money)
     st.dataframe(
         contrib[["underlying_name", "source_holding", "method", "value"]], hide_index=True,
-        use_container_width=True,
+        width="stretch",
     )  # fmt: skip
 
 
@@ -275,7 +275,8 @@ def coverage(client: EngineClient, df) -> None:
     counts = client.get("/review/counts")
     if counts["held_snapshots"]:
         st.error(
-            f"{counts['held_snapshots']} snapshot(s) held after a sharp drop: confirm or "
+            f"{counts['held_snapshots']} snapshot{'' if counts['held_snapshots'] == 1 else 's'} "
+            "held after a sharp drop: confirm or "
             "discard them under Accounts and review."
         )
     if counts["by_kind"]:
