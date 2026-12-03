@@ -14,8 +14,8 @@ Start here after a break. Check `git log` and the ticks in [tasks.md](tasks.md) 
 |---|---|
 | Built and reviewed | Phases 0, 1, 1b, 2, 3a, 3b, 3c-1, 3c-2, 3d and tasks 3.27 to 3.31. 800 tests at the end of 3.31 |
 | What the app is now | One engine process owns the database and does all the work; the web app and the CLI call its local API; one container runs both; the data is a host folder |
-| With the builder | Nothing. Task 3.31 is commit `2de13d0`, reviewed 2026-12-03. Release steps 1 and 2 are complete |
-| Next for the reviewer | Nothing until the user has done release step 3 (squash to a new root commit). Then, before any push, check the new history holds no email; then step 5, the user's own clean test |
+| With the builder | Nothing. Release steps 1 to 4 are complete: the user squashed 0.1 to 1.15 into one commit and pushed `main` to a remote on 2026-12-03 (74 commits; the reviewer found no contact email in any commit before the push). Commit ids quoted in these notes from before the squash no longer resolve |
+| Next for the reviewer | Waiting on the user's own clean test from a fresh clone (step 5). Take the findings, then propose fixes; then testers; then Phase 4 tasks. A local branch `backup` still holds the old history with the email: never push it |
 | After that | "Release steps before testers" in tasks.md: live cold run, fix docs, squash to a new root commit and push (user), the user's own clean test, then testers |
 | Then | Phase 4, not broken into tasks: targets and drift, account-type view, history, MCP source adapter |
 
