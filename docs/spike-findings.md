@@ -737,3 +737,47 @@ Tests: **799 passed** (789 + 10 new: `test_web_no_outside_call.py` 1, `test_neve
 - A fund held in two accounts with one position kept whole and one not is skipped only if both are; shown by reading, not by a test.
 - The CLI's "1 positions" and "snapshot(s)" wording is unchanged (not the page).
 - The container check ran once; the page was fetched with curl, not a browser.
+
+## Live rerun after 3.30 (2026-12-03)
+Same setup as the first live run (container `-p pxrrerun`, shipped bundle, real network, no proxy, temporary folders, `overrides.401k.example.yaml` as `overrides.yaml`, the four `SAMPLES`). Product code and tests unchanged. Nothing broke.
+
+| | Run 1 (four samples) | Run 2 (empty inbox) |
+|---|---|---|
+| Wall time, Start Processing to done | **2.6 s** (report: 3 s) | 1.0 s (report: same second) |
+| `requests`, sec.gov | sent 1, failed 0 | sent 0, failed 0 |
+| `requests`, api.openfigi.com | sent 0, failed 0 | sent 0, failed 0 |
+| `requests`, data_provider | sent 0, failed 0 | sent 0, failed 0 |
+| `refreshed` | funds 0, securities 0, filings 0 | all 0 |
+| `refresh_failures` | failed 0, funds 0, funds_all 0, stocks 0, missing 0, hosts [], oldest_used null, line null | same |
+| Warning line | none | none |
+
+In every failed column (total, 429, 5xx, timeout, other) the value is 0 in both runs. Run 1: 156 new securities, 11 open review items.
+
+**Database (read after the container stopped)**
+- `fund_no_filing`: 1 row, S000009242 (the money-market fund inside GSIMX), marked during run 1. Expected.
+- Filings stored for ARCIX, ECSWX, QDSRX, QLERX, WMPXX: **0 each**. Expected. Filings fetched on the run's date: 0.
+- Total **$10,982,628.03**; Unclassified **0.93%**; look-through **32.28%**. As expected. Other methods: reference 31.01%, heuristic 21.01%, manual 5.81%, fund_level 5.09%, proxy 3.87%.
+- Securities with security_type UNKNOWN: **92** (of 14,267). As in the bundle.
+
+**Container log:** no "External URL", "Network URL" or `checkip` line; one `URL: http://127.0.0.1:8501` line. As expected.
+
+**Differences from the first live run (2026-12-02)**
+- Wall time 49.2 s to 2.6 s. The first run stored 4 filings and made a fund-by-fund refresh; this one asked SEC once (the money-market fund inside GSIMX, one request, no failure) and nothing else.
+- `fund_no_filing`: 2 rows to 1. The first run's second mark was WMPXX, which is now kept whole and never asked.
+- Filings fetched: 4 (ARCIX, ECSWX, QDSRX, QLERX) to 0. These are the downloads 3.30(b) removed.
+- No run-report request counts existed then; they exist now and matched the single request seen.
+- `refreshed`, `refresh_failures`, totals and shares: identical to the first run (32.28% look-through, 0.93% Unclassified, 92 UNKNOWN).
+- Container log: the first run printed Network URL and External URL lines; this one prints neither.
+
+**Differences from the expected values:** none.
+
+**Save timing during run 1:** **1 sample only**; run 1 ended 2.6 s after it started, so the plan of ten or more was not possible. That save (taxable, 200) waited 0.023 s, so slowest and median are both 0.023 s. The alternation (taxable, then IRA) was never tested, and no save overlapped a rate-limited or retried lookup. The save wait while a sync is busy is therefore not measured by this run. With the bundle fresh, a first run is now short enough that a save is unlikely to wait on a lookup; a portfolio full of unmet funds (a long run) is the case still unmeasured.
+
+**Could not measure**
+- A save's wait while a long run is in progress (the run was too short).
+- Whether a first run on a portfolio of funds outside the bundle behaves as the guide says; the four samples are all inside it.
+- Per-host errors beyond zero: nothing failed, so the 429, 5xx and timeout columns were never exercised on the real network.
+- The page was not opened this time.
+- The data provider's 0 requests mean every stock and fund was found in the bundle with a date within 90 days; the bundle's fetch dates (about 2026-11-30) will pass 90 days after about 2027-02-28, after which a first run will ask again.
+
+**Cleanup:** container and compose project removed, temporary folders removed. The SEC contact (loaded through the config loader) appears 0 times in `git status`, the diff, tracked files and the files written for this run.
