@@ -147,6 +147,7 @@ The user ran the four sample files from a fresh clone on 2026-12-03 and noted wh
 | Drill-down | A level where every row has the same value is skipped, whatever the value, except the asset-class level, which always shows (3.32 review). The breadcrumb reads `All > US Equity > Large`. The chart is a picture: clicking it changes nothing |
 | Tables that show the top rows | Say so ("Top 25 of N") and give the amount not shown, so the user can add the parts to the total |
 | Coverage | Opens by explaining each method in a sentence, then one table with a total. The rest is under "Details" |
+| Sectors (task 3.34; user, 2026-12-03) | A tab on Portfolio: the stock dollars (US Equity and Intl Equity) and a bar per sector with dollars and percent, "No sector" last, the bars adding to the stock dollars. A holding in the Unclassified class is not a stock until it is classified; once it is, its stock part is included, by sector when the classification carries sectors (a proxy fund does) and under "No sector" when it does not |
 
 Product direction, stated by the user on 2026-11-30: anyone can download the app and run it locally as a container pointed at the folder where they drop new statements; brokerages are added over time; it later becomes an interactive agent.
 
