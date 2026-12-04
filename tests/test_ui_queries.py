@@ -407,3 +407,73 @@ def test_a_cash_only_frame_opens_on_one_asset_class_and_loses_nothing():
     cash = q.drill_down(df, [], "Cash")
     assert [c[0] for c in q.breadcrumb(df, cash)] == ["All", "Cash"]
     assert int(q.apply_path(df, cash)["value_cents"].sum()) == int(df["value_cents"].sum())
+
+
+# --- task 3.34: sectors ----------------------------------------------------------------------
+def test_sector_totals_sum_to_the_stock_dollars_with_no_sector_last():
+    rows = [dict(DF.iloc[i]) for i in range(len(DF))]
+    rows.append(dict(rows[0], sector="Unknown", underlying_name="Nameless", value_cents=5000))
+    rows.append(dict(rows[0], asset_class="Intl Equity", sector="Energy", value_cents=250))
+    df = frame(rows)
+    stocks = int(df[df["asset_class"].isin(q.STOCK_CLASSES)]["value_cents"].sum())
+    t = q.sector_totals(df)
+    assert int(t["value_cents"].sum()) == stocks == q.stock_dollars(df)
+    assert (
+        t["sector"].iloc[-1] == q.NO_SECTOR and t["value_cents"].iloc[-1] == 5000
+    )  # last, though largest
+    named = t.iloc[:-1]
+    assert named["value_cents"].is_monotonic_decreasing and q.NO_SECTOR not in set(named["sector"])
+    for sector, cents in zip(named["sector"], named["value_cents"], strict=True):
+        want = df[df["asset_class"].isin(q.STOCK_CLASSES) & (df["sector"] == sector)]
+        assert cents == int(want["value_cents"].sum())  # bonds, cash and Other are not in it
+
+
+def test_no_sector_is_left_out_when_it_is_zero_and_the_table_total_is_the_stock_dollars():
+    t = q.sector_totals(DF)
+    assert q.NO_SECTOR not in set(t["sector"])
+    table = q.sector_table(DF)
+    stocks = q.stock_dollars(DF)
+    assert list(table.columns) == ["Sector", "Value", "Share"]
+    assert table.iloc[-1].tolist() == ["Total", q.fmt_money(stocks), "100.0%"]
+    assert table["Sector"].tolist()[:-1] == t["sector"].tolist()
+    first = table.iloc[0]  # each share is of the stock dollars
+    assert first["Share"] == q.pct(int(t["value_cents"].iloc[0]), stocks)
+
+
+def test_no_sector_row_is_last_in_the_table_whatever_its_size():
+    big = dict(asset_class="US Equity", sector="Unknown", value_cents=9000, underlying_name="A")
+    small = dict(asset_class="US Equity", sector="Energy", value_cents=100, underlying_name="B")
+    df = frame([big, small])
+    table = q.sector_table(df)
+    assert table["Sector"].tolist() == ["Energy", q.NO_SECTOR, "Total"]
+
+
+def test_a_frame_with_no_stock_rows_has_no_sectors():
+    df = DF[~DF["asset_class"].isin(q.STOCK_CLASSES)]
+    assert q.stock_dollars(df) == 0 and q.sector_totals(df).empty
+    assert q.sector_table(df).empty
+
+
+def test_a_classified_stock_with_no_sector_goes_to_no_sector_and_unclassified_stays_out():
+    unc = frame([dict(asset_class="Unclassified", sector="Unknown", value_cents=700,
+                      underlying_name="Mystery")])  # fmt: skip
+    assert q.stock_dollars(pd.concat([DF, unc])) == q.stock_dollars(DF)
+    now = unc.assign(asset_class="US Equity")  # classified by a row with no sector
+    both = pd.concat([DF, now])
+    t = q.sector_totals(both)
+    assert q.stock_dollars(both) == q.stock_dollars(DF) + 700
+    assert t.iloc[-1].tolist() == [q.NO_SECTOR, 700]
+
+
+def test_sector_chart_is_a_horizontal_picture_labelled_with_dollars_and_percent():
+    t = q.sector_totals(DF)
+    fig = q.sector_chart(t)
+    bar = fig.data[0]
+    assert bar.orientation == "h" and list(bar.x) == t["value_cents"].div(100).tolist()
+    assert list(bar.y)[0] == t["sector"].iloc[0]  # largest at the top
+    stocks = q.stock_dollars(DF)
+    assert (
+        bar.text[0] == f"{q.fmt_money(int(t['value_cents'].iloc[0]))} "
+        f"({q.pct(int(t['value_cents'].iloc[0]), stocks)})"
+    )
+    assert q.CHART_CONFIG["staticPlot"] is True

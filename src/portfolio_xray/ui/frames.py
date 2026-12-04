@@ -165,6 +165,87 @@ def single_names(df: pd.DataFrame) -> pd.DataFrame:
     ]
 
 
+NO_SECTOR = "No sector"
+
+
+def stock_rows(df: pd.DataFrame) -> pd.DataFrame:
+    """The rows in the stock asset classes. Unclassified is its own class, so it is not here
+    until a classification gives it a stock part."""
+    return df[df["asset_class"].isin(STOCK_CLASSES)]
+
+
+def stock_dollars(df: pd.DataFrame) -> int:
+    return int(stock_rows(df)["value_cents"].sum())
+
+
+def sector_totals(df: pd.DataFrame) -> pd.DataFrame:
+    """Stock dollars by sector: columns `sector`, `value_cents`. Named sectors largest first,
+    then "No sector" (rows whose sector is Unknown) always last, left out when zero. The rows
+    add up to `stock_dollars(df)` to the cent."""
+    stocks = stock_rows(df)
+    if stocks.empty:
+        return pd.DataFrame({"sector": [], "value_cents": []})
+    unknown = stocks["sector"].isna() | (stocks["sector"] == UNKNOWN)
+    named = (
+        stocks[~unknown].groupby("sector", as_index=False)["value_cents"].sum()
+        .sort_values(["value_cents", "sector"], ascending=[False, True], ignore_index=True)
+    )  # fmt: skip
+    none = int(stocks[unknown]["value_cents"].sum())
+    if none:
+        named = pd.concat(
+            [named, pd.DataFrame({"sector": [NO_SECTOR], "value_cents": [none]})],
+            ignore_index=True,
+        )
+    return named
+
+
+def sector_label(cents: int, whole: int) -> str:
+    return f"{fmt_money(cents)} ({pct(cents, whole)})"
+
+
+def sector_table(df: pd.DataFrame) -> pd.DataFrame:
+    """Sector, Value, Share (of the stock dollars) in bar order, and a Total row. Empty when
+    there are no stocks."""
+    t = sector_totals(df)
+    if t.empty:
+        return pd.DataFrame(columns=["Sector", "Value", "Share"])
+    whole = int(t["value_cents"].sum())
+    body = pd.DataFrame(
+        {
+            "Sector": t["sector"].to_numpy(),
+            "Value": t["value_cents"].map(lambda v: fmt_money(int(v))).to_numpy(),
+            "Share": t["value_cents"].map(lambda v: pct(int(v), whole)).to_numpy(),
+        }
+    )
+    total = pd.DataFrame(
+        [{"Sector": "Total", "Value": fmt_money(whole), "Share": pct(whole, whole)}]
+    )
+    return pd.concat([body, total], ignore_index=True)
+
+
+def sector_chart(t: pd.DataFrame):
+    """One horizontal bar per sector, first row on top, each labelled with dollars and percent
+    of the stock dollars. A picture: draw it with `CHART_CONFIG`."""
+    import plotly.graph_objects as go
+
+    whole = int(t["value_cents"].sum())
+    fig = go.Figure(
+        go.Bar(
+            x=(t["value_cents"] / 100).tolist(), y=t["sector"].tolist(), orientation="h",
+            text=[sector_label(int(v), whole) for v in t["value_cents"]],
+            textposition="outside", hoverinfo="skip", cliponaxis=False,
+        )
+    )  # fmt: skip
+    fig.update_layout(
+        yaxis={"autorange": "reversed"},
+        xaxis={"visible": False, "fixedrange": True},
+        margin={"t": 10, "l": 0, "r": 120, "b": 0},
+        height=max(200, 34 * len(t) + 40),
+    )
+    fig.update_yaxes(fixedrange=True)
+    return fig
+
+
 def fmt_money(cents: int) -> str:
     sign = "-" if cents < 0 else ""
     return f"{sign}${abs(cents) / 100:,.2f}"

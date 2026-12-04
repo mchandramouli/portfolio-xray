@@ -132,11 +132,13 @@ def view_portfolio(client: EngineClient) -> None:
         st.info("Nothing matches these filters.")
         return
 
-    drill_tab, names_tab, overlap_tab, coverage_tab, classify_tab = st.tabs(
-        ["Allocation", "Top names", "Overlap", "Coverage", "Classify"]
+    drill_tab, sectors_tab, names_tab, overlap_tab, coverage_tab, classify_tab = st.tabs(
+        ["Allocation", "Sectors", "Top names", "Overlap", "Coverage", "Classify"]
     )
     with drill_tab:
         drill(df)
+    with sectors_tab:
+        sectors(df)
     with names_tab:
         top_names(df)
     with overlap_tab:
@@ -219,6 +221,30 @@ def drill(df) -> None:
             f"The other {count - len(top):,} rows add up to {fr.fmt_money(not_shown)}. "
             f"Shown plus not shown is {fr.fmt_money(here)}, the value of this level."
         )
+
+
+def sectors(df) -> None:
+    stocks, total = fr.stock_dollars(df), int(df["value_cents"].sum())
+    st.subheader("Sectors")
+    if not stocks:
+        st.info("There are no stocks under the current filters.")
+        return
+    c1, c2 = st.columns(2)
+    c1.metric("Stock dollars", fr.fmt_money(stocks))
+    c2.metric("Share of portfolio", fr.pct(stocks, total))
+    st.plotly_chart(
+        fr.sector_chart(fr.sector_totals(df)),
+        width="stretch",
+        config=fr.CHART_CONFIG,
+        key="sector_chart",
+    )
+    st.dataframe(fr.sector_table(df), hide_index=True, width="stretch", key="sector_table")
+    st.caption(
+        "Stocks are the US Equity and Intl Equity dollars, funds looked through included. Bonds, "
+        "cash, alternatives and Unclassified holdings are not included. A holding you classify "
+        "as a stock on the Classify tab is included from then on, under No sector if you gave "
+        "it no sector."
+    )
 
 
 def top_names(df) -> None:

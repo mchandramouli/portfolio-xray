@@ -161,6 +161,6 @@ def test_the_page_draws_the_portfolio_from_api_answers_only(engine):
     set_contact(emb)
     at = run(goto="portfolio")  # the Processing view's "View the portfolio" button sets this
     assert not at.exception
-    assert len(at.tabs) == 5
+    assert len(at.tabs) == 6
     assert at.metric  # "Value here"
     assert any("Level" in c.value for c in at.caption)

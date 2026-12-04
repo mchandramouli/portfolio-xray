@@ -486,6 +486,17 @@ Not verified: a run in progress while moving between views (the builder's browse
 
 Checked for 3.34 (2026-12-03): classifying VANG 500 INDEX TRUST by proxy VOO moved $266,074.21 out of Unclassified into 313 rows across 12 sectors, 94.7% of it with a sector; a holding classified by a hand-entered US Equity row with no sector went wholly to no sector. Sector numbers on the samples: stock dollars (US Equity + Intl Equity) $5,801,550.63, 52.8% of the portfolio, 11 named sectors; no sector $179,694.71 (3.1%).
 
+## Task 3.35 review checklist (purge)
+Decided by the user 2026-12-03: keep classifications by default (a tick box deletes them); delete the app's backups and run reports; leave statement files alone.
+- Row counts and a checksum of every lookup table before and after, with my own SQL; include `fund_no_filing` and lookups fetched after the bundle was loaded.
+- Byte search of `portfolio.db`, `-wal` and `-shm` for a sample account label and a holding description after a purge, with the engine stopped.
+- Purge, then re-read the same files: rows equal row for row and the report shows zero requests. Account keys are the same as before (the matching key was kept).
+- A purge during a run, and a run started during a purge: nothing half-deleted.
+- After a purge without a restart: `GET /sync` shows no old summary; a classification saved after it works; the next run's "What changed" lists every account as new.
+- With `overrides: true`: the file is gone and the 401(k) holdings are Unclassified again after the re-read.
+- In the container: the files in `backups` and `reports` are gone from the host folder.
+- The page: the button cannot be pressed without typing `PURGE`; nothing prints the contact.
+
 ## Phase 3c-1 review checklist (tasks 3.15 to 3.19)
 - **Tests and lint:** run them; do not trust the builder's report.
 - **One process:** search for anything that still starts a child process or opens the database outside `engine/` and `cli.py`. `background.py` and `synclock.py` are gone.

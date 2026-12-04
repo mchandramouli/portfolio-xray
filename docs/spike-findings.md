@@ -822,3 +822,8 @@ Tests: **816 passed** (800 + 16); ruff clean. Browser tests ran on the four samp
 - **Streamlit navigation:** gave all three things asked for (see deviations.md). It cannot show a greyed entry, so Portfolio is absent, not disabled.
 - **Tests:** 822 passed (816 before), ruff clean. Browser tests moved to the new layout through `open_portfolio` and a `contact=` option on `stack()`; new `test_ui_pages_browser.py`. The 3.30 and 3.31 tests pass unchanged.
 - **Not verified:** the look of the top menu on a narrow window; behaviour with a real (non-placeholder) contact; a run left open across a browser reload on a very slow machine.
+
+## Task 3.34 results (Sectors tab)
+- A sixth tab, "Sectors", after Allocation: stock dollars and their share, a horizontal bar chart (a picture, `CHART_CONFIG`), a Sector/Value/Share table with a Total row. "No sector" is last whatever its size and absent when zero. Arithmetic is in `frames.py` (`stock_dollars`, `sector_totals`, `sector_table`, `sector_chart`); no engine change.
+- On the samples (computed in the tests from the exposures): bars and Total equal the stock dollars to the cent for every account alone and all together. Proxy VOO on VANG 500 INDEX TRUST raised the stock dollars by at most its value and the bars still summed; a one-row US Equity classification with no sector added its full value to "No sector".
+- Tests: 829 passed. Not verified: the look of the chart for long sector names on a narrow window; the table's rows were checked through the data, not read off the canvas.
