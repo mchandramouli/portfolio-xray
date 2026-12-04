@@ -27,6 +27,7 @@ from .models import (
     FileName,
     ImportBody,
     KeyBody,
+    PurgeBody,
 )
 from .writes import ActionError
 
@@ -259,6 +260,10 @@ def create_app(
     @app.post("/rebuild")
     def rebuild() -> dict:
         return eng.writes.rebuild()
+
+    @app.post("/purge")
+    def purge(body: PurgeBody) -> dict:
+        return eng.writes.purge(body.overrides)
 
     @app.post("/sync")
     def start_sync() -> dict:

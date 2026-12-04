@@ -98,6 +98,7 @@ def view_processing(client: EngineClient, state: dict, has_data: bool) -> None:
 def view_app_settings(client: EngineClient, state: dict) -> None:
     setup.contact_settings(client)
     setup.key_panel(client, state)
+    setup.purge_panel(client)
 
 
 def view_account_settings(client: EngineClient) -> None:

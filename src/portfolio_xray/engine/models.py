@@ -13,6 +13,10 @@ class ContactBody(_Body):
     contact: str = Field(max_length=300)
 
 
+class PurgeBody(_Body):
+    overrides: bool = False
+
+
 class KeyBody(_Body):
     key: str = Field(max_length=200)
 

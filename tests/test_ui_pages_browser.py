@@ -155,3 +155,40 @@ def test_the_menu_is_not_on_setup(tmp_path):
             for name in MENU:
                 assert link(page, name).count() == 0
             b.close()
+
+
+def test_purge_button_is_disabled_until_PURGE_is_typed_then_it_empties_the_portfolio(tmp_path):
+    with stack(tmp_path / "data") as st:
+        st.drop(WFR)
+        assert st.client.post("/sync")["started"]
+        end = time.monotonic() + 90
+        while st.client.get("/sync")["status"] == "running" and time.monotonic() < end:
+            time.sleep(0.2)
+        assert st.client.state()["counts"]["current_snapshots"] == 1
+        with playwright_sync.sync_playwright() as p:
+            b, page = new_page(p)
+            page.goto(st.url)
+            link(page, "App settings").click(timeout=40000)
+            go = page.get_by_role("button", name="Purge my data")
+            go.wait_for(timeout=20000)
+            assert go.is_disabled()
+            assert "statements/processed" in page.inner_text("body")
+            box = page.get_by_label("Type PURGE to confirm")
+            box.fill("purge")  # not the word
+            box.press("Enter")
+            assert go.is_disabled()
+            box.fill("PURGE")
+            box.press("Enter")
+            for _ in range(40):  # the page reruns on Enter; wait for the button to follow
+                if go.is_enabled():
+                    break
+                time.sleep(0.25)
+            assert go.is_enabled()
+            assert not page.get_by_label("Also delete my classifications").is_checked()
+            go.click()
+            page.get_by_text("Your data was purged").wait_for(timeout=30000)
+            assert link(page, "Portfolio").count() == 0  # no data: gone from the menu
+            page.get_by_role("button", name="Start Processing", exact=True).wait_for(timeout=20000)
+            b.close()
+        state = st.client.state()
+        assert state["counts"]["current_snapshots"] == 0 and state["contact_set"] is True

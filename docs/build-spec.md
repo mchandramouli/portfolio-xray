@@ -467,7 +467,7 @@ Local HTTP, JSON. Default address `127.0.0.1:8502`; `PORTFOLIO_ENGINE_URL` tells
 | Portfolio reads | Exposure rows with filters, filter choices, coverage, look-through coverage, overlap inputs, warnings. One endpoint per data set the page needs |
 | Review reads | Accounts for editing, files that need a name, open review items, unclassified holdings |
 | Writes | SEC contact, OpenFIGI key (save, clear), account name and type, name a waiting file, confirm or discard a held statement, dismiss an item, save a classification |
-| Maintenance | `POST /backup`, `POST /rebuild` |
+| Maintenance | `POST /backup`, `POST /rebuild`, `POST /purge` |
 
 ### Paths (task 3.17: reads)
 | Path | Returns |
@@ -506,6 +506,7 @@ Bodies are JSON; unknown fields are refused (422). Errors are `{error: "a plain 
 | `POST /classify` | `{symbol\|cusip\|description, proxy\|rows, status}` | Saves an override and reclassifies the current snapshots |
 | `POST /backup` | | Writes a database copy to `backups/`, keeps the last three |
 | `POST /rebuild` | | Recomputes every stored snapshot's exposure rows |
+| `POST /purge` | `{overrides: bool}` | Empties every user table, deletes `backups/` and `reports/` (and `overrides.yaml` when `overrides`), leaves lookups, config, secrets and statement files. One write transaction; refused with 400 while a run is going. No backup first. Returns counts only: `tables_emptied`, `files_deleted`, `overrides_deleted` |
 | `POST /sync` | | Starts a run (see reads) |
 | `POST /accounts/{account_key}/close` | `{on}` | Closes an account from a date; history is kept |
 | `POST /review/items/{item_id}/resolve` | | Marks an item done. For a held statement this confirms the drop is real |
@@ -581,5 +582,6 @@ In the container the data folder and the statements folder are two host folders 
 | `portfolio bundle export` | 3 | Write the lookup cache tables to one compressed file |
 | `portfolio sources test <id>` | 3 | Preview a source |
 | `portfolio backup` | 3 | Dated copy of the database |
+| `portfolio purge [--overrides] [--yes]` | 3 | Delete everything about your holdings (type `PURGE` to confirm, or `--yes`); through the engine; refused during a run |
 
 `sync` wraps the same import function as `portfolio import`; there is one import path.

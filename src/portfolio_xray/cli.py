@@ -394,6 +394,33 @@ def backup_cmd(data_dir: Path = DataDir):
     typer.echo(f"backup written: {name}")
 
 
+@app.command("purge")
+def purge_cmd(
+    overrides: bool = typer.Option(False, "--overrides", help="Also delete overrides.yaml"),
+    yes: bool = typer.Option(False, "--yes", help="Skip the typed confirmation"),
+    data_dir: Path = DataDir,
+):
+    """Delete everything about your holdings: accounts, statements read, positions, exposures,
+    review items, run history, backups and run reports. Lookups, the SEC contact, the OpenFIGI
+    key and (without --overrides) your classifications are kept. Statement files are not
+    touched. Cannot be undone; no backup is taken. Refused while a run is going."""
+    if not yes:
+        typer.echo(
+            "This deletes everything the app holds about your holdings. It cannot be undone."
+        )
+        typer.echo("Your statement files are not touched. Lookups, contact and keys are kept.")
+        if typer.prompt("Type PURGE to go on", default="", show_default=False) != "PURGE":
+            typer.echo("Nothing was deleted.", err=True)
+            raise typer.Exit(1)
+    with _engine(data_dir) as client:
+        res = client.post("/purge", {"overrides": overrides})
+    typer.echo(
+        f"purged: {_plural(res['tables_emptied'], 'table')} emptied, "
+        f"{_plural(res['files_deleted'], 'backup or report file')} deleted; "
+        + ("overrides deleted" if res["overrides_deleted"] else "overrides kept")
+    )
+
+
 @app.command("start")
 def start_cmd(
     ui_port: int = typer.Option(8501, "--port", help="The web app's port"),

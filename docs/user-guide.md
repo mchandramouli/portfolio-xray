@@ -138,7 +138,8 @@ Your portfolio, your settings and your account matching come back as they were. 
 - **A file is in `failed/`.** The app could not read it: the layout is not one it knows, or the file is damaged. The page lists it with a reason. Brokerages are added one at a time.
 - **A statement is held.** See "Your accounts" above.
 - **Something is Unclassified.** See "Classifying a holding".
-- **You want to start over.** Stop the app and delete the `data` folder. That deletes your database and your account-matching key. Take a backup first. Your statements in `statements/processed` are still there to import again.
+- **You want to start over.** Open **App settings** and use **Purge my data** (or run `portfolio purge`). It deletes your accounts, the statements the app has read, positions, review items, run history, and the app's backups and reports. It keeps the built-in and fetched lookups (so the next run is as fast as before), the SEC contact, the OpenFIGI key and your classifications; tick **Also delete my classifications** to remove those too. Type `PURGE` to enable the button. It cannot be undone, and no backup is taken first because a backup would keep the data. It is refused while a run is going. Your statement files stay in `statements/processed`; move them back to `inbox` to read them again.
+- **You want to remove everything.** Stop the app and delete the `data` folder. That also deletes the lookups, the contact, the keys and your account-matching key. Your statements in `statements/processed` are still there to import again.
 
 ## What leaves your computer
 | What | Where it goes | What it contains |
