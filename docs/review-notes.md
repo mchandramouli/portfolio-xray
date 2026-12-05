@@ -16,18 +16,20 @@ Start here after a break. Check `git log` and the ticks in [tasks.md](tasks.md) 
 | What the app is now | One engine process owns the database and does all the work; the web app and the CLI call its local API; one container runs both; the data is a host folder |
 | With the builder | Nothing. Release steps 1 to 4 are complete: the user squashed 0.1 to 1.15 into one commit and pushed `main` to a remote on 2026-12-03 (74 commits; the reviewer found no contact email in any commit before the push). Commit ids quoted in these notes from before the squash no longer resolve |
 | Clean test, first pass | The user ran the four sample files from a fresh clone on 2026-12-03 (no 401(k) overrides, so Unclassified 10.6%). Eight notes; they became Phase 3e, tasks 3.32 and 3.33. The notes are kept outside the repo in `portfolio-xray-recordings/clean-test-notes.md` |
-| Next for the reviewer | 3.32 and 3.33 were reviewed 2026-12-03 and passed (822 tests; see "Task 3.32 review" and "Task 3.33 review"). The user asked for a Sectors view the same day; it is task 3.34 (a tab on Portfolio), to be reviewed at its review point. A local branch `backup` still holds the old history with the email: never push it |
+| Second manual test | Done on the sample files, 2026-12-03 and 2026-12-04. Notes 9 to 19 and the decisions on each are in `portfolio-xray-recordings/clean-test-notes.md` (outside the repo). They became tasks 3.36 to 3.38 |
+| Next for the reviewer | Review 3.36 at its review point, then 3.37, then 3.38 (checklist below). Tasks 3.32, 3.33 and 3.35 were reviewed and passed (841 tests); 3.34 (Sectors tab) had its sums checked only. A local branch `backup` still holds the old history with the email: never push it |
 | After that | The user's clean test with real statements, then testers |
 | Then | Phase 4, not broken into tasks: targets and drift, account-type view, history, MCP source adapter |
 
 Waiting on the user:
-- After looking at the new pages: whether the top menu (a row of links, not a hamburger) is acceptable, and whether the two buttons move above the "What changed" list. Neither blocks 3.34.
+- Nothing. The user commits the docs, then gives 3.36 to the builder.
 
 Settled, do not reopen without a reason:
 - One container for now; revisit the layout when the agent is added.
 - One database. A separate lookup-cache database is a possible later change, with the bundle.
 - A save from the page can wait for the lookup in progress during a run; accepted for alpha, to be timed in the live run.
 - Lookup age 90 days.
+- Second manual test (user, 2026-12-04): rows drill on a click, no checkbox, chart static; warnings removed from the page; the menu stays a row of links; no reopen for a closed account, and a later statement for it is ignored with a message; saved classifications stay in `overrides.yaml`; named filters in `filters.yaml`, kept by a purge; no speed figure for the OpenFIGI key.
 - Phase 3e (user, 2026-12-03): the drill skips every one-value level; top tables stay at 25 rows and say so; the other Coverage tables are hidden under "Details", not deleted; "Set account types" is offered after a run and no type is guessed; drilling by clicking the chart is left for later.
 
 ## Product direction (user, 2026-11-30)
@@ -485,6 +487,36 @@ Findings:
 Not verified: a run in progress while moving between views (the builder's browser test covers it; not rerun by hand); a save on Account settings during a run; the container; the guide followed from nothing; the page with look-through on (the browser stack has no SEC answers).
 
 Checked for 3.34 (2026-12-03): classifying VANG 500 INDEX TRUST by proxy VOO moved $266,074.21 out of Unclassified into 313 rows across 12 sectors, 94.7% of it with a sector; a holding classified by a hand-entered US Equity row with no sector went wholly to no sector. Sector numbers on the samples: stock dollars (US Equity + Intl Equity) $5,801,550.63, 52.8% of the portfolio, 11 named sectors; no sector $179,694.71 (3.1%).
+
+## Tasks 3.36 to 3.38 review checklist
+Spike by the reviewer (2026-12-04, scratch page, Streamlit 1.67.0): cell selection gives a click on a row with no checkbox, keeps sorting, reports the original row position after a sort and keeps a sidebar filter; the first click of five reported nothing; a link column drew links that did nothing.
+
+3.36:
+- Click the first row straight after load, several times over fresh loads. Sort each way, then click. Click the Total row on Sectors.
+- After a Classify save press Save again at once: nothing may be saved. Check the overrides file has one entry.
+- Sectors: for every sector, shown plus not shown equals the bar; shares are of the sector; under an account filter too.
+- Coverage: read the tab for anything left below the legend.
+- Look at each changed tab by eye. Finish the 3.34 review here (its exit check was never run by the reviewer).
+
+3.37:
+- The panel in each state: held, untyped, Unclassified, all good, no data, run in progress. Numbers against the engine.
+- Close an account: total falls by its value, snapshots kept, a later statement for it is ignored with a message, the file is not retried, and a file with an open and a closed account imports the open one.
+- A fresh folder still shows Setup alone; no page text says Processing.
+
+3.38:
+- Remove and change a classification during a run. An entry keyed by description. The file after ten saves and removals is still valid and has no duplicate.
+- `filters.yaml`: no label, number, amount or contact; a hand-edited bad file does not break the page.
+- Purge keeps `filters.yaml`; "also delete my classifications" does not touch it.
+
+## Task 3.35 review (2026-12-03): passed
+Commit `5f61c84`. 841 tests and lint pass (run by the reviewer). Checked with own probe on the samples, one classification saved first:
+- After the purge every user table is empty; all eight lookup tables have the same row counts and checksums (151,377 rows); backups and reports are empty; config and overrides are byte-for-byte the same; the engine answers as on a fresh folder.
+- An account label and two holding descriptions were in the database files before (the description 315 times) and not once after, in `portfolio.db`, `-wal` or `-shm`. The file went from 25.5 MB to 17.5 MB.
+- Files moved back and re-read: rows equal row for row, zero requests to all three hosts, the same account keys, the saved classification applied.
+- With `overrides: true` the file is gone and the proxy is no longer applied; a file waiting in the inbox was not touched.
+- Sectors (3.34), sums only: bars add to the stock dollars, named sectors in order, "No sector" last, Total row equal.
+
+Not verified: a purge during a run (the builder's test reads right; not rerun by hand); the purge section and the Sectors tab by eye; the `portfolio purge` command; the container; how long the purge takes on a large database; the rest of 3.34's exit check.
 
 ## Task 3.35 review checklist (purge)
 Decided by the user 2026-12-03: keep classifications by default (a tick box deletes them); delete the app's backups and run reports; leave statement files alone.

@@ -150,6 +150,21 @@ The user ran the four sample files from a fresh clone on 2026-12-03 and noted wh
 | Sectors (task 3.34; user, 2026-12-03) | A tab on Portfolio: the stock dollars (US Equity and Intl Equity) and a bar per sector with dollars and percent, "No sector" last, the bars adding to the stock dollars. A holding in the Unclassified class is not a stock until it is classified; once it is, its stock part is included, by sector when the classification carries sectors (a proxy fund does) and under "No sector" when it does not |
 | Purge (task 3.35; user, 2026-12-03) | A button on App settings and a command empty everything about the user's holdings (accounts, statements read, positions, exposures, review items, run history) and delete the app's backups and run reports, which hold the same data. Lookups are kept, built-in and fetched alike, so the next run is as fast as before. The SEC contact, the OpenFIGI key and the account-matching key are kept. Classifications are kept unless the user ticks a box. Statement files are the user's and are not touched. It is refused during a run, cannot be undone, and leaves nothing recoverable in the database file |
 
+### Changes after the second manual test
+The user tested tasks 3.32 to 3.35 on the sample files on 2026-12-03 and 2026-12-04. Tasks 3.36 to 3.38.
+
+| Area | Change |
+|---|---|
+| Tables that drill | A click on a row drills; there is no checkbox column. The chart stays a picture |
+| Classify | After a save the page says "Classified" with the holding's name, nothing stays selected and the form is empty. Saved classifications are listed under the form and can be changed or removed; removing one returns the holding to Unclassified. They live in `overrides.yaml` as before |
+| Sectors | The explanation sits under the title. Clicking a sector lists its holdings, with each one's share of the sector |
+| Coverage | One line, the table, the legend. The warnings (an old statement, mixed dates, no cash, a failed refresh) are no longer shown anywhere on the page; the user will come back to them if it becomes a problem. The engine still computes them |
+| Import | The Processing view is called Import. After an import the bars and "What changed" fold away and an "Import status" panel says what needs doing: held statements, accounts with no type, the Unclassified share, each with its button, and "Go to Portfolio" always |
+| Accounts | Account settings shows what date each account's holdings are as of and when they were imported, and can mark an account closed. A closed account leaves the totals and keeps its history; this is for an account moved to another brokerage, so its holdings are not counted twice. There is no reopen. A statement that arrives later for a closed account is not imported, and the page says so |
+| Named filters | A filter can be saved under a name and applied later. Saved in `filters.yaml` in the data folder, by account key; kept by a purge |
+| OpenFIGI key text | Says the app works without a key and that a key only speeds up lookups outside the built-in set. No speed figure: none has been measured with a key |
+| Menu | Stays a row of links across the top |
+
 Product direction, stated by the user on 2026-11-30: anyone can download the app and run it locally as a container pointed at the folder where they drop new statements; brokerages are added over time; it later becomes an interactive agent.
 
 ## Goal
