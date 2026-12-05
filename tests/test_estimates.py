@@ -3,10 +3,8 @@
 import json
 from pathlib import Path
 
-import pandas as pd
 import pytest
 
-import old_queries as q
 from portfolio_xray import cli
 from portfolio_xray.accounts import FixedSalt
 from portfolio_xray.config import load_overrides
@@ -46,12 +44,3 @@ def test_estimate_entry_marks_its_rows_only(db):
     ).fetchall()
     by = {r["description"]: r["estimate"] for r in rows}
     assert by == {"STABLE VALUE ACCOUNT": 0, "INTL GROWTH ACCOUNT": 1, "INTL VALUE ACCOUNT": 0}
-
-
-def test_panel_total_matches_the_estimate_positions(db):
-    want = db.repo.conn.execute(
-        "SELECT market_value_cents FROM positions WHERE description = 'INTL GROWTH ACCOUNT'"
-    ).fetchone()[0]
-    df = pd.read_sql_query("SELECT estimate, value_cents FROM exposures", db.repo.conn)
-    est, total = q.estimate_share(df)
-    assert est == want > 0 and total == 116434183

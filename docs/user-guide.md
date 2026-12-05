@@ -84,29 +84,29 @@ On the **Processing** view you can also:
 Some holdings cannot be identified automatically: a 401(k) plan fund, a collective trust, a private fund. They show as **Unclassified** at their full value, so your totals always match your statements.
 
 To fix one, open **Portfolio** and its **Classify** tab:
-1. Pick the holding.
+1. Pick the holding: click its row, or use the list.
 2. Either give a **proxy ticker**, a public fund that behaves like it (for a plan's "500 index" fund, `VOO`), or enter the **rows** yourself: asset class, region, and so on, with weights.
 3. Choose **confirmed** if you are sure, or **estimate** if it is a best guess. Estimates are shown as estimates.
-4. Save. Your portfolio is reclassified at once, and the choice is remembered for future statements.
+4. Save. Your portfolio is reclassified at once, and the choice is remembered for future statements. The page says "Classified: <the holding's name>." (or that it is still Unclassified, and why), nothing stays selected, and the form is empty again, so pressing Save a second time does nothing until you choose another holding and give it a ticker.
 
 ## Reading the portfolio
 Open **Portfolio** from the menu, or press **View the portfolio** on Processing. The filters are at the left; the tabs below are:
 
-- **Allocation**: asset class, then size, style, sector, the holding, and the fund it came from. The first table is always the asset classes, even when only one is left after a filter. The path above the table reads like `All > US Equity > Large`; click an earlier part to go back. **Tick a row** in the table to go deeper. A level where every row has the same value (for example a single "US" region under US Equity) is skipped, so the path is shorter than the full list. The chart is a picture of the current level: clicking it does nothing.
+- **Allocation**: asset class, then size, style, sector, the holding, and the fund it came from. The first table is always the asset classes, even when only one is left after a filter. The path above the table reads like `All > US Equity > Large`; click an earlier part to go back. **Click a row** in the table to go deeper (a click on any cell of the row works, and so does it after you sort the table). A level where every row has the same value (for example a single "US" region under US Equity) is skipped, so the path is shorter than the full list. The chart is a picture of the current level: clicking it does nothing.
 - **Contributors** (under the table): the largest rows at this level. When there are more than 25 the title says "Top 25 of N contributors" and one line gives the amount in the rows not shown, so what is shown plus what is not shown is the level's value.
-- **Sectors**: your stock dollars (US and international, funds looked through included) and their share of the portfolio, then one bar per sector with its dollars and its percent of the stock dollars. Stock dollars with no sector are the last bar, **No sector**. A table under the chart gives the same numbers with a Total equal to the stock dollars. Bonds, cash, alternatives and Unclassified holdings are not included; a holding you classify as a stock is included from then on.
+- **Sectors**: under the title, a line says what counts as a stock. Then your stock dollars (US and international, funds looked through included) and their share of the portfolio, one bar per sector with its dollars and its percent of the stock dollars, and a table with a Total equal to the stock dollars. Stock dollars with no sector are the last bar, **No sector**. **Click a sector's row** to list the holdings in it below the table: one row per underlying name with its value and its share of that sector, the top 25 when there are more (the title says "Top 25 of N holdings in Technology" and a line gives the amount not shown). Bonds, cash, alternatives and Unclassified holdings are not included; a holding you classify as a stock is included from then on.
 - **Top names**: your biggest single stocks across everything you own, funds included. Below the table, the top 25, the other single names, and everything that is not a single name (funds that could not be looked through, bond groups, cash, long-tail names) add up to your portfolio total.
 - **Overlap**: how much two of your funds hold the same stocks.
-- **Coverage**: opens with one plain sentence for each way a dollar can be classified, then a table of dollars by method with a total equal to your portfolio. What is Unclassified and why, and warnings (an old statement, mixed statement dates, an export with no cash), stay in view. The per-fund look-through tables, filing dates and accounts are under **Details**.
-- **Classify**: tick a row (or use the list) to choose a holding, then give it a proxy ticker or your own rows. A holding with no symbol is chosen by its CUSIP, or by its description when it has neither.
+- **Coverage**: one table of how each dollar of your portfolio was classified, with a Total equal to your portfolio, and under it a legend with one line for each method shown. After you classify a holding on the Classify tab, come back here to see the Unclassified share fall.
+- **Classify**: click a row (or use the list) to choose a holding, then give it a proxy ticker or your own rows. A holding with no symbol is chosen by its CUSIP, or by its description when it has neither.
 
 ## The optional OpenFIGI key
 Set it in **App settings**.
 
-OpenFIGI is a free service that turns securities identifiers into a common form. The app works without a key. A key makes the lookups faster, which matters on a large first run.
+OpenFIGI is a free service that turns securities identifiers into a common form. The app works without a key. A key only matters when you hold funds or stocks outside the built-in set: looking those up is then much faster.
 
-- **How to get one:** register for a free key at openfigi.com.
-- **Where to put it:** on the page, under **Accounts and review**, open **OpenFIGI key (optional)**, paste it and press Save key. You can remove it there too. Alternatively set `OPENFIGI_API_KEY` before `./start.sh`.
+- **How to get one:** register free at openfigi.com and copy your API key.
+- **Where to put it:** open **App settings**, paste it under **OpenFIGI key (optional)** and press Save key. The page says where it went: in your data folder, or in your computer's keychain. It is readable only by you. You can remove it there too. Alternatively set `OPENFIGI_API_KEY` before `./start.sh`.
 - **What it shares:** OpenFIGI sees which securities you look up (tickers and identifiers), never amounts, and with a key it can tie those lookups to your OpenFIGI account.
 
 ## Backing up your data

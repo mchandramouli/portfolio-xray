@@ -80,13 +80,18 @@ def join_contact(name: str, email: str) -> tuple[str, str | None]:
     return f"{name} {email}", None
 
 
+KEY_PLACE = {"file": "in your data folder", "keychain": "in your computer's keychain"}
+
+
 def key_panel(client, state: dict) -> None:
     have = state["openfigi_key_set"]
     st.subheader("OpenFIGI key (optional)")
     st.markdown(
-        "A free key from openfigi.com makes the first run faster. It ties the lookups "
-        "(which securities, never amounts) to your OpenFIGI account. The app works "
-        "without one."
+        "The app works without a key. A key only matters when you hold funds or stocks "
+        "outside the built-in set: looking those up is then much faster. To get one, register "
+        "free at openfigi.com, copy your API key, paste it here and press Save key. It is "
+        "saved on this computer only and is readable only by you. With a key, OpenFIGI can "
+        "tie your lookups (which securities, never amounts) to your OpenFIGI account."
     )
     st.caption("A key is saved." if have else "No key is saved.")
     with st.form("figi_key_form", clear_on_submit=True):
@@ -96,7 +101,7 @@ def key_panel(client, state: dict) -> None:
             if err:
                 st.error(err)
             else:
-                st.success(f"Saved ({res['stored_in']}). It is used from the next run.")
+                st.success(f"Saved {KEY_PLACE.get(res['stored_in'], 'on this computer')}.")
     if have and st.button("Remove the saved key", key="figi_key_clear"):
         _call(client, "DELETE", "/settings/openfigi-key")
         st.rerun()

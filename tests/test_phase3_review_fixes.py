@@ -75,15 +75,3 @@ def test_top_names_lists_single_securities_only():
         ]
     )
     assert list(q.top_names(df)["name"]) == ["Apple", "Microsoft"]
-
-
-def test_market_type_coverage_counts_only_real_gaps():
-    df = pd.DataFrame(
-        {
-            "method": ["lookthrough"] * 4 + ["fund_level"],
-            "asset_class": ["US Equity", "Intl Equity", "Intl Equity", "US Bonds", "US Equity"],
-            "market_type": ["US", "Developed", "Unknown", "Unknown", "Unknown"],
-            "value_cents": [500, 300, 200, 1000, 900],
-        }
-    )
-    assert q.market_type_coverage(df) == (800, 1000)

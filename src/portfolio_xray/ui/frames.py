@@ -199,6 +199,29 @@ def sector_totals(df: pd.DataFrame) -> pd.DataFrame:
     return named
 
 
+def sector_holdings(df: pd.DataFrame, sector: str, n: int = 25) -> tuple[pd.DataFrame, int, int]:
+    """(the top `n` holdings in one sector bar, how many there are, the cents in the rows not
+    shown). One row per underlying name; `Share` is of the sector's dollars. `sector` may be
+    "No sector". The shown rows plus the not-shown cents equal the sector's bar to the cent."""
+    stocks = stock_rows(df)
+    unknown = stocks["sector"].isna() | (stocks["sector"] == UNKNOWN)
+    rows = (
+        stocks[unknown] if sector == NO_SECTOR else stocks[~unknown & (stocks["sector"] == sector)]
+    )
+    g = (
+        rows.groupby("underlying_name", as_index=False)["value_cents"].sum()
+        .sort_values(["value_cents", "underlying_name"], ascending=[False, True], ignore_index=True)
+    )  # fmt: skip
+    whole = int(g["value_cents"].sum())
+    top = g.head(n).copy()
+    top["Share"] = top["value_cents"].map(lambda v: pct(int(v), whole))
+    return top, len(g), whole - int(top["value_cents"].sum())
+
+
+def sector_holdings_title(sector: str, count: int, n: int = 25) -> str:
+    return f"Top {n} of {count:,} holdings in {sector}" if count > n else f"Holdings in {sector}"
+
+
 def sector_label(cents: int, whole: int) -> str:
     return f"{fmt_money(cents)} ({pct(cents, whole)})"
 
@@ -302,19 +325,6 @@ def method_table(df: pd.DataFrame) -> pd.DataFrame:
     )  # fmt: skip
 
 
-def estimate_share(df: pd.DataFrame) -> tuple[int, int]:
-    """(dollars from override entries marked estimate, dollars in total), in cents."""
-    return int(df.loc[df["estimate"] == 1, "value_cents"].sum()), int(df["value_cents"].sum())
-
-
-def market_type_coverage(df: pd.DataFrame) -> tuple[int, int]:
-    """(look-through stock dollars with a market-type value, all look-through stock dollars).
-    US rows carry "US", so only real gaps count as Unknown."""
-    stocks = df[(df["method"] == "lookthrough") & df["asset_class"].isin(STOCK_CLASSES)]
-    known = stocks[stocks["market_type"] != UNKNOWN]
-    return int(known["value_cents"].sum()), int(stocks["value_cents"].sum())
-
-
 def top_names(df: pd.DataFrame, n: int = 25) -> pd.DataFrame:
     """Largest underlying securities across all funds and direct holdings.
 
@@ -369,37 +379,6 @@ def overlap_matrix(df: pd.DataFrame, min_value_cents: int = 0) -> pd.DataFrame:
     return m
 
 
-def lookthrough_table(cov: pd.DataFrame) -> pd.DataFrame:
-    """Display columns and the 10% flag for `lookthrough_coverage`."""
-    out = cov.copy()
-    tot = out["value_cents"].where(out["value_cents"] != 0, 1)
-    out["tail_share"] = (100.0 * out["tail_cents"] / tot).round(1)
-    out["other_share"] = (100.0 * out["other_cents"] / tot).round(1)
-    out["flag"] = out["other_share"].abs().gt(10.0).map({True: "OTHER OVER 10%", False: ""})
-    out["filings"] = out.apply(
-        lambda r: r["oldest"] if r["oldest"] == r["newest"] else f"{r['oldest']} to {r['newest']}",
-        axis=1,
-    )
-    return out[["fund", "filings", "tail_share", "other_share", "flag"]]
-
-
-def dollars_by_filing_date(df: pd.DataFrame) -> pd.DataFrame:
-    """Look-through dollars by the date of the filing they came from."""
-    lt = df[df["method"].isin(["lookthrough", "proxy"])]
-    g = lt.groupby("data_as_of", as_index=False)["value_cents"].sum()
-    return g.sort_values("data_as_of").reset_index(drop=True)
-
-
-def share_by_method_group(df: pd.DataFrame) -> dict[str, float]:
-    """Percent of dollars that are `lookthrough`, `proxy` or `manual` (the Phase 2 target)."""
-    total = int(df["value_cents"].sum())
-    if not total:
-        return {"resolved": 0.0, "unclassified": 0.0}
-    resolved = int(df[df["method"].isin(["lookthrough", "proxy", "manual"])]["value_cents"].sum())
-    unc = int(df[df["method"] == "unclassified"]["value_cents"].sum())
-    return {"resolved": 100.0 * resolved / total, "unclassified": 100.0 * unc / total}
-
-
 def clean_text(v) -> str:
     """A missing text value (None, or the NaN pandas makes of it) is the empty string."""
     return "" if v is None or v != v else str(v).strip()
@@ -422,6 +401,14 @@ def holding_label(row: dict) -> str:
     ident = clean_text(row.get("symbol")) or clean_text(row.get("cusip"))
     parts = [ident, clean_text(row.get("description")), fmt_money(int(row["value_cents"]))]
     return " | ".join(p for p in parts if p)
+
+
+def classify_message(description: str, still_unclassified: bool, reason: str | None) -> str:
+    """The line after a save. It names the holding by its description, never an identifier."""
+    name = clean_text(description)
+    if still_unclassified:
+        return f"{name} is still Unclassified: {reason}"
+    return f"Classified: {name}."
 
 
 def classify_body(row: dict, proxy: str, rows: list[dict] | None, status: str) -> dict:
