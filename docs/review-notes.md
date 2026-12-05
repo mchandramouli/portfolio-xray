@@ -7,22 +7,26 @@ Handoff between review sessions. The reviewer reads this first, then updates it 
 - A reviewer model (Fable) checks the work against [design-v2.md](design-v2.md) and [build-spec.md](build-spec.md), verifies claims independently, and amends the docs. The reviewer does not write product code unless asked.
 - The user approves design changes before they are written.
 
-## Where things stand (updated 2026-12-03)
+## Where things stand (updated 2026-12-04, end of session)
 Start here after a break. Check `git log` and the ticks in [tasks.md](tasks.md) before trusting this.
 
 | Item | State |
 |---|---|
-| Built and reviewed | Phases 0, 1, 1b, 2, 3a, 3b, 3c-1, 3c-2, 3d and tasks 3.27 to 3.31. 800 tests at the end of 3.31 |
-| What the app is now | One engine process owns the database and does all the work; the web app and the CLI call its local API; one container runs both; the data is a host folder |
-| With the builder | Nothing. Release steps 1 to 4 are complete: the user squashed 0.1 to 1.15 into one commit and pushed `main` to a remote on 2026-12-03 (74 commits; the reviewer found no contact email in any commit before the push). Commit ids quoted in these notes from before the squash no longer resolve |
-| Clean test, first pass | The user ran the four sample files from a fresh clone on 2026-12-03 (no 401(k) overrides, so Unclassified 10.6%). Eight notes; they became Phase 3e, tasks 3.32 and 3.33. The notes are kept outside the repo in `portfolio-xray-recordings/clean-test-notes.md` |
-| Second manual test | Done on the sample files, 2026-12-03 and 2026-12-04. Notes 9 to 19 and the decisions on each are in `portfolio-xray-recordings/clean-test-notes.md` (outside the repo). They became tasks 3.36 to 3.38 |
-| Next for the reviewer | 3.36 was reviewed 2026-12-04: one fault (a column-header click drills, so the tables cannot be sorted), written as task 3.36b. Review 3.36b, then 3.37, then 3.38. A local branch `backup` still holds the old history with the email: never push it |
-| After that | The user's clean test with real statements, then testers |
+| Built and reviewed | Phases 0 to 3d and tasks 3.27 to 3.31 (800 tests). Phase 3e: 3.32, 3.33, 3.35 passed; 3.34 (Sectors tab) had its sums checked only; 3.36 passed except one fault. 845 tests at the end of 3.36 |
+| What the app is now | One engine process owns the database and does all the work; the web app and the CLI call its local API; one container runs both; the data is a host folder. The page has five views under a top menu (Setup, Processing, Portfolio, App settings, Account settings); Portfolio has six tabs |
+| Published | The user squashed the early commits and pushed `main` to a remote on 2026-12-03. A local branch `backup` still holds the old history with the contact email: never push it |
+| Manual tests | Two passes by the user on the sample files (2026-12-03, 2026-12-04). Notes 1 to 19, the decisions on each and two reviewer spikes are in `portfolio-xray-recordings/clean-test-notes.md`, outside the repo on purpose |
+| With the builder | Task 3.36b (sorting must not drill), rewritten 2026-12-04: the page sorts the rows itself when a header is clicked. The prompt was given to the user. Two files are uncommitted from the builder's first, stopped attempt and are meant to stay so until the builder picks them up: `docs/deviations.md` and `tests/test_ui_clicks_browser.py` (its new tests fail on the page as it stands) |
+| Next for the reviewer | Review 3.36b at its review point (see "3.36b: the builder's stop and the decision" and the checklist below), then write the prompt for 3.37; review it; then 3.38. Finish the 3.34 review along the way |
+| After that | The user's clean test with real statements (findings as structure and totals only, kept outside the repo), then alpha testers |
 | Then | Phase 4, not broken into tasks: targets and drift, account-type view, history, MCP source adapter |
 
 Waiting on the user:
-- Nothing. The user commits the docs, then gives 3.36 to the builder.
+- Nothing. The user gives 3.36b to the builder and pastes the report.
+
+How the manual tests are run (user's way of working):
+- The user sends messages prefixed "note:". Each is appended as given to the notes file with the reviewer's questions, and nothing is acted on until the user says it is review time.
+- At the review: one decision at a time, a short spike for anything that rests on an untested mechanism, then tasks and a paste-ready builder prompt per task.
 
 Settled, do not reopen without a reason:
 - One container for now; revisit the layout when the agent is added.

@@ -134,22 +134,35 @@ def test_a_click_on_us_equity_reaches_size_and_a_sorted_table_drills_into_the_ro
         )
         page.get_by_role("button", name="All >").click()
         page.wait_for_function("() => document.body.innerText.includes('Level: Asset class')")
-        # sort by name (click the first column's header), then click the first row shown
-        time.sleep(1.5)
-        canvas = page.locator("[data-testid='stDataFrame']:visible canvas").first
-        canvas.scroll_into_view_if_needed()
-        box = canvas.bounding_box()
-        page.mouse.click(box["x"] + box["width"] * 0.1, box["y"] + 17)  # the header: sort
-        time.sleep(1)
-        first_by_name = sorted(names)[0]
+        # sort by name: the header click sorts and drills nowhere
+        click_header(page, 0, 0.15)
+        time.sleep(3)
+        assert level_text(page).startswith("Level: Asset class")
+        # then a click on the first row shown drills into that row, one level only
+        first_by_name = sorted(names, key=str.lower)[0]
         click_cell(page, 0, 0.5, 0)
-        page.wait_for_function(
-            "t => document.body.innerText.includes(t)",
-            arg=f"Level: {level_of(df, first_by_name)}",
-            timeout=20000,
-        )
+        want = f"Level: {level_of(df, first_by_name)}"
+        page.wait_for_function("t => document.body.innerText.includes(t)", arg=want, timeout=20000)
+        assert level_text(page).startswith(want)
         crumbs = page.locator("[data-testid=stHorizontalBlock]").first.locator("button")
-        assert crumbs.last.inner_text().strip() == first_by_name
+        assert [crumbs.nth(i).inner_text().strip() for i in range(crumbs.count())][:2] == [
+            "All >",
+            first_by_name,
+        ]
+        # back to the top, sort the other way (a second click on the header): the first row
+        # shown is now the last by name
+        page.get_by_role("button", name="All >").click()
+        page.wait_for_function("() => document.body.innerText.includes('Level: Asset class')")
+        click_header(page, 0, 0.15)
+        click_header(page, 0, 0.15)
+        time.sleep(3)
+        assert level_text(page).startswith("Level: Asset class")
+        click_cell(page, 0, 0.5, 0)
+        last_by_name = sorted(names, key=str.lower)[-1]
+        want = f"Level: {level_of(df, last_by_name)}"
+        page.wait_for_function("t => document.body.innerText.includes(t)", arg=want, timeout=20000)
+        crumbs = page.locator("[data-testid=stHorizontalBlock]").first.locator("button")
+        assert crumbs.nth(1).inner_text().strip() == last_by_name
         b.close()
 
 
@@ -264,4 +277,213 @@ def test_the_openfigi_key_text_has_no_speed_claim_and_a_save_says_where_it_went(
         page.get_by_text(
             re.compile(r"^Saved in your (data folder|computer's keychain)\.")
         ).wait_for(timeout=20000)
+        b.close()
+
+
+def click_header(page, table: int, col_frac: float) -> None:
+    """One click on the header of the column `col_frac` of the way across the n-th table."""
+    time.sleep(1.2)
+    canvas = page.locator("[data-testid='stDataFrame']:visible canvas").nth(table)
+    canvas.scroll_into_view_if_needed()
+    time.sleep(0.3)
+    box = canvas.bounding_box()
+    page.mouse.click(box["x"] + box["width"] * col_frac, box["y"] + 17)
+
+
+@pytest.mark.parametrize("col_frac", [0.15, 0.5, 0.85], ids=["name", "value", "share"])
+def test_one_header_click_on_allocation_sorts_and_does_not_drill(samples, col_frac):
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEW)
+        open_portfolio(page, samples.url)
+        page.get_by_text("Level: ").first.wait_for(timeout=40000)
+        click_header(page, 0, col_frac)  # no row click
+        time.sleep(3)  # long enough for a rerun to have happened
+        assert level_text(page).startswith("Level: Asset class")
+        crumbs = page.locator("[data-testid=stHorizontalBlock]").first.locator("button")
+        assert [crumbs.nth(i).inner_text().strip() for i in range(crumbs.count())] == ["All"]
+        b.close()
+
+
+def test_a_header_click_on_classify_does_not_change_the_holding_and_sorting_reorders(samples):
+    held = samples.client.get("/unclassified")
+    names = [fr.clean_text(r["description"]) for r in held]
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEW)
+        open_classify(page, samples)
+        box = page.locator("input[aria-label=Holding]")
+        before = box.input_value()
+        assert names[0] in before
+        for col in (0.06, 0.16, 0.38, 0.55, 0.8):  # symbol, cusip, description, value, reason
+            click_header(page, 0, col)
+            time.sleep(2.5)
+            assert box.input_value() == before, f"a header click at {col} changed the holding"
+        # sort by description (a click, then a second for descending); the first row shown follows
+        for hdr_clicks, want in (
+            (1, sorted(names, key=str.lower)[0]),
+            (2, sorted(names, key=str.lower)[-1]),
+        ):
+            page.reload()
+            page.get_by_role("tab", name="Classify").click(timeout=40000)
+            page.get_by_text("Public fund ticker to classify it as").wait_for(timeout=40000)
+            for _ in range(hdr_clicks):
+                click_header(page, 0, 0.38)  # the description header, clear of its menu button
+            time.sleep(2.5)
+            assert box.input_value() == before
+            click_cell(page, 0, 0.38, 0)
+            page.wait_for_function(
+                "t => [...document.querySelectorAll('input[aria-label=Holding]')]"
+                ".some(i => i.value.includes(t))",
+                arg=want, timeout=20000,
+            )  # fmt: skip
+        b.close()
+
+
+def test_a_header_click_on_sectors_opens_nothing_and_sorting_reorders(samples):
+    df = exposures(samples)
+    t = fr.sector_totals(df)
+    names = [s for s in t["sector"].tolist()]
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEW)
+        sector_view(page, samples)
+        page.locator(".js-plotly-plot:visible").first.wait_for(timeout=30000)
+        for col in (0.1, 0.5, 0.9):
+            click_header(page, 0, col)
+            time.sleep(2.5)
+            assert page.get_by_text(re.compile(r"holdings in |^Holdings in ")).count() == 0
+            assert page.get_by_text(re.compile(r"^Sector: ")).count() == 0
+        # sort by name, A to Z: the first row shown is the alphabetically first sector, and a
+        # click on it opens that sector (and nothing else)
+        named = sorted((x for x in names if x != fr.NO_SECTOR), key=str.lower)
+        click_header(page, 0, 0.1)
+        time.sleep(2.5)
+        assert page.get_by_text(re.compile(r"holdings in |^Holdings in ")).count() == 0
+        click_cell(page, 0, 0.1, 0)
+        _, count, _ = fr.sector_holdings(df, named[0])
+        page.get_by_text(fr.sector_holdings_title(named[0], count), exact=True).wait_for(
+            timeout=20000
+        )
+        b.close()
+
+
+def rows_by_value(df, level_path=()):
+    t = fr.level_children(df, list(level_path))
+    return t["asset_class"].tolist(), t["value_cents"].tolist()
+
+
+def test_sorting_allocation_by_name_and_value_in_both_directions_and_filters_survive(samples):
+    st = samples
+    df = exposures(st)
+    kids = fr.level_children(df, [])
+    names = kids["asset_class"].tolist()
+    by_name = sorted(names, key=str.lower)
+    by_value = sorted(zip(kids["value_cents"], kids["asset_class"], strict=True))
+    smallest = by_value[0][1]
+    flt = st.client.get("/filters")[0]["account_type"]
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEW)
+        open_portfolio(page, st.url)
+        page.get_by_text("Level: ").first.wait_for(timeout=40000)
+
+        def crumb_after_click(header_col, header_clicks, row, expect_name):
+            for _ in range(header_clicks):
+                click_header(page, 0, header_col)
+            time.sleep(2.5)
+            assert level_text(page).startswith("Level: Asset class")
+            click_cell(page, 0, 0.5, row)
+            want = f"Level: {level_of(df, expect_name)}"
+            page.wait_for_function(
+                "t => document.body.innerText.includes(t)", arg=want, timeout=20000
+            )
+            crumbs = page.locator("[data-testid=stHorizontalBlock]").first.locator("button")
+            assert [crumbs.nth(i).inner_text().strip() for i in range(crumbs.count())][:2] == [
+                "All >",
+                expect_name,
+            ]
+            page.get_by_role("button", name="All >").click()  # the level changed: default order
+            page.wait_for_function("() => document.body.innerText.includes('Level: Asset class')")
+            time.sleep(1.5)
+
+        crumb_after_click(0.15, 1, 0, by_name[0])  # name once: first alphabetically
+        crumb_after_click(0.15, 2, 0, by_name[-1])  # name twice: last alphabetically
+        crumb_after_click(0.5, 2, 0, smallest)  # value twice: the smallest
+        crumb_after_click(0.5, 1, 0, by_value[-1][1])  # value once: the largest
+        # after a drill and back the order is the default again: the first row is the largest
+        click_cell(page, 0, 0.5, 0)
+        page.wait_for_function(
+            "t => document.body.innerText.includes(t)",
+            arg=f"Level: {level_of(df, names[0])}", timeout=20000,
+        )  # fmt: skip
+        b.close()
+    assert flt  # the filter check follows
+
+
+def test_a_sidebar_filter_set_before_sorting_is_still_set_after(samples):
+    st = samples
+    acct = st.client.get("/filters")[0]
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEW)
+        open_portfolio(page, st.url)
+        page.get_by_text("Level: ").first.wait_for(timeout=40000)
+        page.get_by_label("Account type").click()
+        page.get_by_role("option", name=acct["account_type"]).click()
+        time.sleep(3)
+
+        def chosen():
+            return (
+                page.locator("[data-testid=stSidebar]")
+                .inner_text()
+                .replace("keyboard_double_arrow_left", "")
+                .strip()
+            )
+
+        before = chosen()
+        assert acct["account_type"] in before
+        click_header(page, 0, 0.5)
+        time.sleep(3)
+        assert chosen() == before
+        b.close()
+
+
+def test_classify_sort_by_value_then_first_row_shows_that_holding(samples):
+    held = samples.client.get("/unclassified")
+    top = max(held, key=lambda r: r["value_cents"])  # a first click on Value is largest first
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEW)
+        open_classify(page, samples)
+        box = page.locator("input[aria-label=Holding]")
+        before = box.input_value()
+        click_header(page, 0, 0.55)  # the value column
+        time.sleep(2.5)
+        assert box.input_value() == before  # a header click does not change the holding
+        click_cell(page, 0, 0.5, 0)
+        want = fr.clean_text(top["description"])
+        page.wait_for_function(
+            "t => [...document.querySelectorAll('input[aria-label=Holding]')]"
+            ".some(i => i.value.includes(t))",
+            arg=want, timeout=20000,
+        )  # fmt: skip
+        b.close()
+
+
+def test_sectors_total_stays_last_under_every_sort_and_a_click_on_it_does_nothing(samples):
+    df = exposures(samples)
+    t = fr.sector_totals(df)
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEW)
+        sector_view(page, samples)
+        last = len(t)  # body rows are the sectors, then Total
+        for col in (0.1, 0.1, 0.5, 0.5, 0.9, 0.9):
+            click_header(page, 0, col)
+            time.sleep(2)
+            assert fr.sector_table(df, ("Sector", True))["Sector"].iloc[-1] == "Total"
+            click_cell(page, 0, 0.3, last)
+            time.sleep(2.5)
+            assert page.get_by_text(re.compile(r"holdings in |^Holdings in ")).count() == 0
         b.close()

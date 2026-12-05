@@ -94,6 +94,92 @@ def next_level(df: pd.DataFrame, path: list[str]) -> str | None:
 COLUMN_NAMES = LEVEL_LABELS  # one set of names, so the caption and the columns agree
 
 
+# --- sorting (task 3.36b) --------------------------------------------------------------------
+# The three clickable tables are sorted here, not by the browser: in cell-selection mode a click
+# on the browser's own header also reports a row (deviations.md, 3.36b). A column spec maps each
+# shown header to (source column, "text" | "number"). Sorting is on the source values, never on
+# the formatted text, so $9.00 sorts before $10.00.
+ARROWS = {True: " ▲", False: " ▼"}
+
+
+def sort_frame(
+    df: pd.DataFrame,
+    columns: dict[str, tuple[str, str]],
+    sort: tuple[str, bool] | None,
+    pin_last: tuple[str, list[str]] | None = None,
+) -> pd.DataFrame:
+    """`df` ordered by `sort` = (shown header, ascending). Text sorts without regard to case;
+    ties break by the first text column, A to Z, whatever the direction. The original index is
+    kept (a row keeps its position in the source), no row is added or dropped. Rows of
+    `pin_last` = (column, values) stay at the end, in the order they came. None, or a header
+    that is not a column, leaves the frame as it is."""
+    if not sort or sort[0] not in columns:
+        return df
+    header, ascending = sort
+    tie = next((src for src, kind in columns.values() if kind == "text"), None)
+    keyed = pd.DataFrame(index=df.index)
+    src, kind = columns[header]
+    keyed["k"] = df[src].astype(str).str.lower() if kind == "text" else df[src].astype(int)
+    by, asc = ["k"], [ascending]
+    if tie is not None:
+        keyed["t"] = df[tie].astype(str).str.lower()
+        by.append("t")
+        asc.append(True)
+    keyed["pos"] = range(len(df))  # a full tie keeps the order it came in
+    by.append("pos")
+    asc.append(True)
+    out = df.loc[keyed.sort_values(by, ascending=asc, kind="stable").index]
+    if pin_last:
+        col, values = pin_last
+        pinned = out[col].isin(values)
+        out = pd.concat([out[~pinned], out[pinned]])
+    return out
+
+
+def click_sort(
+    current: tuple[str, bool] | None, header: str, columns: dict[str, tuple[str, str]]
+) -> tuple[str, bool]:
+    """The sort after a click on `header`: the same header again reverses; a new one starts A to Z
+    for a name and largest first for a number."""
+    if current and current[0] == header:
+        return header, not current[1]
+    return header, columns[header][1] == "text"
+
+
+def header_labels(
+    columns: dict[str, tuple[str, str]], sort: tuple[str, bool] | None
+) -> dict[str, str]:
+    """The header text to draw for each column: an arrow on the sorted one only."""
+    return {h: h + (ARROWS[sort[1]] if sort and sort[0] == h else "") for h in columns}
+
+
+def header_column(shown: str, columns: dict[str, tuple[str, str]]) -> str | None:
+    """The column a shown header names, arrow or not; None when it is not one of them."""
+    for arrow in ARROWS.values():
+        if shown.endswith(arrow):
+            shown = shown[: -len(arrow)]
+    return shown if shown in columns else None
+
+
+def drill_columns(level: str) -> dict[str, tuple[str, str]]:
+    return {
+        COLUMN_NAMES.get(level, level): (level, "text"),
+        "Value": ("value_cents", "number"),
+        "Share": ("value_cents", "number"),
+    }
+
+
+SECTOR_COLUMNS = {
+    "Sector": ("sector", "text"), "Value": ("value_cents", "number"),
+    "Share": ("value_cents", "number"),
+}  # fmt: skip
+CLASSIFY_COLUMNS = {
+    "symbol": ("symbol", "text"), "cusip": ("cusip", "text"),
+    "description": ("description", "text"), "value": ("value_cents", "number"),
+    "reason": ("reason", "text"),
+}  # fmt: skip
+
+
 def drill_table(kids: pd.DataFrame, level: str, here: int) -> pd.DataFrame:
     """The table beside the chart: the level's plain name, "Value" and "Share" of this level."""
     return pd.DataFrame(
@@ -226,13 +312,15 @@ def sector_label(cents: int, whole: int) -> str:
     return f"{fmt_money(cents)} ({pct(cents, whole)})"
 
 
-def sector_table(df: pd.DataFrame) -> pd.DataFrame:
+def sector_table(df: pd.DataFrame, sort: tuple[str, bool] | None = None) -> pd.DataFrame:
     """Sector, Value, Share (of the stock dollars) in bar order, and a Total row. Empty when
-    there are no stocks."""
+    there are no stocks. `sort` reorders the sectors by their dollars or names; "No sector"
+    stays last among them and the Total row stays last of all."""
     t = sector_totals(df)
     if t.empty:
         return pd.DataFrame(columns=["Sector", "Value", "Share"])
     whole = int(t["value_cents"].sum())
+    t = sort_frame(t, SECTOR_COLUMNS, sort, pin_last=("sector", [NO_SECTOR]))
     body = pd.DataFrame(
         {
             "Sector": t["sector"].to_numpy(),
