@@ -503,6 +503,9 @@ Fault:
 
 Not verified: the keychain message; the guide text; the tabs by eye beyond the screenshots' numbers; the removed tests (4 and part of one) against what they covered.
 
+## 3.36b: the builder's stop and the decision (2026-12-04)
+The builder found that cell plus column selection tells a header click from a cell click, but the table's own sorting is then off, and stopped as told. Reviewer spike on a scratch page: with that mode the page can sort the rows itself on a reported header click; nine actions in a row behaved (header clicks only sorted, row clicks picked the row shown, Value sorted as a number, a sidebar filter survived). The user chose this (2026-12-04). Task 3.36b was rewritten around it. To check at its review: the three tables by hand, the arrow, the Total row on Sectors, the sort resetting on a drill, and that the first click after load still works in the new mode.
+
 ## Tasks 3.36 to 3.38 review checklist
 Spike by the reviewer (2026-12-04, scratch page, Streamlit 1.67.0): cell selection gives a click on a row with no checkbox, keeps sorting, reports the original row position after a sort and keeps a sidebar filter; the first click of five reported nothing; a link column drew links that did nothing.
 
