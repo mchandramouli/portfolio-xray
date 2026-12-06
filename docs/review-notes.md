@@ -16,14 +16,13 @@ Start here after a break. Check `git log` and the ticks in [tasks.md](tasks.md) 
 | What the app is now | One engine process owns the database and does all the work; the web app and the CLI call its local API; one container runs both; the data is a host folder. The page has five views under a top menu (Setup, Processing, Portfolio, App settings, Account settings); Portfolio has six tabs |
 | Published | The user squashed the early commits and pushed `main` to a remote on 2026-12-03. A local branch `backup` still holds the old history with the contact email: never push it |
 | Manual tests | Two passes by the user on the sample files (2026-12-03, 2026-12-04). Notes 1 to 19, the decisions on each and two reviewer spikes are in `portfolio-xray-recordings/clean-test-notes.md`, outside the repo on purpose |
-| With the builder | 3.38 is built and reviewed (two sidebar faults, the rest passed; 918 tests); uncommitted at the review. Task 3.38b (the two faults and the tests that would have caught them) was written and its prompt given to the user on 2026-12-06 |
-| Next for the reviewer | Review 3.38b at its review point: the second save and the delete by hand, the odd names, no error block on any view, and what the builder found for other widget keys written after they are drawn. Then Phase 3e is complete |
+| With the builder | Nothing. 3.38 is committed (`10e8e97`). 3.38b is built and reviewed (2026-12-06, passed); it was uncommitted at the review |
+| Next for the reviewer | Phase 3e's tasks are all built and reviewed. The user's third manual test is under way: notes 20 and 21 so far (Sectors layout and scroll; one company under several spellings) are in `portfolio-xray-recordings/clean-test-notes.md` with the user's answers. At the review: a scroll spike, the no-identifier count, then tasks |
 | After that | The user's clean test with real statements (findings as structure and totals only, kept outside the repo), then alpha testers |
 | Then | Phase 4, not broken into tasks: targets and drift, account-type view, history, MCP source adapter |
 
 Waiting on the user:
-- The builder's question: `portfolio sync` prints "sync run N: M file(s) waiting" on stderr. Reviewer's recommendation: leave it, it names the command the user typed.
-- The column menu stays as it is unless the user says otherwise (not yet answered).
+- Nothing blocks. The "sync run N" line is closed (user, 2026-12-06: fine as long as it is not on the page; it is in a terminal-progress class that nothing uses). The column menu stays as it is unless the user says otherwise (not yet answered).
 
 How the manual tests are run (user's way of working):
 - The user sends messages prefixed "note:". Each is appended as given to the notes file with the reviewer's questions, and nothing is acted on until the user says it is review time.
@@ -532,6 +531,19 @@ After the review (user, 2026-12-05: go with the reviewer's recommendations): fin
 - Reviewer's recommendation: leave the menu for alpha. Hiding it trades a visible, working menu for a dead click and a stuck page.
 
 Not verified: the unit tests in `tests/test_ui_sort.py` beyond their names; that Allocation's sort resets on a filter change (the builder says it does; the task asked only for a level change); the guide text beyond the one changed line; the tabs by eye beyond two screenshots.
+
+## Task 3.38b review (2026-12-06): passed
+Uncommitted at the review (head `10e8e97`, which is 3.38). SUITE_LINE
+
+Checked by the reviewer in a browser (four samples, one page session, engine and `filters.yaml` read after every step), 19 of 19:
+- Six saves one after another, among them `50% bonds?`, `a#b`, `ira & roth` and `x y`: no error block after any; the engine and the file hold each; the list shows the filter just saved; the name box is empty again.
+- A name with a slash is refused with its sentence, no error block, nothing written. Saving an existing name with other filters replaces it in place. Apply still gives the engine's total.
+- Six deletes from the page in another order, the `?` and `#` names first: no error block; the engine and the file agree after each; the list is back at "(none)" and the tick is cleared. With all deleted only "Save current filters as" is left and the file's list is empty; a save after that works.
+- `filters.yaml` still holds no label, number or amount.
+
+Read in the diff: the list's key now carries a counter and nothing writes a drawn widget's key; the client encodes the name (`delete_saved_filter`); `no_error_block` is in `open_portfolio`, `open_last_import` and the sentences tests.
+
+Not verified: the builder's claim that the new tests failed before the change (the faults themselves were seen by the reviewer in the 3.38 review); the builder's list of other session-state writes (read, not checked line by line); views reached only by a menu click inside a test do not get the error-block check, except in the sentences test.
 
 ## Task 3.38 review (2026-12-05): two faults in the saved-filters sidebar; the rest passed
 Uncommitted at the review (head `03073c8`). Run by the reviewer: 918 passed, none failed or skipped; lint and format pass (15 minutes, with the reviewer's probes running beside it).
