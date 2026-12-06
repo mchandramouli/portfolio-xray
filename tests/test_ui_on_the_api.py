@@ -108,13 +108,13 @@ def test_the_web_app_starts_with_no_data_folder_and_no_data_path(engine):
     assert at.title[0].value == "Portfolio X-Ray"
     assert any("a contact for the SEC" in w.value for w in at.warning)  # first run, from /state
     assert not at.tabs  # Setup alone: the form only, no file list, no tabs
-    assert [b.label for b in at.button] == ["Save contact"]  # no Start Processing, no menu
+    assert [b.label for b in at.button] == ["Save contact"]  # no Start importing, no menu
     assert [t.label for t in at.text_input] == ["Name", "Email"]
 
 
 def test_the_page_shows_the_user_s_folder_not_the_engine_s_path(engine, monkeypatch):
     emb, paths = engine
-    set_contact(emb)  # past Setup, onto Processing
+    set_contact(emb)  # past Setup, onto Import
     emb.engine.inbox_label = lambda: "/Users/someone/statements/inbox"  # what the container sets
     at = run()
     text = " ".join(m.value for m in at.markdown)
@@ -159,7 +159,7 @@ def test_the_page_draws_the_portfolio_from_api_answers_only(engine):
     emb.engine.job.start()
     emb.engine.job.join(60)
     set_contact(emb)
-    at = run(goto="portfolio")  # the Processing view's "View the portfolio" button sets this
+    at = run(goto="portfolio")  # the Import status panel sets this
     assert not at.exception
     assert len(at.tabs) == 6
     assert at.metric  # "Value here"

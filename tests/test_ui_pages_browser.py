@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from browser_helpers import stack
+from browser_helpers import open_last_import, stack
 from test_ui_browser import SHELLS, playwright_sync
 
 pytestmark = pytest.mark.skipif(not SHELLS, reason="no Chromium installed for Playwright")
@@ -15,7 +15,7 @@ pytestmark = pytest.mark.skipif(not SHELLS, reason="no Chromium installed for Pl
 B = Path(__file__).parent / "fixtures/brokers"
 FID = B / "fidelity/Portfolio_Positions_Nov-29-2026.csv"
 WFR = B / "wealthfront/open-tax-lots-2026-11-29.csv"
-MENU = ("Processing", "Portfolio", "App settings", "Account settings")
+MENU = ("Import", "Portfolio", "App settings", "Account settings")
 OLD, NEW = "Old Person old@example.invalid", "New Person new@example.invalid"
 
 
@@ -29,13 +29,34 @@ def link(page, name):
 
 
 def run_and_wait(page):
-    page.get_by_role("button", name="Start Processing", exact=True).click()
-    page.get_by_text("What changed").wait_for(timeout=120000)
+    page.get_by_role("button", name="Start importing", exact=True).click()
+    open_last_import(page)
 
 
 def total(st) -> int:
     rows = st.client.get("/exposures")
     return sum(r[rows["columns"].index("value_cents")] for r in rows["rows"])
+
+
+def leading_button(st) -> str:
+    """The button the Import status panel highlights, from the engine's own answers: Set account
+    types while an account has no type, else Classify holdings while anything is Unclassified,
+    else Go to Portfolio."""
+    if any(not a["account_type"] for a in st.client.get("/review/accounts")):
+        return "Set account types"
+    if sum(r["value_cents"] for r in st.client.get("/coverage/unclassified")):
+        return "Classify holdings"
+    return "Go to Portfolio"
+
+
+def check_primary(page, st) -> None:
+    lead = leading_button(st)
+    for name in ("Set account types", "Classify holdings", "Go to Portfolio"):
+        btn = page.get_by_role("button", name=name)
+        if name == lead:
+            assert "primary" in btn.get_attribute("data-testid"), name
+        elif btn.count():
+            assert "primary" not in btn.get_attribute("data-testid"), name
 
 
 def test_menu_buttons_returning_user_and_a_run_that_survives_a_visit(tmp_path):
@@ -44,11 +65,11 @@ def test_menu_buttons_returning_user_and_a_run_that_survives_a_visit(tmp_path):
         with playwright_sync.sync_playwright() as p:
             b, page = new_page(p)
             page.goto(st.url)
-            page.get_by_role("button", name="Start Processing", exact=True).wait_for(timeout=40000)
+            page.get_by_role("button", name="Start importing", exact=True).wait_for(timeout=40000)
             assert link(page, "Portfolio").count() == 0  # no data yet: no Portfolio entry
-            for name in ("Processing", "App settings", "Account settings"):
+            for name in ("Import", "App settings", "Account settings"):
                 assert link(page, name).count() == 1
-            page.get_by_role("button", name="Start Processing", exact=True).click()
+            page.get_by_role("button", name="Start importing", exact=True).click()
             page.wait_for_function(
                 "() => document.querySelectorAll('[data-testid=stProgress]').length >= 2",
                 timeout=40000,
@@ -56,17 +77,17 @@ def test_menu_buttons_returning_user_and_a_run_that_survives_a_visit(tmp_path):
             link(page, "App settings").click()  # leave during the run
             page.get_by_text("OpenFIGI key (optional)").wait_for(timeout=20000)
             assert st.client.get("/sync")["status"] == "running"  # it did not stop
-            link(page, "Processing").click()
+            link(page, "Import").click()
             page.wait_for_function(
                 "() => document.querySelectorAll('[data-testid=stProgress]').length >= 1",
                 timeout=40000,
             )  # coming back shows it
-            page.get_by_text("What changed").wait_for(timeout=120000)
+            open_last_import(page)
             done = st.client.get("/sync")
             assert done["status"] == "done"
-            # both buttons; accounts have no type, so "Set account types" leads
+            # the status panel: accounts have no type, so "Set account types" leads
             set_types = page.get_by_role("button", name="Set account types")
-            view = page.get_by_role("button", name="View the portfolio")
+            view = page.get_by_role("button", name="Go to Portfolio")
             set_types.wait_for(timeout=30000)
             assert "primary" in set_types.get_attribute("data-testid")
             assert "primary" not in view.get_attribute("data-testid")
@@ -80,24 +101,24 @@ def test_menu_buttons_returning_user_and_a_run_that_survives_a_visit(tmp_path):
             st.client.post(f"/accounts/{a['account_key']}/type", {"account_type": "taxable"})
         with playwright_sync.sync_playwright() as p:
             b, page = new_page(p)
-            page.goto(st.url)  # a returning user: opens on Processing with the one button
-            view = page.get_by_role("button", name="View the portfolio")
+            page.goto(st.url)  # a returning user: opens on Import with the status panel
+            view = page.get_by_role("button", name="Go to Portfolio")
             view.wait_for(timeout=40000)
             assert page.get_by_role("button", name="Set account types").count() == 0
             assert page.get_by_text("What changed").count() == 0
-            assert "primary" in view.get_attribute("data-testid")
+            check_primary(page, st)  # every account is typed: the lead comes from the data
             for name in MENU:  # the menu reaches every view
                 assert link(page, name).count() == 1
             view.click()
             page.get_by_role("tab", name="Allocation").wait_for(timeout=30000)
             assert total(st) == before  # the same total as before
-            for name in ("App settings", "Account settings", "Processing"):
+            for name in ("App settings", "Account settings", "Import"):
                 link(page, name).click()
                 page.get_by_role("heading").first.wait_for(timeout=20000)
             b.close()
 
 
-def test_a_second_run_with_every_account_typed_makes_view_the_portfolio_primary(tmp_path):
+def test_a_second_run_with_a_new_untyped_account_makes_set_account_types_primary(tmp_path):
     with stack(tmp_path / "data") as st:
         st.drop(WFR)
         assert st.client.post("/sync")["started"]
@@ -110,18 +131,11 @@ def test_a_second_run_with_every_account_typed_makes_view_the_portfolio_primary(
         with playwright_sync.sync_playwright() as p:
             b, page = new_page(p)
             page.goto(st.url)
-            page.get_by_role("button", name="Start Processing", exact=True).wait_for(timeout=40000)
+            page.get_by_role("button", name="Start importing", exact=True).wait_for(timeout=40000)
             run_and_wait(page)
-            view = page.get_by_role("button", name="View the portfolio")
-            view.wait_for(timeout=30000)
-            untyped = [a for a in st.client.get("/review/accounts") if not a["account_type"]]
-            lead = "Set account types" if untyped else "View the portfolio"  # from the data
-            btn = page.get_by_role("button", name=lead)
-            assert "primary" in btn.get_attribute("data-testid")
-            other = "View the portfolio" if untyped else "Set account types"
-            assert "primary" not in page.get_by_role("button", name=other).get_attribute(
-                "data-testid"
-            )
+            page.get_by_role("button", name="Go to Portfolio").wait_for(timeout=30000)
+            check_primary(page, st)  # the new Fidelity account has no type, so that leads
+            assert leading_button(st) == "Set account types"
             b.close()
 
 
@@ -188,7 +202,7 @@ def test_purge_button_is_disabled_until_PURGE_is_typed_then_it_empties_the_portf
             go.click()
             page.get_by_text("Your data was purged").wait_for(timeout=30000)
             assert link(page, "Portfolio").count() == 0  # no data: gone from the menu
-            page.get_by_role("button", name="Start Processing", exact=True).wait_for(timeout=20000)
+            page.get_by_role("button", name="Start importing", exact=True).wait_for(timeout=20000)
             b.close()
         state = st.client.state()
         assert state["counts"]["current_snapshots"] == 0 and state["contact_set"] is True

@@ -79,6 +79,14 @@ def import_file(
         except SourceConflict as e:
             report.snapshots.append({"account": None, "status": "rejected", "detail": str(e)})
             continue
+        if acct.closed:
+            report.snapshots.append(
+                {
+                    "account": acct.label, "status": "ignored", "closed": True,
+                    "detail": closed_message(acct.label),
+                }
+            )  # fmt: skip
+            continue
         if acct.ignored:
             report.snapshots.append(
                 {"account": acct.label, "status": "ignored", "detail": "marked duplicate"}
@@ -145,6 +153,10 @@ def import_file(
         repo.close_unnamed_items_for(digest)  # this file is imported: its own item is done
     accounts.find_identical_positions()
     return report
+
+
+def closed_message(label: str) -> str:
+    return f"{label} is closed, so this statement was not imported."
 
 
 def _fail(repo: Repo, digest: str, name: str, source_id: str | None, why: str) -> FileReport:

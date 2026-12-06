@@ -124,7 +124,9 @@ def test_review_reads_match(sample):
     assert counts["by_kind"] == old.review_count(c) and counts[
         "held_snapshots"
     ] == old.held_snapshots(c)
-    assert sample.get("/review/accounts").json() == [dict(r) for r in old.accounts_for_editing(c)]
+    got = sample.get("/review/accounts").json()
+    assert [{k: a[k] for k in ("account_key", "institution", "label", "account_type")}
+            for a in got] == [dict(r) for r in old.accounts_for_editing(c)]  # fmt: skip
     assert sample.get("/review/files").json() == [dict(r) for r in old.files_needing_a_name(c)]
     items = sample.get("/review/items").json()
     want = old.open_review_items(c)
@@ -231,3 +233,21 @@ def test_an_unready_or_failing_read_gives_a_plain_sentence(tmp_path):
         eng.ready = True
     finally:
         c.__exit__(None, None, None)
+
+
+def test_account_dates_and_the_holdings_count_equal_the_database(sample):
+    c = conn(sample)
+    got = {a["account_key"]: a for a in sample.get("/review/accounts").json()}
+    want = c.execute(
+        "SELECT account_key, statement_date, imported_at FROM v_current_snapshots"
+    ).fetchall()
+    assert want and set(got) == {r["account_key"] for r in want}
+    for r in want:
+        assert got[r["account_key"]]["statement_date"] == r["statement_date"]
+        assert got[r["account_key"]]["imported_on"] == r["imported_at"][:10]
+    n = c.execute(
+        "SELECT COUNT(*) FROM positions WHERE snapshot_id IN "
+        "(SELECT snapshot_id FROM v_current_snapshots)"
+    ).fetchone()[0]
+    assert n > 0
+    assert sample.get("/state").json()["counts"]["current_positions"] == n

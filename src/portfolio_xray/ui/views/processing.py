@@ -1,5 +1,5 @@
-"""The processing view: files waiting, Start Processing, a bar per file, an activity zone, and
-what changed when the run ends.
+"""The import view: files waiting, Start importing, a bar per file, an activity zone, what
+changed when the run ends (inside one closed expander), and the import status panel.
 
 Reads the engine's `GET /sync` and `GET /inbox`. Never fetches and never processes: the button
 starts the engine's `POST /sync`. Layout is vertical only (no
@@ -108,7 +108,8 @@ def _money(cents: int) -> str:
 def render_summary(s: dict) -> None:
     st.markdown("**What changed**")
     for f in s["files"]:
-        extra = f": {f['detail']}" if f["detail"] and f["status"] != "done" else ""
+        shown = f["detail"] and (f["status"] != "done" or "was not imported" in f["detail"])
+        extra = f": {f['detail']}" if shown else ""  # "already imported" stays out
         st.markdown(f"- {f['name']}: {f['status']}{extra}")
     for a in s["accounts"]:
         chg = "" if a["change_cents"] is None else f", change {_money(a['change_cents'])}"
@@ -132,13 +133,12 @@ def render_summary(s: dict) -> None:
 
 
 def render_state(state: ProcessingState) -> None:
+    """During a run the bars and the activity zone show as they are. After a run the bars and
+    "What changed" go inside one closed expander, "Last import: details"."""
     if state.state == "starting":
         st.info("Starting...")
-    if state.bars:  # after a run the bars are that run's; say so, the inbox may be empty again
-        st.caption("This run" if state.running else "Last run")
-    for b in state.bars:
-        st.progress(b.fraction, text=f"{b.name}: {b.status_text}")
     if state.running:
+        _bars(state)
         with st.container(border=True, key="activity_zone"):
             st.caption("What the app is doing now")
             if state.stage_line:
@@ -149,8 +149,18 @@ def render_state(state: ProcessingState) -> None:
                 st.text("Starting...")
     if state.reason:
         st.error(state.reason)
-    if state.summary:
-        render_summary(state.summary)
+    if not state.running and (state.bars or state.summary):
+        with st.expander("Last import: details", expanded=False):
+            _bars(state)
+            if state.summary:
+                render_summary(state.summary)
+
+
+def _bars(state: ProcessingState) -> None:
+    if state.bars:  # the bars are that run's; say so, the inbox may be empty again
+        st.caption("This run" if state.running else "Last run")
+    for b in state.bars:
+        st.progress(b.fraction, text=f"{b.name}: {b.status_text}")
 
 
 def waiting_files(client, refresh: bool = False):
@@ -166,47 +176,100 @@ def start(client) -> None:
     try:
         res = client.post("/sync")
     except EngineError as e:
-        st.session_state["start_error"] = f"Could not start the sync. {e}"
+        st.session_state["start_error"] = f"Could not start the import. {e}"
         return
     except EngineUnreachable:
-        st.session_state["start_error"] = "Could not start the sync: the engine is not answering."
+        st.session_state["start_error"] = "Could not start the import: the engine is not answering."
         return
     st.session_state["started_here"] = True  # this session's run: show "What changed" after it
     if not res["started"]:
-        st.session_state["start_note"] = "A sync is already running."
+        st.session_state["start_note"] = "An import is already running."
     st.session_state.pop("inbox_files", None)
 
 
-TYPE_LINE = (
-    "Setting a type for each account lets you view accounts together, for example IRA, Roth "
-    "and 401k for all retirement money, or taxable alone."
-)
+def _goto(view: str, tab: str | None = None) -> None:
+    st.session_state["started_here"] = False
+    st.session_state["goto"] = view
+    if tab:
+        st.session_state["open_tab"] = tab
+    st.rerun(scope="app")
 
 
-def go_buttons(client, *, after_run: bool) -> None:
-    """After a run: "Set account types" and "View the portfolio", the first highlighted while
-    any open account has no type. For a returning user: "View the portfolio" alone."""
+def status_facts(client) -> dict:
+    """What the import status panel says, all read from the engine: held statements, open
+    accounts and how many have no type, the Unclassified dollars and the portfolio's dollars,
+    and the holdings and accounts that are current."""
+    counts = client.state()["counts"]
+    accounts = client.get("/review/accounts")
+    unclassified = sum(r["value_cents"] for r in client.get("/coverage/unclassified"))
+    total = sum(r["value_cents"] for r in client.get("/coverage/accounts"))
+    return {
+        "held": client.get("/review/counts")["held_snapshots"],
+        "accounts": len(accounts),
+        "untyped": sum(1 for a in accounts if not a["account_type"]),
+        "unclassified_cents": int(unclassified),
+        "total_cents": int(total),
+        "holdings": counts["current_positions"],
+        "current_accounts": counts["current_snapshots"],
+    }
+
+
+def status_panel(client, has_data: bool) -> None:
+    """The import status panel, shown when no run is in progress: what needs doing, each part
+    only when it applies, and "Go to Portfolio" always. The first navigation button shown is the
+    highlighted one (the confirm and discard buttons of a held statement never are: they
+    decide something, and a highlight would nudge)."""
     from portfolio_xray.ui.views import review
 
-    untyped = review.accounts_without_type(client) > 0 if after_run else False
-    if after_run:
-        if st.button("Set account types", key="go_account_settings",
-                     type="primary" if untyped else "secondary"):  # fmt: skip
-            st.session_state["started_here"] = False
-            st.session_state["goto"] = "account_settings"
-            st.rerun(scope="app")
-        st.caption(TYPE_LINE)
-    if st.button("View the portfolio", key="go_portfolio",
-                 type="secondary" if untyped else "primary"):  # fmt: skip
-        st.session_state["started_here"] = False
-        st.session_state["goto"] = "portfolio"
-        st.rerun(scope="app")
+    f = status_facts(client)
+    if not has_data and not f["held"]:
+        return
+    pct = fr.pct(f["unclassified_cents"], f["total_cents"])
+    parts = [f["held"] > 0, f["untyped"] > 0, f["unclassified_cents"] > 0]
+    primary = ["primary"]  # the first navigation button drawn takes it
+
+    def nav(label: str, key: str, view: str, tab: str | None = None) -> None:
+        kind = primary.pop() if primary else "secondary"
+        if st.button(label, key=key, type=kind):
+            _goto(view, tab)
+
+    with st.container(border=True, key="import_status"):
+        st.markdown("**Import status**")
+        if parts[0]:
+            st.markdown(
+                f"**{plural(f['held'], 'statement')} held for review.** A held statement is left "
+                "out of your totals until you confirm it."
+            )
+            review.held_statements(client)
+        if parts[1]:
+            st.markdown(f"**{f['untyped']:,} of {f['accounts']:,} accounts have no type.**")
+            st.caption(
+                "Setting a type lets you view accounts together, for example IRA, Roth and 401k "
+                "for all retirement money, or taxable alone."
+            )
+            nav("Set account types", "go_account_settings", "account_settings")
+        if parts[2]:
+            st.markdown(
+                f"**{pct} of your portfolio ({_money(f['unclassified_cents'])}) is Unclassified.**"
+            )
+            st.caption("Classifying these holdings makes every view more accurate.")
+            nav("Classify holdings", "go_classify", "portfolio", "Classify")
+        if parts[1] or parts[2]:
+            st.caption("You can do both later, in Account settings and on the Classify tab.")
+        if not any(parts):
+            st.markdown(
+                f"{plural(f['holdings'], 'holding')} in "
+                f"{plural(f['current_accounts'], 'account')} "
+                f"{'is' if f['holdings'] == 1 else 'are'} imported. Nothing needs your attention."
+            )
+        if has_data:
+            nav("Go to Portfolio", "go_portfolio", "portfolio")
 
 
 def render(
     client, inbox_label: str, run_every: int | None = REFRESH_SECONDS, has_data: bool = False
 ) -> None:
-    st.subheader("Processing")
+    st.subheader("Import")
     if err := st.session_state.pop("start_error", None):
         st.error(err)
     if note := st.session_state.pop("start_note", None):
@@ -244,7 +307,7 @@ def render(
                 waiting_files(client, refresh=True)
                 st.rerun(scope="fragment")
         if st.button(
-            "Start Processing", key="start_processing", disabled=state.running, type="primary"
+            "Start importing", key="start_processing", disabled=state.running, type="primary"
         ):
             start(client)
             st.rerun(scope="app")
@@ -252,9 +315,6 @@ def render(
             state.summary = None  # a returning user sees no old "What changed"
         render_state(state)
         if not state.running:
-            if state.summary and has_data:
-                go_buttons(client, after_run=True)
-            elif has_data:
-                go_buttons(client, after_run=False)
+            status_panel(client, has_data)
 
     panel()

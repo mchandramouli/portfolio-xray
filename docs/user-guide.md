@@ -37,7 +37,7 @@ Put new statements in `statements/inbox`. **Do not rename a Wealthscape statemen
 The data folder is private to you (only your user can open it) and holds your financial data: treat it like a statement. Do not edit its files while the app is running; use the page.
 
 ## First run
-Open the page. With no SEC contact saved it shows one view, **Setup**: the contact form and nothing else, with no menu. Saving the contact takes you to **Processing**. From then on a menu at the top of every view reaches **Processing**, **Portfolio**, **App settings** and **Account settings**. Portfolio appears once there is processed data.
+Open the page. With no SEC contact saved it shows one view, **Setup**: the contact form and nothing else, with no menu. Saving the contact takes you to **Import**. From then on a menu at the top of every view reaches **Import**, **Portfolio**, **App settings** and **Account settings**. Portfolio appears once there is imported data.
 
 ### The SEC contact
 To look inside a fund, the app reads the fund's public holdings filings from the US Securities and Exchange Commission (sec.gov). The SEC asks everyone who downloads from it to say who they are, so each request carries a contact.
@@ -47,24 +47,31 @@ To look inside a fund, the app reads the fund's public holdings filings from the
 - It is saved in the settings file in your data folder, readable only by you. Once saved, the page never shows it again; to change it, open **App settings** and enter a new one.
 - Until you set it, funds are sorted from their category only, with no look-through. Everything else works.
 
-### Dropping statements and Start Processing
+### Dropping statements and Start importing
 1. Put your statement files in `statements/inbox`.
-2. On the **Processing** view, the page lists the files waiting: name, size, and which brokerage it recognised. Press **Refresh list** if you just added one.
-3. Press **Start Processing**.
+2. On the **Import** view, the page lists the files waiting: name, size, and which brokerage it recognised. Press **Refresh list** if you just added one.
+3. Press **Start importing**.
 
 Each file gets its own progress bar. Below them, a box says what the app is doing right now ("Looking up ticker XYZ...", "Looking up 1,240 identifiers..."), with an estimate for long steps. The button is greyed out while it runs, and pressing it twice starts nothing extra. You can close the page and come back; the run continues in the background.
 
-Leaving Processing for another view does not stop a run; come back and the bars are there.
+Leaving Import for another view does not stop a run; come back and the bars are there.
 
-When it finishes, **What changed** shows each account's total and the change since the last statement, new securities found, and anything that needs your attention (files needing an account name, held statements and other review items are listed further down the same view). Under it are two buttons: **Set account types** and **View the portfolio**. Whichever is highlighted is the next step: **Set account types** while any account has no type, **View the portfolio** once all have one. When you open the app later with data already processed, Processing shows **View the portfolio**.
+When it finishes, the bars and **What changed** fold into one closed section, **Last import: details**. Open it to see each account's total and the change since the last statement, new securities found, and anything that needs your attention. A statement for an account you have marked closed is read but not imported; **What changed** says "<account> is closed, so this statement was not imported."
 
-Nothing is ever processed until you press the button.
+Below it, the **Import status** panel says what is left to do, and is shown whenever there is data and no import is running, also when you open the app later. Each part appears only when it applies:
+1. **Held statements.** How many, that a held statement is left out of your totals until you confirm it, and the Confirm and Discard buttons.
+2. **"N of M accounts have no type."** With **Set account types**, which opens Account settings.
+3. **"X% of your portfolio ($Y) is Unclassified."** With **Classify holdings**, which opens the Classify tab of Portfolio. X is a share of dollars.
+4. When 2 or 3 shows: "You can do both later, in Account settings and on the Classify tab."
+5. **Go to Portfolio**, always. When nothing in 1 to 3 applies, the panel reads "N holdings in M accounts are imported. Nothing needs your attention." and **Go to Portfolio** is the highlighted button; otherwise the first button shown is.
+
+Nothing is ever imported until you press the button.
 
 ### Why the first run is slower
 The app comes with lookups for **a fixed set of funds and stocks it has already met**: the funds in the sample portfolios it was built on, and the index funds it uses to judge size and style. That is about 70 funds, including VOO, VTI, VXUS, IVV, VB, VWO, VTEB, SGOV and GBIL, and some six thousand stocks. It is **not** a list of every common fund: BND, AGG, QQQ, SPY and SCHD, for example, are not in it.
 
 - A fund or stock that is in that set is not looked up again.
-- **What was measured.** On a real run, a portfolio the built-in lookups cover (four sample statements, 320 positions) took about 3 seconds from Start Processing to done, and made one request over the internet. That is the best case.
+- **What was measured.** On a real run, a portfolio the built-in lookups cover (four sample statements, 320 positions) took about 3 seconds from Start importing to done, and made one request over the internet. That is the best case.
 - Anything else is looked up once, over the internet, then remembered. A portfolio full of funds the app has not met takes longer the first time (a large fund can take several minutes), and the box on the page says which step it is on.
 - Later runs only look up what is new.
 - **The built-in lookups have a date.** They were collected on 2026-11-30 and, like every lookup, are reused for 90 days. A first run after about the end of February 2027 therefore looks them up again over the internet and takes much longer than the figure above. How much longer has not been measured.
@@ -73,10 +80,12 @@ The app comes with lookups for **a fixed set of funds and stocks it has already 
 - **A holding that could not be looked up at all** (nothing was stored and the site did not answer) is shown at fund level or as Unclassified, and a second sentence says how many ("3 holdings could not be looked up and are shown at fund level or as Unclassified."). The next run asks for it again and fixes it without you doing anything. A fund the SEC has no holdings filing for (some funds, such as money-market funds, file none) is remembered for the same 90 days and not asked about again until then; a fund that starts filing is picked up up to that many days late.
 
 ## Your accounts
-Open **Account settings** to give each account a **name** and a **type** (taxable, IRA, Roth, 401k, HSA). Setting a type for each account lets you view accounts together, for example IRA, Roth and 401k for all retirement money, or taxable alone. Until you set it the account shows as "Unknown type".
+Open **Account settings** to give each account a **name** and a **type** (taxable, IRA, Roth, 401k, HSA). Each account shows **Holdings as of** the statement's date and **Imported** the day the app read that statement. Setting a type for each account lets you view accounts together, for example IRA, Roth and 401k for all retirement money, or taxable alone. Until you set it the account shows as "Unknown type".
 
-On the **Processing** view you can also:
-- **Name a file with no account number.** Some exports do not say which account they are. They stay in the inbox and appear under "Files that need an account name". Type a name, press Save name, then Start Processing.
+**Mark as closed** (tick the box, then press the button) takes an account out of your totals and keeps its history. Use it when an account was moved to another brokerage, so its holdings are not counted twice. A closed account is not reopened, and a statement that arrives later for it is not imported.
+
+On the **Import** view you can also:
+- **Name a file with no account number.** Some exports do not say which account they are. They stay in the inbox and appear under "Files that need an account name". Type a name, press Save name, then Start importing.
 - **Confirm or discard a held statement.** If a new statement is much smaller than the one before it (a quarter less in value or in number of holdings), the app holds it: it looks like a truncated export. Confirm if the drop is real, or Discard it. Until you decide, the earlier statement stays current.
 - **Dismiss** other items you have looked at.
 
@@ -90,7 +99,7 @@ To fix one, open **Portfolio** and its **Classify** tab:
 4. Save. Your portfolio is reclassified at once, and the choice is remembered for future statements. The page says "Classified: <the holding's name>." (or that it is still Unclassified, and why), nothing stays selected, and the form is empty again, so pressing Save a second time does nothing until you choose another holding and give it a ticker.
 
 ## Reading the portfolio
-Open **Portfolio** from the menu, or press **View the portfolio** on Processing. The filters are at the left; the tabs below are:
+Open **Portfolio** from the menu, or press **Go to Portfolio** on Import. The filters are at the left; the tabs below are:
 
 - **Allocation**: asset class, then size, style, sector, the holding, and the fund it came from. The first table is always the asset classes, even when only one is left after a filter. The path above the table reads like `All > US Equity > Large`; click an earlier part to go back. **Click a column header** to sort the table (again to reverse it; an arrow shows which column and which way). **Click a row** in the table to go deeper (a click on any cell of the row works, and so does it after you sort the table). A level where every row has the same value (for example a single "US" region under US Equity) is skipped, so the path is shorter than the full list. The chart is a picture of the current level: clicking it does nothing.
 - **Contributors** (under the table): the largest rows at this level. When there are more than 25 the title says "Top 25 of N contributors" and one line gives the amount in the rows not shown, so what is shown plus what is not shown is the level's value.
@@ -133,7 +142,7 @@ Your portfolio, your settings and your account matching come back as they were. 
 **The app's own copies.** After every finished run the app writes a copy of the database into `data/backups/` and keeps the last three. These are database files only: they do not include the key above, so they are for a damaged database, not for a lost folder. To use one, stop the app, replace `data/portfolio.db` with it (and delete `portfolio.db-wal` and `portfolio.db-shm` if they are there), and start the app.
 
 ## If something goes wrong
-- **The app or computer stopped in the middle of a run** (a crash, a power cut, `docker kill`). Start it again. The file being read is listed as waiting, nothing half-read is shown, and your portfolio is exactly as it was before the run. Press Start Processing to continue; what was already looked up is kept.
+- **The app or computer stopped in the middle of a run** (a crash, a power cut, `docker kill`). Start it again. The file being read is listed as waiting, nothing half-read is shown, and your portfolio is exactly as it was before the run. Press Start importing to continue; what was already looked up is kept.
 - **The page says "The engine is not answering".** The part of the app that holds your data is starting or restarting. The page tries again by itself every few seconds. If it does not come back, run `docker compose logs`.
 - **A file is in `failed/`.** The app could not read it: the layout is not one it knows, or the file is damaged. The page lists it with a reason. Brokerages are added one at a time.
 - **A statement is held.** See "Your accounts" above.

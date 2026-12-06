@@ -55,7 +55,12 @@ def test_health_and_state(client):
     assert client.get("/health").json() == {"ok": True, "ready": True}
     s = client.get("/state").json()
     assert s["contact_set"] is False and s["openfigi_key_set"] is False
-    assert s["counts"] == {"accounts": 0, "current_snapshots": 0, "open_review_items": 0}
+    assert s["counts"] == {
+        "accounts": 0,
+        "current_snapshots": 0,
+        "current_positions": 0,
+        "open_review_items": 0,
+    }
     assert s["inbox"].endswith("inbox")
 
 

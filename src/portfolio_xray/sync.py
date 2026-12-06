@@ -1,6 +1,6 @@
 """One-shot sync: inbox -> import -> processed/failed -> refresh stale lookups -> run report.
 
-`portfolio sync` and the web app's "Start Processing" both run `run_sync`. Idempotent: a second
+`portfolio sync` and the web app's "Start importing" both run `run_sync`. Idempotent: a second
 run with nothing new in the inbox changes nothing. A failed file never blocks the others.
 
 Progress goes to a sink (see `SyncSink`); `NullSink` ignores it. The sink never receives amounts
@@ -173,7 +173,8 @@ def _outcome(rep: FileReport) -> tuple[str, str]:
         return "failed", scrub("; ".join(str(s.get("detail", "")) for s in bad))[:300]
     if any(s["status"] == "held" for s in snaps):
         return "held", HELD_DROP  # the amounts stay in the review item, never in progress text
-    return "done", ""
+    closed = [s["detail"] for s in snaps if s.get("closed")]
+    return "done", " ".join(closed)  # a closed account's statement is read and left unimported
 
 
 # --- the run ---------------------------------------------------------------------------------

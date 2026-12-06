@@ -116,7 +116,22 @@ def stack(
 
 def open_portfolio(page, url: str) -> None:
     """Open the app and go to the Portfolio view the way a returning user does: the app opens on
-    Processing, whose "View the portfolio" button leads to the tabs."""
+    Import, whose "Go to Portfolio" button leads to the tabs."""
     page.goto(url)
-    page.get_by_role("button", name="View the portfolio").click(timeout=30000)
+    page.get_by_role("button", name="Go to Portfolio").click(timeout=30000)
     page.get_by_role("tab", name="Allocation").wait_for(timeout=30000)
+
+
+def open_last_import(page, timeout: int = 120000) -> None:
+    """After a run the bars and "What changed" are inside the closed expander "Last import:
+    details". Wait for it and open it. The end of a run redraws the whole page once, which can
+    close it again, so the click is repeated until "What changed" is shown."""
+    head = page.get_by_text("Last import: details", exact=True)
+    head.wait_for(timeout=timeout)
+    shown = page.get_by_text("What changed")
+    for _ in range(8):
+        time.sleep(1.5)
+        if shown.count() and shown.first.is_visible():
+            return
+        head.click()
+    shown.first.wait_for(timeout=10000)

@@ -15,7 +15,8 @@ import streamlit as st
 
 from portfolio_xray.engine.client import EngineClient, EngineError, EngineUnreachable
 from portfolio_xray.ui import frames as fr
-from portfolio_xray.ui.views import processing, review, setup
+from portfolio_xray.ui.views import processing as import_view
+from portfolio_xray.ui.views import review, setup
 
 st.set_page_config(page_title="Portfolio X-Ray", layout="wide")
 RETRY_SECONDS = 3
@@ -92,9 +93,9 @@ def build_navigation(client: EngineClient, state: dict):
         )
     has_data = bool(state["counts"]["current_snapshots"])
     pages = {
-        "processing": st.Page(
-            lambda: view_processing(client, state, has_data), title="Processing",
-            url_path="processing", default=True,
+        "import": st.Page(
+            lambda: view_import(client, state, has_data), title="Import",
+            url_path="import", default=True,
         ),
         "app_settings": st.Page(
             lambda: view_app_settings(client, state), title="App settings", url_path="app-settings"
@@ -104,7 +105,7 @@ def build_navigation(client: EngineClient, state: dict):
             url_path="account-settings",
         ),
     }  # fmt: skip
-    order = ["processing", "app_settings", "account_settings"]
+    order = ["import", "app_settings", "account_settings"]
     if has_data:
         pages["portfolio"] = st.Page(
             lambda: view_portfolio(client), title="Portfolio", url_path="portfolio"
@@ -115,15 +116,15 @@ def build_navigation(client: EngineClient, state: dict):
 
 
 def go(name: str) -> None:
-    """Move to a view by name (the buttons on Processing set `goto`)."""
+    """Move to a view by name (the buttons on Import set `goto`)."""
     st.switch_page(st.session_state["_pages"][name])
 
 
-def view_processing(client: EngineClient, state: dict, has_data: bool) -> None:
+def view_import(client: EngineClient, state: dict, has_data: bool) -> None:
     if target := st.session_state.pop("goto", None):
         go(target)
     review.show_message()
-    processing.render(client, state["inbox"], has_data=has_data)
+    import_view.render(client, state["inbox"], has_data=has_data)
     review.files_needing_name(client)
     review.needs_review(client)
 
@@ -167,8 +168,10 @@ def view_portfolio(client: EngineClient) -> None:
         return
 
     drill_tab, sectors_tab, names_tab, overlap_tab, coverage_tab, classify_tab = st.tabs(
-        ["Allocation", "Sectors", "Top names", "Overlap", "Coverage", "Classify"]
-    )
+        ["Allocation", "Sectors", "Top names", "Overlap", "Coverage", "Classify"],
+        default=st.session_state.pop("open_tab", None),
+        key="portfolio_tabs",
+    )  # the import status panel's "Classify holdings" opens the Classify tab
     with drill_tab:
         drill(df)
     with sectors_tab:
@@ -289,10 +292,10 @@ def sectors(df) -> None:
         "sectors", table, fr.SECTOR_COLUMNS, sort, key=f"sector_table{st.session_state['nav']}",
         height="content",
     )  # fmt: skip
-    if click is None:
-        return
-    sector = str(table.iloc[click[0]]["Sector"])
-    if sector == "Total":
+    clicked = str(table.iloc[click[0]]["Sector"]) if click is not None else None
+    sector = fr.kept_sector(st.session_state.get("open_sector"), clicked, df)
+    st.session_state["open_sector"] = sector  # stays open under every sort until another is chosen
+    if sector is None:
         return
     top, count, not_shown = fr.sector_holdings(df, sector)
     st.subheader(fr.sector_holdings_title(sector, count))

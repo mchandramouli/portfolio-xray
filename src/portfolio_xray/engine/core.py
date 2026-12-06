@@ -134,6 +134,10 @@ class Engine:
             "counts": {
                 "accounts": count("SELECT COUNT(*) FROM accounts WHERE status = 'open'"),
                 "current_snapshots": count("SELECT COUNT(*) FROM v_current_snapshots"),
+                "current_positions": count(
+                    "SELECT COUNT(*) FROM positions WHERE snapshot_id IN "
+                    "(SELECT snapshot_id FROM v_current_snapshots)"
+                ),
                 "open_review_items": count("SELECT COUNT(*) FROM review_items WHERE status='open'"),
             },
             "inbox": self.inbox_label(),

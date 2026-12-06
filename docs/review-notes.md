@@ -12,17 +12,17 @@ Start here after a break. Check `git log` and the ticks in [tasks.md](tasks.md) 
 
 | Item | State |
 |---|---|
-| Built and reviewed | Phases 0 to 3d and tasks 3.27 to 3.31 (800 tests). Phase 3e: 3.32, 3.33, 3.35 passed; 3.34 (Sectors tab) had its sums checked only; 3.36 passed except one fault, fixed by 3.36b (`ada606f`, passed with three findings). 865 tests at the end of 3.36b |
+| Built and reviewed | Phases 0 to 3d and tasks 3.27 to 3.31 (800 tests). Phase 3e: 3.32, 3.33, 3.35 passed; 3.34 (Sectors tab) passed (reviewed in full 2026-12-05); 3.36 passed except one fault, fixed by 3.36b (`ada606f`, passed with three findings). 865 tests at the end of 3.36b |
 | What the app is now | One engine process owns the database and does all the work; the web app and the CLI call its local API; one container runs both; the data is a host folder. The page has five views under a top menu (Setup, Processing, Portfolio, App settings, Account settings); Portfolio has six tabs |
 | Published | The user squashed the early commits and pushed `main` to a remote on 2026-12-03. A local branch `backup` still holds the old history with the contact email: never push it |
 | Manual tests | Two passes by the user on the sample files (2026-12-03, 2026-12-04). Notes 1 to 19, the decisions on each and two reviewer spikes are in `portfolio-xray-recordings/clean-test-notes.md`, outside the repo on purpose |
-| With the builder | Nothing. The 3.37 prompt was given to the user on 2026-12-05; 3.37 now carries (h) and (i) from the 3.36b review |
-| Next for the reviewer | Review 3.37 at its review point; then the prompt for 3.38 and its review. Finish the 3.34 review along the way |
+| With the builder | 3.37 is built and reviewed (passed, 875 tests); uncommitted at the review. The 3.38 prompt was given to the user on 2026-12-05; 3.38 carries (h), (i) and (j) from the 3.37 review |
+| Next for the reviewer | Review 3.38 at its review point (checklist below, plus: the toolbar test fails without the flag; the local date in a browser set to another timezone; any other test the rename dropped; the engine's three sentences) |
 | After that | The user's clean test with real statements (findings as structure and totals only, kept outside the repo), then alpha testers |
 | Then | Phase 4, not broken into tasks: targets and drift, account-type view, history, MCP source adapter |
 
 Waiting on the user:
-- Nothing blocks. The column menu stays as it is unless the user says otherwise (reviewer's recommendation after the spike below; the user has not yet answered).
+- Nothing blocks. The column menu stays as it is unless the user says otherwise (not yet answered).
 
 How the manual tests are run (user's way of working):
 - The user sends messages prefixed "note:". Each is appended as given to the notes file with the reviewer's questions, and nothing is acted on until the user says it is review time.
@@ -530,7 +530,38 @@ After the review (user, 2026-12-05: go with the reviewer's recommendations): fin
 - With the menu left alone, its sort moved the Total row to the top of a scratch table; header and row clicks kept working.
 - Reviewer's recommendation: leave the menu for alpha. Hiding it trades a visible, working menu for a dead click and a stuck page.
 
-Not verified: the unit tests in `tests/test_ui_sort.py` beyond their names; that Allocation's sort resets on a filter change (the builder says it does; the task asked only for a level change); the guide text beyond the one changed line; the tabs by eye beyond two screenshots. The 3.34 review is still unfinished.
+Not verified: the unit tests in `tests/test_ui_sort.py` beyond their names; that Allocation's sort resets on a filter change (the builder says it does; the task asked only for a level change); the guide text beyond the one changed line; the tabs by eye beyond two screenshots.
+
+## Task 3.34 review, finished (2026-12-05): passed
+Commit `47c6472`, checked on the tree as it stands after 3.37. The exit check was run by the reviewer against plain SQL on the database (no app code in the expected values), samples with no overrides:
+- Sectors is the tab after Allocation. Stock dollars $5,801,550.63, 52.8% of the portfolio, 11 named sectors, no sector $179,694.71: the page, the table and the bar labels equal SQL to the cent.
+- Table rows are in bar order, "No sector" then Total last; the rows above Total sum to the stock dollars and Total equals it; every Share is of the stock dollars. The same for one account ($98,390.87, 72.9%).
+- An account with no stocks (3 of the 11 have none): the one line, no chart, no table. A click on the chart changes nothing.
+- VANG 500 INDEX TRUST by proxy VOO: stock dollars rose by $265,483.88 of its $266,074.21, exactly the holding's stock rows; the portfolio total did not change. A holding classified as one US Equity row with no sector: its full $272,108.85 went to "No sector". The page agreed with SQL after both.
+- By eye: one screenshot of the tab; caption under the title, bars labelled with dollars and percent, table under the chart.
+
+Not verified: an institution or account-type filter on this tab (an account filter only); the guide's bullet beyond reading it.
+
+## Task 3.37 review (2026-12-05): passed, three findings
+Uncommitted at the review (head `8297ede`). Run by the reviewer: 875 passed, none failed or skipped for data; lint and format pass.
+
+Checked by the reviewer in a browser (four samples, no overrides, one stack):
+- A folder with a contact and no data: no panel, no Portfolio link, no page text says "Processing"; the address is `/import`.
+- A run started from the page: the panel was not seen during the run; after it the bars and "What changed" are inside the closed "Last import: details".
+- Panel: "11 of 11 accounts have no type." and "10.6% of your portfolio ($1,165,540.19) is Unclassified.", both equal to figures computed from the database; parts 4 and 5 present, no held part; "Set account types" is the highlighted button. A reload shows the same panel with no run. With every account typed, part 2 goes and "Classify holdings" is highlighted.
+- "Classify holdings" lands on the Classify tab; the next visit through the menu opens Allocation.
+- Account settings: both dates for each of the 11 accounts, equal to the database. "Mark as closed" is disabled until the tick; after it the total fell by exactly the account's value, its snapshot is kept and it left the list.
+- A later copy of all four samples after the close: no new snapshot for the closed account, total unchanged, one file's line carries "<label> is closed, so this statement was not imported.", all four files left the inbox, the closed account is not in "What changed", and the next run does not retry. The message holds no amount.
+- Sectors: Technology stayed open under six sorts and a click on Total; another sector's row replaced it; it is still open after a visit to another tab.
+
+Findings:
+1. **The no-Deploy-button test was emptied.** `tests/test_ui_toolbar_browser.py` (task 3.31 (d)) is a 0-byte file: it waited on the "Start Processing" button and was deleted instead of renamed. Not in `deviations.md`. The flag is still in `cli.py`; nothing tests it.
+2. **"Imported" is a UTC date.** An import on the evening of 2026-12-05 (US Central) shows "Imported 2026-12-06". The builder flagged it.
+3. **The engine's two page sentences mix the words:** "The sync stopped because of an error. Press Start importing to try again." Minor.
+
+Decided (user, 2026-12-05): finding 1, restore the test, and finding 2, show the local date; both ride with 3.38 as (h) and (i). Finding 3 rides with 3.38 as (j) (user asked for it, 2026-12-05): the engine's sentences say "run" and name no button, because the same sentence is shown by the page and the command line (reviewer's wording; the busy sentence "A sync is running" is the third). The day is worked out on the page from the browser's timezone, because the engine may run in a container on UTC (reviewer's design; `st.context.timezone` read in the help text, not tried).
+
+Not verified: the held part of the panel and the all-clear line by the reviewer (the builder's browser tests cover both and ran); the guide text beyond the diff; a closed account fed by another source; the builder's account of the lost click (read, not rerun); the new Classify tests beyond passing in the full run.
 
 ## Tasks 3.36 to 3.38 review checklist
 Spike by the reviewer (2026-12-04, scratch page, Streamlit 1.67.0): cell selection gives a click on a row with no checkbox, keeps sorting, reports the original row position after a sort and keeps a sidebar filter; the first click of five reported nothing; a link column drew links that did nothing.
