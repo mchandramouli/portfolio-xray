@@ -8,7 +8,7 @@ import time
 import pytest
 
 import test_ui_fixes_browser as fx
-from browser_helpers import open_portfolio
+from browser_helpers import no_error_block, open_portfolio
 from portfolio_xray.ui import frames as fr
 from test_ui_browser import SHELLS, playwright_sync
 from test_ui_clicks_browser import VIEW
@@ -208,3 +208,122 @@ def test_a_saved_filter_is_saved_by_key_reloaded_chosen_and_matches_the_engine(s
         assert want != everything  # the filter really narrowed the portfolio
         b.close()
     assert kind  # (the account type filter is exercised by the engine tests)
+
+
+# --- task 3.38b: saving a second filter, deleting from the page, names with ? # % & and spaces --
+ODD = ["50% bonds?", "a#b", "ira & roth", "x y"]
+
+
+def box(page):
+    return page.get_by_label("Saved filters", exact=True)
+
+
+def shown(page) -> str:
+    """What the "Saved filters" list shows as chosen."""
+    return box(page).input_value()
+
+
+def sidebar_names(page) -> list[str]:
+    """The names in the "Saved filters" list as the page offers them (without "(none)")."""
+    box(page).click()
+    page.get_by_role("option").first.wait_for(state="attached", timeout=10000)
+    names = [t.strip() for t in page.get_by_role("option").all_inner_texts()]
+    page.keyboard.press("Escape")
+    return [n for n in names if n != "(none)"]
+
+
+def engine_names(st) -> list[str]:
+    return sorted(f["name"] for f in st.client.get("/saved-filters"))
+
+
+def settle(page) -> None:
+    time.sleep(1.5)  # the page redraws after the engine answers; give the error time to show
+
+
+def save_from_page(page, st, name: str) -> None:
+    before = engine_names(st)
+    field = page.get_by_label("Save current filters as")
+    field.fill(name)
+    field.press("Enter")
+    page.get_by_role("button", name="Save filters").click()
+    for _ in range(60):
+        if name in engine_names(st):
+            break
+        time.sleep(0.25)
+    assert engine_names(st) == sorted({*before, name})
+    settle(page)
+    no_error_block(page)
+    page.get_by_text("Saved filters", exact=True).wait_for(timeout=30000)
+    assert shown(page) == name  # the list shows the filter just saved
+
+
+def delete_from_page(page, st, name: str) -> None:
+    before = engine_names(st)
+    box(page).click()
+    page.get_by_role("option", name=name, exact=True).click()
+    page.get_by_text(f"Yes, delete {name}").click()
+    page.get_by_role("button", name="Delete", exact=True).click()
+    for _ in range(60):
+        if name not in engine_names(st):
+            break
+        time.sleep(0.25)
+    assert engine_names(st) == sorted(set(before) - {name})
+    settle(page)
+    no_error_block(page)
+    if engine_names(st):
+        assert shown(page) == "(none)"  # after a delete the list shows (none)
+    assert not page.get_by_text("There is no saved filter with that name").count()
+
+
+def one_account(page, st) -> None:
+    opt = st.client.get("/filters")[0]
+    page.get_by_label("Account", exact=True).first.click()
+    page.get_by_role("option", name=opt["label"]).click()
+    page.keyboard.press("Escape")
+    page.get_by_text(re.compile("Value here")).first.wait_for(timeout=30000)
+
+
+def test_saving_three_filters_one_after_another_and_deleting_them_from_the_page(samples):
+    st = samples
+    names = ["First", "Second", "Third"]
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEW)
+        page.set_default_timeout(30000)
+        open_portfolio(page, st.url)
+        one_account(page, st)
+        for i, n in enumerate(names):  # the second and third save find a list already drawn
+            save_from_page(page, st, n)
+            assert engine_names(st) == sorted(names[: i + 1])
+            assert set(sidebar_names(page)) == set(names[: i + 1])
+        for i, n in enumerate(names):
+            delete_from_page(page, st, n)
+            assert engine_names(st) == sorted(names[i + 1 :])
+        assert engine_names(st) == []
+        no_error_block(page)
+        page.get_by_label("Save current filters as").wait_for()  # only this is left
+        assert page.get_by_text("Saved filters", exact=True).count() == 0
+        b.close()
+    assert st.client.get("/saved-filters") == []
+
+
+def test_filters_named_with_odd_characters_are_deleted_from_the_page(samples):
+    st = samples
+    for n in ODD:
+        st.client.post("/saved-filters", {"name": n, "accounts": [], "account_types": [],
+                                          "institutions": ["fidelity"]})  # fmt: skip
+    assert engine_names(st) == sorted(ODD)
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEW)
+        page.set_default_timeout(30000)
+        open_portfolio(page, st.url)
+        page.get_by_text("Saved filters", exact=True).wait_for(timeout=30000)
+        assert set(sidebar_names(page)) == set(ODD)
+        left = list(ODD)
+        for n in ODD:
+            delete_from_page(page, st, n)
+            left.remove(n)
+            assert engine_names(st) == sorted(left)
+        b.close()
+    assert st.client.get("/saved-filters") == []

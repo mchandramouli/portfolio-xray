@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import os
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 
@@ -57,6 +58,11 @@ class EngineClient:
         return self.request(
             "DELETE", path, params={k: v for k, v in params.items() if v is not None}
         )
+
+    def delete_saved_filter(self, name: str) -> Any:
+        """Delete a saved filter. The name is one path segment: `?`, `#`, `%` and `/` in it are
+        encoded here so the engine sees the whole name."""
+        return self.delete(f"/saved-filters/{quote(name, safe='')}")
 
     def health(self) -> dict:
         return self.get("/health")
