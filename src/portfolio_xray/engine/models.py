@@ -51,3 +51,10 @@ class ImportBody(_Body):
     as_of: str | None = Field(default=None, max_length=10)
     account_name: str | None = Field(default=None, max_length=200)
     force: bool = False
+
+
+class FilterBody(_Body):
+    name: str = Field(max_length=120)
+    accounts: list[str] = Field(default_factory=list, max_length=200)
+    account_types: list[str] = Field(default_factory=list, max_length=20)
+    institutions: list[str] = Field(default_factory=list, max_length=50)

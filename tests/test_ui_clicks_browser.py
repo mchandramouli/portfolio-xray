@@ -63,7 +63,8 @@ def test_classify_after_a_save_is_back_to_its_defaults_and_save_again_saves_noth
         page.get_by_role("button", name="Save", exact=True).click()
         page.get_by_text(f"Classified: {target}.", exact=True).wait_for(timeout=40000)
         body = page.inner_text("body")
-        assert ident not in body and "Saved " not in body  # no identifier anywhere
+        assert ident not in body and f"Saved {ident}" not in body  # no identifier anywhere
+        assert "Saved " not in body.replace("Saved classifications", "")  # the heading is allowed
         after = st.client.get("/unclassified")
         assert target not in [r["description"] for r in after]
         # the form is back to its defaults: first holding, Proxy ticker, confirmed, empty ticker

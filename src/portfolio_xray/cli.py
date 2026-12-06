@@ -301,6 +301,48 @@ def classify_list(data_dir: Path = DataDir):
     typer.echo(f"{len(rows)} holding(s), {_fmt(total)}")
 
 
+@classify_app.command("saved")
+def classify_saved(data_dir: Path = DataDir):
+    """List the saved classifications with the holding each applies to and its value."""
+    with _engine(data_dir) as client:
+        rows = client.get("/classifications")
+    for r in rows:
+        how = f"proxy {r['proxy']}" if r["proxy"] else _plural(len(r["rows"]), "row")
+        held = (
+            f"{_fmt(int(r['value_cents']))}  {r['description']}"
+            if r["description"] is not None
+            else "applies to nothing held"
+        )
+        typer.echo(f"{r['key']}={r['value']}  {how}  [{r['status']}]  {held}")
+    typer.echo(_plural(len(rows), "saved classification"))
+
+
+@classify_app.command("remove")
+def classify_remove(
+    symbol: str = typer.Option(None, "--symbol"),
+    cusip: str = typer.Option(None, "--cusip"),
+    description: str = typer.Option(None, "--description"),
+    data_dir: Path = DataDir,
+):
+    """Remove one saved classification and reclassify current snapshots; no re-import."""
+    given = [
+        (k, v) for k, v in (("symbol", symbol), ("cusip", cusip), ("description", description)) if v
+    ]
+    if len(given) != 1:
+        typer.echo("give exactly one of --symbol/--cusip/--description", err=True)
+        raise typer.Exit(2)
+    key, value = given[0]
+    from .engine.client import EngineError
+
+    with _engine(data_dir) as client:
+        try:
+            res = client.delete("/classifications", key=key, value=value)
+        except EngineError as e:
+            typer.echo(f"not removed: {e}", err=True)
+            raise typer.Exit(2) from None
+    typer.echo(f"removed; {_plural(res['snapshots'], 'snapshot')} reclassified")
+
+
 @classify_app.command("set")
 def classify_set(
     symbol: str = typer.Option(None, "--symbol"),
@@ -359,7 +401,7 @@ def sync_cmd(data_dir: Path = DataDir):
     with _engine(data_dir) as client:
         started = client.post("/sync")
         if not started["started"]:
-            typer.echo("a sync is already running; waiting for it", err=True)
+            typer.echo("A run is in progress; waiting for it to finish.", err=True)
         last_line = None
         while True:
             snap = client.get("/sync")
@@ -370,7 +412,7 @@ def sync_cmd(data_dir: Path = DataDir):
                 break
             time.sleep(0.2)
     if snap["status"] != "done":
-        typer.echo(snap["reason"] or "The sync did not finish.", err=True)
+        typer.echo(snap["reason"] or "The run did not finish.", err=True)
         raise typer.Exit(1)
     report = snap["summary"]
     for f in report["files"]:

@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from .classify.overrides_file import entry_dict, save_entry
+from .classify.overrides_file import entry_dict, remove_entry, save_entry
 from .classify.precedence import Classifier
 from .config import load_overrides
 from .db.repo import Repo
@@ -96,3 +96,14 @@ def save_and_reclassify(
     n = reclassify_current(repo, classifier)
     left = repo.open_unclassified_for(key, value)
     return SaveResult(key, value, n, bool(left), left[0] if left else None)
+
+
+def remove_and_reclassify(
+    repo: Repo, classifier: Classifier, overrides_path: Path, key: str, value: str
+) -> int | None:
+    """Take one saved classification out of the file and rebuild the current snapshots in the
+    same write. The number of snapshots rebuilt, or None when the file has no such entry."""
+    if not remove_entry(overrides_path, key, value):
+        return None
+    classifier.overrides = load_overrides(overrides_path)
+    return reclassify_current(repo, classifier)

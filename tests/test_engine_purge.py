@@ -241,7 +241,10 @@ def test_a_purge_during_a_run_is_refused_and_deletes_nothing(tmp_path):
         assert c.post("/sync").json()["started"]
         assert pace.reached.wait(30)
         r = c.post("/purge", json={"overrides": True})
-        assert r.status_code == 400 and "sync is running" in r.json()["error"]
+        assert (
+            r.status_code == 400
+            and "A run is in progress. Try again when it finishes." in r.json()["error"]
+        )
         assert c.get("/sync").json()["status"] == "running"
         pace.release.set()
         wait_done(c, 120)

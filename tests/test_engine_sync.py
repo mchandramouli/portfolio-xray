@@ -163,7 +163,11 @@ def test_a_stop_leaves_the_run_interrupted_no_building_snapshot_and_the_views_un
         stopper.join(20)
         assert not stopper.is_alive() and done["ended"] is True and time.monotonic() - t0 < 15
         snap = eng.job.snapshot()
-        assert snap["status"] == "interrupted" and "stopped before it finished" in snap["reason"]
+        assert snap["status"] == "interrupted"
+        assert snap["reason"] == (
+            "The run was stopped before it finished. The unfinished files are waiting; "
+            "start it again to continue."
+        )
         assert {f["status"] for f in snap["files"]} == {"waiting"}
     finally:
         pace.release.set()
@@ -218,7 +222,8 @@ def test_a_failed_run_says_so_in_a_plain_sentence_and_the_engine_stays_usable(
         )
         c.post("/sync")
         s = wait_done(c)
-        assert s["status"] == "failed" and "error" in s["reason"]
+        assert s["status"] == "failed"
+        assert s["reason"] == "The run stopped because of an error. Start it again to try again."
         assert "12345" not in json.dumps(s) and "secret" not in json.dumps(s)
         db = c.app.state.engine.db.reader()
         assert db.execute("SELECT status FROM sync_runs").fetchone()[0] == "failed"

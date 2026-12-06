@@ -148,12 +148,28 @@ def view_portfolio(client: EngineClient) -> None:
     )  # bumps on every move so the table never keeps a stale selection
 
     opts = pd.DataFrame(client.get("/filters"))
+    labels = dict(zip(opts["account_key"], opts["label"], strict=True))
+    types, institutions = (
+        sorted(opts["account_type"].unique()),
+        sorted(opts["institution"].unique()),
+    )
     with st.sidebar:
         st.header("Filters")
-        labels = dict(zip(opts["account_key"], opts["label"], strict=True))
-        sel_acc = st.multiselect("Account", list(labels), format_func=labels.get)
-        sel_type = st.multiselect("Account type", sorted(opts["account_type"].unique()))
-        sel_inst = st.multiselect("Institution", sorted(opts["institution"].unique()))
+        saved_filters(client, labels, types, institutions)
+        n = st.session_state.get("filter_n", 0)  # a new key makes a chosen saved filter apply
+        sel_acc = st.multiselect(
+            "Account", list(labels), format_func=labels.get, key=f"f_acc{n}",
+            default=st.session_state.pop("apply_accounts", None),
+        )  # fmt: skip
+        sel_type = st.multiselect(
+            "Account type", types, key=f"f_type{n}",
+            default=st.session_state.pop("apply_types", None),
+        )  # fmt: skip
+        sel_inst = st.multiselect(
+            "Institution", institutions, key=f"f_inst{n}",
+            default=st.session_state.pop("apply_institutions", None),
+        )  # fmt: skip
+        save_filter_form(client, sel_acc, sel_type, sel_inst)
     sig = (tuple(sel_acc), tuple(sel_type), tuple(sel_inst))
     if st.session_state.get("filters") != sig:  # a filter change resets the drill
         st.session_state["filters"] = sig
@@ -184,6 +200,56 @@ def view_portfolio(client: EngineClient) -> None:
         coverage(df)
     with classify_tab:
         classify(client)
+
+
+def saved_filters(client, labels, types, institutions) -> None:
+    """ "Saved filters": choose one to apply it, or delete it. Saved by account key; one whose
+    account is closed or gone is applied without it, with no message."""
+    try:
+        saved = client.get("/saved-filters")
+    except (EngineError, EngineUnreachable):
+        return
+    if not saved:
+        return
+    names = [f["name"] for f in saved]
+    pick = st.selectbox("Saved filters", [None, *names], format_func=lambda x: x or "(none)",
+                        key="saved_pick")  # fmt: skip
+    if pick is None:
+        return
+    if st.button("Apply", key="saved_apply"):
+        flt = fr.applied_filter(saved[names.index(pick)], labels, types, institutions)
+        st.session_state["apply_accounts"] = flt["accounts"]
+        st.session_state["apply_types"] = flt["account_types"]
+        st.session_state["apply_institutions"] = flt["institutions"]
+        st.session_state["filter_n"] = st.session_state.get("filter_n", 0) + 1
+        st.rerun()
+    sure = st.checkbox(f"Yes, delete {pick}", key="saved_delete_ok")
+    if st.button("Delete", key="saved_delete", disabled=not sure):
+        try:
+            client.delete(f"/saved-filters/{pick}")
+        except (EngineError, EngineUnreachable) as e:
+            st.error(str(e))
+        else:
+            st.session_state["saved_pick"] = None
+            st.rerun()
+
+
+def save_filter_form(client, accounts, types, institutions) -> None:
+    """ "Save current filters as": the name, then Save. Only account keys, types and
+    institutions go to the engine."""
+    n = st.session_state.get("save_filter_n", 0)
+    name = st.text_input("Save current filters as", key=f"save_filter_name{n}").strip()
+    if st.button("Save filters", key="save_filter_go", disabled=not name):
+        try:
+            client.post("/saved-filters", {"name": name, "accounts": list(accounts),
+                                           "account_types": list(types),
+                                           "institutions": list(institutions)})  # fmt: skip
+        except (EngineError, EngineUnreachable) as e:
+            st.error(str(e))
+        else:
+            st.session_state["save_filter_n"] = n + 1
+            st.session_state["saved_pick"] = name
+            st.rerun()
 
 
 def drill(df) -> None:
@@ -398,56 +464,108 @@ def rows_from_editor(frame) -> list[dict]:
 
 
 def classify(client: EngineClient) -> None:
-    """Classify Unclassified holdings. Saving is a call to the engine, which writes the
-    overrides file and reclassifies the current snapshots. Every widget key carries a counter
-    that a save bumps, so after a save nothing is selected and the form is at its defaults."""
+    """Classify Unclassified holdings, and change or remove the saved ones. Saving is a call to
+    the engine, which writes the overrides file and reclassifies the current snapshots. Every
+    widget key carries a counter that a save bumps, so after a save nothing is selected and the
+    form is at its defaults. A click on a saved row loads it into the form (the holding is
+    fixed to that entry) and shows its Remove button."""
     if msg := st.session_state.pop("classify_msg", None):
         st.success(msg)
     held = pd.DataFrame(client.get("/unclassified"))
-    if held.empty:
-        st.info("Nothing is Unclassified.")
-        return
+    saved = fr.saved_frame(client.get("/classifications"))
     n = st.session_state.get("cl_n", 0)
+    edit = st.session_state.get("cl_edit")  # (key, value) of the saved entry being changed
+    target = None
+    if edit is not None:
+        hit = saved[(saved["key"] == edit[0]) & (saved["value"] == edit[1])]
+        if hit.empty:
+            st.session_state.pop("cl_edit", None)  # it is gone (removed elsewhere)
+        else:
+            target = hit.iloc[0]
+    if held.empty and target is None:
+        st.info("Nothing is Unclassified.")
+    else:
+        classify_form(client, held, target, n)
+    saved_classifications(client, saved, target, n)
+
+
+def finish_classify(message: str, n: int) -> None:
+    st.session_state["classify_msg"] = message
+    st.session_state["cl_n"] = n + 1
+    st.session_state.pop("cl_edit", None)
+    st.session_state["path"] = []
+    st.session_state["nav"] += 1
+    st.rerun()
+
+
+def classify_form(client, held, target, n: int) -> None:
     k = {name: f"{name}{n}" for name in ("cl_table", "cl_pick", "cl_mode", "cl_status",
                                          "cl_proxy", "cl_rows", "cl_last")}  # fmt: skip
-    held = fr.held_frame(held)
-    names = [fr.holding_label(r) for r in held.to_dict("records")]
-    st.caption("Click a row to choose that holding below, or pick one from the list.")
-    sort = table_sort("classify")
-    ordered = fr.sort_frame(held, fr.CLASSIFY_COLUMNS, sort)  # keeps each row's own index
-    click = sortable_table(
-        "classify", ordered[["symbol", "cusip", "description", "value", "reason"]],
-        fr.CLASSIFY_COLUMNS, sort, key=k["cl_table"],
+    names, pick = [], 0
+    if target is not None:
+        st.markdown(f"**Changing the saved classification for {target['holding']}.**")
+        if st.button("Cancel", key="cl_cancel"):
+            st.session_state.pop("cl_edit", None)
+            st.session_state["cl_n"] = n + 1
+            st.rerun()
+    else:
+        held = fr.held_frame(held)
+        names = [fr.holding_label(r) for r in held.to_dict("records")]
+        st.caption("Click a row to choose that holding below, or pick one from the list.")
+        sort = table_sort("classify")
+        ordered = fr.sort_frame(held, fr.CLASSIFY_COLUMNS, sort)  # keeps each row's own index
+        click = sortable_table(
+            "classify", ordered[["symbol", "cusip", "description", "value", "reason"]],
+            fr.CLASSIFY_COLUMNS, sort, key=k["cl_table"],
+        )  # fmt: skip
+        if click is not None and st.session_state.get(k["cl_last"]) != click:
+            st.session_state[k["cl_pick"]] = int(ordered.index[click[0]])  # the row as shown
+        st.session_state[k["cl_last"]] = click
+        if st.session_state.get(k["cl_pick"], 0) >= len(names):
+            st.session_state[k["cl_pick"]] = 0
+        pick = st.selectbox("Holding", range(len(names)), format_func=names.__getitem__,
+                            key=k["cl_pick"])  # fmt: skip
+    modes = ["Proxy ticker", "Rows"]
+    mode = st.radio(
+        "Classify by", modes, horizontal=True, key=k["cl_mode"],
+        index=1 if target is not None and not target["proxy"] else 0,
     )  # fmt: skip
-    if click is not None and st.session_state.get(k["cl_last"]) != click:
-        st.session_state[k["cl_pick"]] = int(ordered.index[click[0]])  # the row as shown
-    st.session_state[k["cl_last"]] = click
-    if st.session_state.get(k["cl_pick"], 0) >= len(names):
-        st.session_state[k["cl_pick"]] = 0
-    pick = st.selectbox("Holding", range(len(names)), format_func=names.__getitem__,
-                        key=k["cl_pick"])  # fmt: skip
-    mode = st.radio("Classify by", ["Proxy ticker", "Rows"], horizontal=True, key=k["cl_mode"])
-    status = st.selectbox("Status", ["confirmed", "estimate"], key=k["cl_status"])
+    statuses = ["confirmed", "estimate"]
+    status = st.selectbox(
+        "Status", statuses, key=k["cl_status"],
+        index=statuses.index(target["status"]) if target is not None else 0,
+    )  # fmt: skip
     proxy, rows = None, None
     if mode == "Proxy ticker":
-        proxy = st.text_input("Public fund ticker to classify it as", key=k["cl_proxy"]).strip()
+        proxy = st.text_input(
+            "Public fund ticker to classify it as", key=k["cl_proxy"],
+            value=(target["proxy"] or "") if target is not None else "",
+        ).strip()  # fmt: skip
     else:
         st.caption("Asset classes: " + ", ".join(ASSET_CLASSES))
+        start = [{f: r.get(f) for f in ROW_FIELDS} for r in target["rows"]] if (
+            target is not None and target["rows"]
+        ) else [{f: None for f in ROW_FIELDS} | {"weight": 1.0}]  # fmt: skip
         rows = rows_from_editor(
             st.data_editor(
-                pd.DataFrame([{f: None for f in ROW_FIELDS} | {"weight": 1.0}]),
+                pd.DataFrame(start, columns=ROW_FIELDS),
                 num_rows="dynamic",
                 hide_index=True,
                 key=k["cl_rows"],
             )  # fmt: skip
         )
     if st.button("Save", key="cl_save"):
-        r = held.iloc[pick]
         if mode == "Proxy ticker" and not proxy or mode == "Rows" and not rows:
             st.error("Enter a proxy ticker, or at least one row with an asset class.")
             return
-        # the engine decides how a holding is matched: symbol, else CUSIP, else description
-        body = fr.classify_body(r.to_dict(), proxy, rows, status)
+        if target is not None:  # the entry's own key: the same match, so it is replaced
+            body = {target["key"]: target["value"], "proxy": proxy or None,
+                    "rows": rows or None, "status": status}  # fmt: skip
+            name = target["holding"]
+        else:
+            # the engine decides how a holding is matched: symbol, else CUSIP, else description
+            r = held.iloc[pick]
+            body, name = fr.classify_body(r.to_dict(), proxy, rows, status), r["description"]
         try:
             res = client.post("/classify", body)
         except EngineError as e:
@@ -456,13 +574,44 @@ def classify(client: EngineClient) -> None:
         except EngineUnreachable:
             st.error("Not saved: the engine is not answering.")
             return
-        st.session_state["classify_msg"] = fr.classify_message(
-            r["description"], res["still_unclassified"], res.get("reason")
-        )
-        st.session_state["cl_n"] = n + 1
-        st.session_state["path"] = []
-        st.session_state["nav"] += 1
+        finish_classify(fr.classify_message(name, res["still_unclassified"], res.get("reason")), n)
+
+
+def saved_classifications(client, saved, target, n: int) -> None:
+    """The saved entries under the form: holding, classified as, status, value. A click on a
+    row loads it into the form; Remove (with a tick) takes the loaded one out."""
+    st.subheader("Saved classifications")
+    if saved.empty:
+        st.caption("Nothing is saved yet. A classification you save is listed here.")
+        return
+    st.caption(
+        "Click a row to load it into the form above and change it. A saved classification "
+        "that applies to nothing you hold is listed too."
+    )
+    sort = table_sort("saved")
+    ordered = fr.sort_frame(saved, fr.SAVED_COLUMNS, sort)
+    click = sortable_table(
+        "saved", fr.saved_table(ordered), fr.SAVED_COLUMNS, sort, key=f"cl_saved{n}",
+    )  # fmt: skip
+    if click is not None:
+        row = ordered.iloc[click[0]]
+        st.session_state["cl_edit"] = (row["key"], row["value"])
+        st.session_state["cl_n"] = n + 1  # the form starts again from this entry
         st.rerun()
+    if target is None:
+        return
+    sure = st.checkbox(f"Yes, remove the saved classification for {target['holding']}",
+                       key=f"cl_remove_ok{n}")  # fmt: skip
+    if st.button("Remove", key="cl_remove", disabled=not sure):
+        try:
+            client.delete("/classifications", key=target["key"], value=target["value"])
+        except EngineError as e:
+            st.error(f"Not removed: {e}")
+            return
+        except EngineUnreachable:
+            st.error("Not removed: the engine is not answering.")
+            return
+        finish_classify(f"Removed the saved classification for {target['holding']}.", n)
 
 
 main()

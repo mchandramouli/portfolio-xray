@@ -840,3 +840,10 @@ Tests: **816 passed** (800 + 16); ruff clean. Browser tests ran on the four samp
 - **Today's behaviour for (e):** a statement for a closed account was imported as if it were open: a new snapshot that replaced the old one, the file in `processed`, no message. See `deviations.md`.
 - **Why the Classify test failed once:** a header click that arrives while the grid is being redrawn is lost (measured: 0.05 s and 0.3 s apart, lost; 1.0 s and 2.5 s, sorted). The old fixed sleep did not cover a slow machine. The failure in the full run was not reproduced.
 - **Not verified:** the one full-run failure of the old Classify test (cause found by measuring, not by reproducing it); the look of the panel and expander by a person; closing an account on a very large database; the "Imported" date is UTC.
+
+## Phase 3e summary (task 3.38, saved classifications and named filters)
+- **Built:** `GET /classifications`, `DELETE /classifications` (the entry leaves `overrides.yaml` and the current snapshots are rebuilt in the same write), `portfolio classify saved` and `remove`, and on the Classify tab a "Saved classifications" table under the form (click loads an entry; Remove with a tick). Named filters in `filters.yaml` by account key (`GET`/`POST`/`DELETE /saved-filters`) with a sidebar list, "Save current filters as" and Delete; a purge keeps the file. The toolbar test is restored. "Imported" is the user's own date from the browser's timezone, converted on the page. The engine's three run sentences name neither word and no button.
+- **(c):** replacing was already right: a second save for a key leaves one entry, the exposures follow, the total does not move. Tests added; no change needed.
+- **(h):** the toolbar test had been emptied in 3.37; it is back and fails without `--client.toolbarMode minimal`. One more test was loosened and then rewritten (see `deviations.md`).
+- **(i):** timezone names resolve in the built image.
+- **Not verified:** the look of the new tables and sidebar by eye; a filter with a very long name; the local date for a browser in a half-hour timezone at midnight; `portfolio sync` busy sentence only through the command's own test.

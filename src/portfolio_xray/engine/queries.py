@@ -185,13 +185,42 @@ def unclassified_holdings(conn: sqlite3.Connection) -> list[dict]:
     )
 
 
+def saved_classifications(conn: sqlite3.Connection, entries) -> list[dict]:
+    """Each saved entry with the holding it applies to now: the first matching description and
+    the dollars in the current exposures of every position the entry matches (symbol, CUSIP or
+    description, equal after trimming and upper-casing, as a save matches). An entry that
+    applies to nothing held has `description` None and `value_cents` 0."""
+    out = []
+    for e in entries:
+        col = e.key if e.key in ("symbol", "cusip", "description") else None
+        row = conn.execute(
+            f"SELECT MIN(p.description) AS description, "  # noqa: S608
+            f"COALESCE(SUM(x.value_cents), 0) AS value_cents, COUNT(DISTINCT p.position_id) AS n "
+            f"FROM positions p JOIN v_current_snapshots cs ON cs.snapshot_id = p.snapshot_id "
+            f"LEFT JOIN exposures x ON x.position_id = p.position_id "
+            f"WHERE UPPER(TRIM(p.{col})) = ?",
+            (e.value,),
+        ).fetchone()
+        out.append(
+            {
+                "key": e.key, "value": e.value, "proxy": e.proxy,
+                "rows": [{k: v for k, v in vars(r).items() if v is not None} for r in e.rows],
+                "status": e.status,
+                "description": row["description"] if row["n"] else None,
+                "value_cents": int(row["value_cents"]) if row["n"] else 0,
+            }
+        )  # fmt: skip
+    return out
+
+
 def accounts_for_editing(conn: sqlite3.Connection) -> list[dict]:
-    """Open accounts with the date their current holdings are as of and the date the app read
-    that statement (both None for an account with no visible snapshot)."""
+    """Open accounts with the date their current holdings are as of and the moment the app read
+    that statement, a full UTC timestamp (both None for an account with no visible snapshot).
+    The page turns the timestamp into the user's own date."""
     return _rows(
         conn.execute(
             "SELECT a.account_key, a.institution, a.label, a.account_type, "
-            "cs.statement_date, substr(cs.imported_at, 1, 10) AS imported_on "
+            "cs.statement_date, cs.imported_at "
             "FROM accounts a LEFT JOIN v_current_snapshots cs ON cs.account_key = a.account_key "
             "WHERE a.status = 'open' ORDER BY (a.account_type IS NOT NULL), a.label"
         )

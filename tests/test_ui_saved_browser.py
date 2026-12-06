@@ -1,0 +1,210 @@
+"""Browser tests for task 3.38 (d) and (f): the saved classifications under the Classify form,
+and named filters on the Portfolio sidebar. Real engine and web app as separate processes.
+Expected numbers come from the engine's own answers."""
+
+import re
+import time
+
+import pytest
+
+import test_ui_fixes_browser as fx
+from browser_helpers import open_portfolio
+from portfolio_xray.ui import frames as fr
+from test_ui_browser import SHELLS, playwright_sync
+from test_ui_clicks_browser import VIEW
+from test_ui_fixes_browser import open_classify, pick_holding
+
+pytestmark = pytest.mark.skipif(not SHELLS, reason="no Chromium installed for Playwright")
+
+samples = fx.samples
+NAME = "VANG 500 INDEX TRUST"
+
+
+def grid_index(page, first_header: str) -> int:
+    """Which visible grid (as the click helpers count them) has this first header. Each grid
+    has a second, empty canvas, so a position is found from the header row, not assumed."""
+    canvases = page.locator("[data-testid='stDataFrame']:visible canvas")
+    for i in range(canvases.count()):
+        heads = canvases.nth(i).evaluate(
+            "e => [...e.querySelectorAll('th')].map(t => t.textContent)"
+        )
+        if heads and heads[0].startswith(first_header):
+            return i
+    raise AssertionError(f"no grid starts with {first_header!r}")
+
+
+def click_saved_row(page, row: int = 0) -> None:
+    """Click the left part of a row of the Saved classifications grid. The grid's header and
+    rows are 35 px high; the click goes to the middle of the row, one pixel inside it."""
+    time.sleep(1.2)
+    n = grid_index(page, "Holding")
+    canvas = page.locator("[data-testid='stDataFrame']:visible canvas").nth(n)
+    canvas.scroll_into_view_if_needed()
+    time.sleep(0.5)
+    box = canvas.bounding_box()
+    x, y = box["x"] + 100, box["y"] + 54 + 35 * row
+    page.mouse.move(x, y)  # a click on a freshly drawn grid is lost unless the pointer is on it
+    time.sleep(0.6)
+    page.mouse.click(x, y)
+
+
+def save_voo(page) -> None:
+    pick_holding(page, NAME)
+    box = page.get_by_label("Public fund ticker to classify it as")
+    box.fill("VOO")
+    box.press("Enter")
+    page.get_by_role("button", name="Save", exact=True).click()
+    page.get_by_text(f"Classified: {NAME}.", exact=True).wait_for(timeout=40000)
+
+
+def test_a_saved_classification_shows_under_the_form_loads_on_a_click_and_is_removed(samples):
+    st = samples
+    value = next(
+        u["value_cents"] for u in st.client.get("/unclassified") if u["description"] == NAME
+    )
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEW)
+        open_classify(page, st)
+        page.get_by_role("heading", name="Saved classifications").wait_for(timeout=20000)
+        assert page.get_by_text("Nothing is saved yet").count() == 1
+        save_voo(page)
+        page.get_by_role("tab", name="Classify").click()
+        page.get_by_role("heading", name="Saved classifications").wait_for(timeout=20000)
+        (entry,) = st.client.get("/classifications")
+        assert (entry["description"], entry["value_cents"], entry["proxy"]) == (NAME, value, "VOO")
+        page.wait_for_function(
+            "() => [...document.querySelectorAll('[data-testid=stDataFrame] canvas')]"
+            ".some(c => c.querySelector('th') && c.querySelector('th').textContent === 'Holding')",
+            timeout=20000,
+        )
+        n = grid_index(page, "Holding")
+        grid = page.locator("[data-testid='stDataFrame']:visible canvas").nth(n)
+        text = grid.evaluate("e => e.textContent")
+        assert (
+            NAME in text
+            and "as VOO" in text
+            and "confirmed" in text
+            and fr.fmt_money(value) in text
+        )
+        assert page.get_by_role("button", name="Remove").count() == 0  # nothing loaded yet
+        # a click on the row loads it into the form
+        click_saved_row(page)
+        page.get_by_text(f"Changing the saved classification for {NAME}.").wait_for(timeout=20000)
+        assert page.get_by_label("Public fund ticker to classify it as").input_value() == "VOO"
+        # change it: the same entry is replaced, not added
+        box = page.get_by_label("Public fund ticker to classify it as")
+        box.fill("VTI")
+        box.press("Enter")
+        page.get_by_role("button", name="Save", exact=True).click()
+        page.get_by_text(f"Classified: {NAME}.", exact=True).wait_for(timeout=40000)
+        (entry,) = st.client.get("/classifications")
+        assert entry["proxy"] == "VTI"
+        # load it again and remove it: the button needs the tick
+        page.get_by_role("tab", name="Classify").click()
+        page.get_by_role("heading", name="Saved classifications").wait_for(timeout=20000)
+        page.wait_for_timeout(1500)
+        click_saved_row(page)
+        remove = page.get_by_role("button", name="Remove")
+        remove.wait_for(timeout=20000)
+        assert remove.is_disabled()
+        page.get_by_text(f"Yes, remove the saved classification for {NAME}").click()
+        for _ in range(40):
+            if remove.is_enabled():
+                break
+            time.sleep(0.25)
+        remove.click()
+        page.get_by_text(f"Removed the saved classification for {NAME}.").wait_for(timeout=40000)
+        b.close()
+    assert st.client.get("/classifications") == []
+    again = next(u for u in st.client.get("/unclassified") if u["description"] == NAME)
+    assert again["value_cents"] == value  # Unclassified again, the same dollars
+
+
+def test_the_classify_tab_lists_saved_entries_when_nothing_is_unclassified(samples):
+    st = samples
+    for u in st.client.get("/unclassified"):  # classify everything by its own match
+        body = (
+            {"symbol": u["symbol"]}
+            if u["symbol"]
+            else ({"cusip": u["cusip"]} if u["cusip"] else {"description": u["description"]})
+        )
+        assert st.client.post("/classify", {**body, "proxy": "VOO"})
+    assert st.client.get("/unclassified") == []
+    entries = st.client.get("/classifications")
+    assert entries
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEW)
+        open_portfolio(page, st.url)
+        page.get_by_role("tab", name="Classify").click()
+        page.get_by_text("Nothing is Unclassified.").wait_for(timeout=40000)
+        page.get_by_role("heading", name="Saved classifications").wait_for(timeout=20000)
+        page.wait_for_timeout(1500)
+        grid = page.locator("[data-testid='stDataFrame']:visible canvas").nth(
+            grid_index(page, "Holding")
+        )
+        assert grid.evaluate("e => e.querySelectorAll('tbody tr').length") >= min(len(entries), 5)
+        b.close()
+
+
+def cents(answer: dict) -> int:
+    """The dollars in an `/exposures` answer. The answer is read once by the caller: it has
+    tens of thousands of rows, and a call per row would never finish."""
+    i = answer["columns"].index("value_cents")
+    return sum(r[i] for r in answer["rows"])
+
+
+def test_a_saved_filter_is_saved_by_key_reloaded_chosen_and_matches_the_engine(samples):
+    st = samples
+    st.client.delete("/saved-filters/Pair") if st.client.get("/saved-filters") else None
+    opts = st.client.get("/filters")
+    keys = [o["account_key"] for o in opts]
+    a, b_ = keys[0], keys[1]
+    kind = opts[0]["account_type"]
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEW)
+        page.set_default_timeout(30000)
+        open_portfolio(page, st.url)
+        page.get_by_label("Account", exact=True).first.click()
+        for o in (opts[0], opts[1]):
+            page.get_by_role("option", name=o["label"]).click()
+        page.keyboard.press("Escape")
+        page.get_by_text(re.compile("Value here")).first.wait_for(timeout=30000)
+        want = fr.fmt_money(cents(st.client.get("/exposures", account=[a, b_])))
+        page.get_by_label("Save current filters as").fill("Pair")
+        page.get_by_label("Save current filters as").press("Enter")
+        page.get_by_role("button", name="Save filters").click()
+        for _ in range(60):  # the save is a request to the engine: wait for it to land
+            if st.client.get("/saved-filters"):
+                break
+            time.sleep(0.25)
+        (saved,) = st.client.get("/saved-filters")
+        assert saved == {
+            "name": "Pair",
+            "accounts": [a, b_],
+            "account_types": [],
+            "institutions": [],
+        }
+        b.close()
+        # a fresh page: choose the saved filter, and the total is the engine's for those filters
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEW)
+        open_portfolio(page, st.url)
+        page.get_by_text("Saved filters", exact=True).wait_for(timeout=30000)
+        box = page.get_by_label("Saved filters")
+        box.click()
+        page.get_by_role("option", name="Pair").click()
+        page.get_by_role("button", name="Apply").click()
+        page.get_by_text("Value here").first.wait_for(timeout=40000)
+        page.wait_for_function(
+            "w => [...document.querySelectorAll('[data-testid=stMetricValue]')]"
+            ".some(e => e.textContent.trim() === w)",
+            arg=want,
+            timeout=40000,
+        )  # the Value here metric is the engine's total for those two accounts
+        everything = fr.fmt_money(cents(st.client.get("/exposures")))
+        assert want != everything  # the filter really narrowed the portfolio
+        b.close()
+    assert kind  # (the account type filter is exercised by the engine tests)

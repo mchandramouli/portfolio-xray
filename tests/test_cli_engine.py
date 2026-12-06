@@ -118,9 +118,9 @@ def test_an_import_or_rebuild_while_a_sync_runs_is_refused_in_a_sentence(tmp_pat
         client.post("/sync")
         assert pace.reached.wait(20)
         r = invoke(paths.root, "import", str(FID))
-        assert r.exit_code == 2 and "A sync is running" in r.output
+        assert r.exit_code == 2 and "A run is in progress. Try again when it finishes." in r.output
         r = invoke(paths.root, "rebuild")
-        assert r.exit_code == 2 and "A sync is running" in r.output
+        assert r.exit_code == 2 and "A run is in progress. Try again when it finishes." in r.output
         pace.release.set()
     finally:
         pace.release.set()
@@ -151,7 +151,9 @@ def test_two_sync_commands_at_once_make_one_run(tmp_path, monkeypatch):
         results["a"].output,
         results["b"].output,
     )
-    assert "already running" in results["b"].output or f"{FID.name}: done" in results["b"].output
+    assert (
+        "A run is in progress" in results["b"].output or f"{FID.name}: done" in results["b"].output
+    )
     db = __import__("sqlite3").connect(paths.db)
     assert db.execute("SELECT COUNT(*) FROM sync_runs").fetchone()[0] == 1
     assert db.execute("SELECT COUNT(*) FROM snapshots").fetchone()[0] == 2
@@ -456,3 +458,56 @@ def _is_engine(pid: int) -> bool:
 
 
 _ = (json, ROOT)
+
+
+# --- 3.38 (e): saved classifications from the command line ------------------------------------
+def test_classify_saved_and_remove_through_the_engine(tmp_path):
+    paths = seeded(tmp_path, FID)
+    assert invoke(paths.root, "sync").exit_code == 0
+    r = invoke(paths.root, "classify", "saved")
+    assert r.exit_code == 0 and "0 saved classifications" in r.output
+    r = invoke(paths.root, "classify", "set", "--cusip", "59515R401", "--proxy", "VOO")
+    assert r.exit_code == 0, r.output
+    r = invoke(paths.root, "classify", "saved")
+    assert (
+        "cusip=59515R401  proxy VOO  [confirmed]" in r.output and "VANG 500 INDEX TRUST" in r.output
+    )
+    assert "1 saved classification" in r.output and "1 saved classifications" not in r.output
+    r = invoke(paths.root, "classify", "remove", "--cusip", "59515r401")
+    assert r.exit_code == 0 and "removed; " in r.output and "reclassified" in r.output
+    listed = invoke(paths.root, "classify", "list").output
+    assert "VANG 500 INDEX TRUST" in listed  # Unclassified again
+    assert "0 saved classifications" in invoke(paths.root, "classify", "saved").output
+    r = invoke(paths.root, "classify", "remove", "--cusip", "59515R401")
+    assert r.exit_code == 2 and "no saved classification" in r.output
+    assert invoke(paths.root, "classify", "remove").exit_code == 2
+
+
+def test_portfolio_sync_during_a_run_prints_the_busy_sentence(tmp_path, monkeypatch):
+    pace = Pace(hold_at=3)
+    monkeypatch.setattr(cli, "_make_ctx", pace_context(pace))
+    paths = seeded(tmp_path, WFR)
+    emb = EmbeddedEngine(
+        paths, pace_context(pace), port=int(os.environ["PORTFOLIO_ENGINE_PORT"])
+    ).start()
+    try:
+        EngineClient(emb.url).post("/sync")
+        assert pace.reached.wait(20)
+        threading.Timer(1.0, pace.release.set).start()  # let the run end so the command returns
+        r = invoke(paths.root, "sync")
+        assert "A run is in progress; waiting for it to finish." in r.output
+        assert "sync is" not in r.output and "a sync" not in r.output.lower()
+    finally:
+        pace.release.set()
+        emb.stop()
+
+
+def test_no_sentence_the_engine_writes_for_the_page_names_sync_or_processing():
+    """The three sentences, and every other string the engine module `job` exposes."""
+    from portfolio_xray.engine import job
+
+    for text in (job.FAIL_REASON, job.STOPPED_REASON, job.BUSY):
+        assert "sync" not in text.lower() and "processing" not in text.lower()
+        assert "Start importing" not in text and "Press " not in text  # no button is named
+    assert job.FAIL_REASON == "The run stopped because of an error. Start it again to try again."
+    assert job.BUSY == "A run is in progress. Try again when it finishes."

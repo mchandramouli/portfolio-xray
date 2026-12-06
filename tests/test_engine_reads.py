@@ -244,7 +244,7 @@ def test_account_dates_and_the_holdings_count_equal_the_database(sample):
     assert want and set(got) == {r["account_key"] for r in want}
     for r in want:
         assert got[r["account_key"]]["statement_date"] == r["statement_date"]
-        assert got[r["account_key"]]["imported_on"] == r["imported_at"][:10]
+        assert got[r["account_key"]]["imported_at"] == r["imported_at"]  # the full timestamp
     n = c.execute(
         "SELECT COUNT(*) FROM positions WHERE snapshot_id IN "
         "(SELECT snapshot_id FROM v_current_snapshots)"
