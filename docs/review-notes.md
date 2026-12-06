@@ -7,22 +7,22 @@ Handoff between review sessions. The reviewer reads this first, then updates it 
 - A reviewer model (Fable) checks the work against [design-v2.md](design-v2.md) and [build-spec.md](build-spec.md), verifies claims independently, and amends the docs. The reviewer does not write product code unless asked.
 - The user approves design changes before they are written.
 
-## Where things stand (updated 2026-12-04, end of session)
+## Where things stand (updated 2026-12-05, after the 3.36b review)
 Start here after a break. Check `git log` and the ticks in [tasks.md](tasks.md) before trusting this.
 
 | Item | State |
 |---|---|
-| Built and reviewed | Phases 0 to 3d and tasks 3.27 to 3.31 (800 tests). Phase 3e: 3.32, 3.33, 3.35 passed; 3.34 (Sectors tab) had its sums checked only; 3.36 passed except one fault. 845 tests at the end of 3.36 |
+| Built and reviewed | Phases 0 to 3d and tasks 3.27 to 3.31 (800 tests). Phase 3e: 3.32, 3.33, 3.35 passed; 3.34 (Sectors tab) had its sums checked only; 3.36 passed except one fault, fixed by 3.36b (`ada606f`, passed with three findings). 865 tests at the end of 3.36b |
 | What the app is now | One engine process owns the database and does all the work; the web app and the CLI call its local API; one container runs both; the data is a host folder. The page has five views under a top menu (Setup, Processing, Portfolio, App settings, Account settings); Portfolio has six tabs |
 | Published | The user squashed the early commits and pushed `main` to a remote on 2026-12-03. A local branch `backup` still holds the old history with the contact email: never push it |
 | Manual tests | Two passes by the user on the sample files (2026-12-03, 2026-12-04). Notes 1 to 19, the decisions on each and two reviewer spikes are in `portfolio-xray-recordings/clean-test-notes.md`, outside the repo on purpose |
-| With the builder | Task 3.36b (sorting must not drill), rewritten 2026-12-04: the page sorts the rows itself when a header is clicked. The prompt was given to the user. Two files are uncommitted from the builder's first, stopped attempt and are meant to stay so until the builder picks them up: `docs/deviations.md` and `tests/test_ui_clicks_browser.py` (its new tests fail on the page as it stands) |
-| Next for the reviewer | Review 3.36b at its review point (see "3.36b: the builder's stop and the decision" and the checklist below), then write the prompt for 3.37; review it; then 3.38. Finish the 3.34 review along the way |
+| With the builder | Nothing. The 3.37 prompt was given to the user on 2026-12-05; 3.37 now carries (h) and (i) from the 3.36b review |
+| Next for the reviewer | Review 3.37 at its review point; then the prompt for 3.38 and its review. Finish the 3.34 review along the way |
 | After that | The user's clean test with real statements (findings as structure and totals only, kept outside the repo), then alpha testers |
 | Then | Phase 4, not broken into tasks: targets and drift, account-type view, history, MCP source adapter |
 
 Waiting on the user:
-- Nothing. The user gives 3.36b to the builder and pastes the report.
+- Nothing blocks. The column menu stays as it is unless the user says otherwise (reviewer's recommendation after the spike below; the user has not yet answered).
 
 How the manual tests are run (user's way of working):
 - The user sends messages prefixed "note:". Each is appended as given to the notes file with the reviewer's questions, and nothing is acted on until the user says it is review time.
@@ -509,6 +509,28 @@ Not verified: the keychain message; the guide text; the tabs by eye beyond the s
 
 ## 3.36b: the builder's stop and the decision (2026-12-04)
 The builder found that cell plus column selection tells a header click from a cell click, but the table's own sorting is then off, and stopped as told. Reviewer spike on a scratch page: with that mode the page can sort the rows itself on a reported header click; nine actions in a row behaved (header clicks only sorted, row clicks picked the row shown, Value sorted as a number, a sidebar filter survived). The user chose this (2026-12-04). Task 3.36b was rewritten around it. To check at its review: the three tables by hand, the arrow, the Total row on Sectors, the sort resetting on a drill, and that the first click after load still works in the new mode.
+
+## Task 3.36b review (2026-12-05): passed, three findings
+Commit `ada606f`. Lint passes. Full suite, run by the reviewer: 864 passed, 1 failed (`test_a_header_click_on_classify_does_not_change_the_holding_and_sorting_reorders`); that test then passed 3 of 3 alone, so it is unsteady, cause not found.
+
+Checked by the reviewer in a browser (samples, no overrides; the drawn order read from the grid's hidden table, clicks sent by position):
+- Allocation: first click after a fresh load drilled 6 of 6 in three columns. Each header click left the level at "Asset class" with breadcrumb "All". Rows 1 to 3 under name, Value and Share in both directions drilled into the row shown. A new header starts A to Z for the name and largest first for a number. The arrow is on the clicked header only. A header click one level down sorts that level; after a breadcrumb the order is the default.
+- Under an institution filter ($1,164,341.83 of $10,982,628.03): the filter, the total and the rows are the same after a sort, Value sorts as a number, and a row click drills into the row shown.
+- Classify: all five headers sort and leave the holding in the form alone; rows 1, 3 and 5 under value, and a row under description descending, chose the row shown; a save from the sorted table classified that holding only (15 to 14) and the sort stayed.
+- Sectors: six sorts; "No sector" then Total were last under each, a click on Total did nothing, and a click on row 2 opened the sector shown. The sort stays after a visit to another tab.
+
+Findings:
+1. **The column menu.** Each header has Streamlit's own menu button at its right end. A click there opens a menu with its own sort, which the page does not know about. On Classify's narrow columns the button is a good part of the header (a click 150 px across the table, on "cusip", opened it). On Allocation its "Sort ascending" reordered the rows, drew a second arrow style and a row click still drilled into the row shown. Not checked: the menu's sort on Sectors (Total may leave the last row) and its pin and hide items.
+2. **Two Classify tests prove less than they say.** The header test clicks cusip and value at 0.16 and 0.55 of the width; in the reviewer's probe both clicks were lost 5 of 5 (0.16 opens the menu; 0.55 not explained), so "the holding did not change" holds without a sort. `test_classify_sort_by_value_then_first_row_shows_that_holding` wants the largest holding first, which is also the default order.
+3. **Sectors: a header click closes an open sector's holdings table.** The table redraws under a new key, so the chosen row is forgotten. Classify keeps its chosen holding.
+
+After the review (user, 2026-12-05: go with the reviewer's recommendations): findings 2 and 3 are 3.37 (h) and (i). Finding 1 got a reviewer spike on a scratch page (Streamlit 1.67.0):
+- No option turns the menu off: read in the bundled table code, the menu is on for every table that is not empty, and `st.dataframe` and the column settings have nothing for it.
+- A style rule that hides the menu (`stDataFrameColumnMenu`) hides it, but a click on the button then does nothing the user can see, and the page does not scroll with the wheel until the next click or Escape (the invisible menu is open and blocks it). The click after that works normally.
+- With the menu left alone, its sort moved the Total row to the top of a scratch table; header and row clicks kept working.
+- Reviewer's recommendation: leave the menu for alpha. Hiding it trades a visible, working menu for a dead click and a stuck page.
+
+Not verified: the unit tests in `tests/test_ui_sort.py` beyond their names; that Allocation's sort resets on a filter change (the builder says it does; the task asked only for a level change); the guide text beyond the one changed line; the tabs by eye beyond two screenshots. The 3.34 review is still unfinished.
 
 ## Tasks 3.36 to 3.38 review checklist
 Spike by the reviewer (2026-12-04, scratch page, Streamlit 1.67.0): cell selection gives a click on a row with no checkbox, keeps sorting, reports the original row position after a sort and keeps a sidebar filter; the first click of five reported nothing; a link column drew links that did nothing.
