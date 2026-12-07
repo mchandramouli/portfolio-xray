@@ -16,8 +16,8 @@ Start here after a break. Check `git log` and the ticks in [tasks.md](tasks.md) 
 | What the app is now | One engine process owns the database and does all the work; the web app and the CLI call its local API; one container runs both; the data is a host folder. The page has five views under a top menu (Setup, Processing, Portfolio, App settings, Account settings); Portfolio has six tabs |
 | Published | The user squashed the early commits and pushed `main` to a remote on 2026-12-03. A local branch `backup` still holds the old history with the contact email: never push it |
 | Manual tests | Two passes by the user on the sample files (2026-12-03, 2026-12-04). Notes 1 to 19, the decisions on each and two reviewer spikes are in `portfolio-xray-recordings/clean-test-notes.md`, outside the repo on purpose |
-| With the builder | Task 3.39 (one row per company; Sectors layout), written 2026-12-06 from the third manual test; the prompt was given to the user. 3.38b is committed (`654bfe6`, passed, 921 tests) |
-| Next for the reviewer | Review 3.39 at its review point (see "Task 3.39" below). The third manual test may bring more notes: append them to the notes file and wait for review time |
+| With the builder | Nothing. Tasks 3.39 and 3.39b are built and reviewed (2026-12-06), not committed |
+| Next for the reviewer | The third manual test may bring more notes: append them to the notes file and wait for review time. Open with the user: whether the 208 shared shown names (3.39 review, finding 3) go on the open items |
 | After that | The user's clean test with real statements (findings as structure and totals only, kept outside the repo), then alpha testers |
 | Then | Phase 4, not broken into tasks: targets and drift, account-type view, history, MCP source adapter |
 
@@ -545,6 +545,36 @@ Reviewer's choices, not confirmed by the user: the name shown is the spelling wi
 Reviewer's counts on the samples (no overrides): stock dollars $5,801,551 in 36,620 rows; 13,102 spellings for 8,004 identifiers; 4,044 identifiers have more than one spelling; 322 spellings are shared by more than one identifier; Technology is 1,252 rows by name and 680 by identifier. The stock rows with no identifier are $88,614 (1.5%), 765 rows, all fund tails named "Other (N names)".
 
 To check at the review: totals unchanged to the cent at every level; no identifier in two rows of one table; the NVIDIA line in Contributors against SQL; two identifiers with one spelling stay two rows; the Sectors layout by eye at a laptop-sized window; three sector clicks in a row if the scroll was kept; the tests that pinned the Total row were rewritten, not deleted.
+
+## Task 3.39 review (2026-12-06): one fault, the rest passed
+Suite and lint, run by the reviewer: 931 passed, ruff check and format clean. Probe on the samples, no overrides, Chromium at 1280x720: 18 of 19 checks.
+
+Passed, checked by the reviewer:
+- All 193 drill nodes above the holding level: the holding rows sum to the node to the cent, there is one row per identifier plus one per identifier-less name, and each identifier's row equals the sum of its exposure rows. The builder had checked this only at the Contributors level and in the sector tables.
+- Every sector's holdings equal its bar; no key twice. Technology is 680 holdings (680 identifiers, no identifier-less names), the reviewer's earlier figure.
+- NVIDIA: one identifier, four spellings, one Contributors row at the top level; its value is the sum of its rows; Method "lookthrough, reference"; Held through "10 holdings"; the name is the spelling with the most dollars; Top names shows the same name.
+- Sectors layout by eye at 1280x720: chart left, table right with Sector and Share, tops level, no Total row.
+- Scroll: five sector clicks in a row each put the title 60px from the top of the window. A filter change and a sort do not scroll.
+- Allocation drilled to the last level: no key text ("id:") on the page, the breadcrumb shows the name, no error block.
+
+Findings:
+1. **Fault: the page jumps to the holdings table on a redraw with no click.** After a sector is clicked, typing a name in "Save current filters as" and pressing Enter scrolled the page to the holdings table, 3 of 3. Cause (read from the code, consistent with the probe): the grid keeps its selected cell across reruns, so `clicked` is set on every later run until the table's key changes; a sort and a filter change the key, which is why the builder's test (a sort) passed. The review point says no redraw without a click scrolls. A fix: scroll only when the selection is new (remember the last one scrolled for), or redraw the table on a fresh key after the click with a one-run flag, as the sort does.
+2. **`components.v1.html` is deprecated in Streamlit 1.67** in favour of `st.iframe` (the listed removal date, 2026-06-01, has passed; it still works in the locked 1.67.0, and the container installs from the lock). Reviewer's spike outside the repo: `st.iframe` with the same script scrolled on 5 of 5 clicks and not on a rerun with no click. Not checked: the lowest Streamlit version that has `st.iframe` (pyproject says `>=1.35`).
+3. **For the user, not a fault: 208 shown names are each used by more than one identifier** (424 rows, $204,768, 1.9% of the portfolio), so two rows can still read the same. They are different securities of one company: share classes and a foreign listing next to its US one. Largest: Liberty Global Ltd. ($96,623 and $46,862, both in the top 25 of Communication Services) and Taiwan Semiconductor ($13,086 and $4,611). The top 25 Contributors at the top level has none. The builder's "322" is the count of raw spellings, not of shown names. Joining them needs a company identifier, which the engine does not have.
+
+Not verified: the scroll in a browser other than Chromium; the layout at a window narrower than 1280.
+
+## Task 3.39b review (2026-12-06): passed
+Suite and lint: the reviewer's run had not finished when this was written (the builder reports 932 passed, lint clean). Probe on the samples, Chromium at 1280x720: 10 of 10.
+
+- Five sector clicks in a row each scroll (title 43px from the top). Three clicks on the same sector each scroll.
+- No scroll on: a name typed in "Save current filters as" with Enter (3 of 3, and again after a repeat click), a tab switch and back, a sort, a filter change. The sector stays open through the typing, the tab switch and the sort.
+- No error block after every click and after a reload.
+- No `components` call is left in `src/`. The Streamlit floor is 1.56 in `pyproject.toml`; the lock's only change is that line, still 1.67.0.
+
+Read, not run by the reviewer: the builder's install test for the 1.56 floor.
+
+Not verified: the scroll in a browser other than Chromium; Streamlit versions between 1.56 and 1.67.0.
 
 ## Task 3.38b review (2026-12-06): passed
 Uncommitted at the review (head `10e8e97`, which is 3.38); committed since as `654bfe6`. Run by the reviewer: 921 passed, none failed or skipped; lint and format pass.
