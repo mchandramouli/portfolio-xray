@@ -117,7 +117,7 @@ def test_a_run_that_cannot_start_shows_its_reason(tmp_path):
             cfg.write_text("keep_processed: forever\n")  # now the settings file cannot be read
             page.get_by_role("button", name="Start importing", exact=True).click()
             # an unreadable settings file reads as "no contact", so the page returns to Setup
-            # (logged in deviations.md, 3.33); the engine's sentence is still shown there
+            # (a choice made in task 3.33); the engine's sentence is still shown there
             page.get_by_text("settings file could not be read").wait_for(timeout=40000)
             body = page.inner_text("body")
             assert "Traceback" not in body and "forever" not in body

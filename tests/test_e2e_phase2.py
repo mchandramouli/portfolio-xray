@@ -1,7 +1,7 @@
 """End to end, offline, on the sample statements that the recorded Phase 2 world covers.
 
 The full four-file run, with every fund's own filing, was recorded live once (about 82 minutes
-cold, 1,087 requests, 268 MB raw); its numbers are in the Phase 2 summary in spike-findings.md.
+cold, 1,087 requests, 268 MB raw); its numbers are in git at the tag `docs-before-cleanup`.
 That recording is not stored. This test runs the same pipeline on the recorded filings in
 `tests/fixtures`, so it covers Wells Fargo, Wealthfront and the Fidelity 401(k) with the example
 overrides.

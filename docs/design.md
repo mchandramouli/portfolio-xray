@@ -1,172 +1,319 @@
-# Portfolio X-Ray — Design
+# Portfolio X-Ray: design
+
+What the app does today. Companion documents:
+- [build-spec.md](build-spec.md): where it lives in code (layout, schema, API, config, CLI).
+- [user-guide.md](user-guide.md): how a person uses it.
+- [known-limits.md](known-limits.md): what is known to be wrong, missing or unverified.
+- [planned.md](planned.md): features not built yet. Nothing in it is built from until a task says so.
+
+The build history (task lists, review notes, deviations, spike findings, design v1 and v2) was removed on 2026-12-07. It is in git at the tag `docs-before-cleanup`.
 
 ## Goal
-Upload or pull holdings from all brokerage accounts and view the whole portfolio's allocation in an interactive drill-down, looking through funds to the underlying stocks and bonds.
+Import holdings from all brokerage accounts and show the whole portfolio's allocation in a drill-down, looking through funds to the stocks and bonds inside them.
 
-- Drill path: asset class → region → cap → style → sector → underlying security → source holding (fund/ETF/stock)
-- Concentration: biggest underlying names across all funds (e.g. total Apple exposure)
-- Free data sources only for v1. A paid service may come later.
+- Drill path: asset class → region → size → style → sector → holding → source holding.
+- Concentration: the biggest underlying names across all funds (total Apple exposure, for example).
+- Free data sources only.
+- **Distribution:** anyone can download it and run it locally as a container, pointed at the folder where they drop statements. Their data never leaves their machine. Nothing depends on one user's machine, paths, accounts or OS keychain.
+- **Growth path:** brokerages are added over time as plugins. Later the app becomes an interactive agent, so the pipeline stays deterministic and every user decision lives in a file or table an agent can read.
 
-## Scope (v1)
-| In | Out (for now) |
+## Scope
+| In | Out |
 |---|---|
-| Fidelity, Wealthscape, Wealthfront, generic CSV | Paid data APIs (EODHD, Morningstar) |
-| ETFs, mutual funds, bond funds, stocks, MMF (cash) | Private equity look-through: one "Private Equity" bucket |
-| Generic MCP source adapter | Trading or any write action |
-| Local only | Hosting, multiple users |
+| Fidelity, Wealthscape, Wealthfront, Wells Fargo Advisors, generic CSV | Paid data APIs |
+| ETFs, mutual funds, bond funds, stocks, money market funds (cash) | Private equity look-through: one "Private Equity" bucket |
+| Directly held bonds and CDs | Options, futures, crypto positions |
+| Import on request from an inbox folder | Trading or any write action at a brokerage |
+| Local only, as a container or a Python install | Hosting, multiple users |
+| Manual classification of what cannot be identified | A folder watcher |
+| Values as of the statement date, USD only | Live repricing, currency conversion |
 
 ## Architecture
 ```
-HoldingsSource plugins (CSV / MCP / API)
-        │  list[Position]
-        ▼
-Snapshot store (dated, per source)  ──►  Classifier  ──►  Look-through engine
-                                           │                  │
-                                 yfinance, overrides     SEC N-PORT, OpenFIGI
-                                           ▼                  ▼
-                              SQLite cache (securities, fund holdings)
-                                           │
-                                           ▼
-                     Exposure fact table → Streamlit + Plotly UI
+Browser ──► Web app (Streamlit; no database, no data folder)
+                 │  local HTTP API, JSON
+                 ▼
+            Engine (one process) ──► database, config, secrets, statement folders, lookups
+                 ▲
+            CLI commands
+```
+Inside the engine, one import run:
+```
+inbox file ─► broker plugin ─► Statement per account ─► snapshot (building)
+           ─► look-through (SEC filings, OpenFIGI) ─► classifier ─► exposure rows
+           ─► reconcile to the cent ─► snapshot visible ─► run report, backup
 ```
 
-## Ingestion (extensible)
+Why one engine process: the first design ran the import as a second process writing the same SQLite file. A folder shared from a Mac into Docker does not enforce file locks between processes; both got the lock and a run lost a file. A spike on 2026-12-01 showed that one process on such a folder is safe. So one process owns the data, and nothing relies on file locks.
 
-### Interface
-```python
-class HoldingsSource(Protocol):
-    id: str
-    kind: Literal["csv", "mcp", "api"]
-    def fetch(self) -> list[Position]: ...
-```
+Settled, do not reopen without a reason:
+- One container running both processes. Revisit when the agent is added; splitting needs no code change because the web app only knows the engine's address.
+- One database. Settings live in files; what the page saves to the database is data.
+- No database upgrades before beta: the schema file is edited in place, and an existing database is deleted and re-imported.
 
-### Canonical model
+## Ingestion
+
+### Model
 ```python
 @dataclass(frozen=True)
-class Position:
-    source_id: str          # "fidelity", "mcp:schwab"
-    account_id: str         # masked
-    account_type: str | None  # taxable / IRA / 401k
+class Statement:              # a full statement of one account
+    institution: str
+    source_id: str
+    account_id: str | None    # as given by the source; hashed on import, never stored
+    label_hint: str | None
+    account_type_hint: str | None
+    statement_date: date | None
+    positions: tuple[Position, ...]
+    cash_included: bool
+    stated_total: Decimal | None         # a total the file states for itself
+    incomplete_reasons: tuple[str, ...]
+
+@dataclass(frozen=True)
+class Position:               # one holding, as stated by the source
+    description: str
+    market_value: Decimal | None  # None only for a row with no usable value
     symbol: str | None
     cusip: str | None
-    description: str
+    isin: str | None
+    security_type: str | None # STOCK, ETF, MUTUAL_FUND, BOND, CD, MMF, CASH, PRIVATE_EQUITY, OTHER
     quantity: Decimal | None
-    market_value: Decimal
-    asset_hint: str | None  # "MMF", "PRIVATE_EQUITY", "BOND", ...
-    as_of: date
+    price: Decimal | None
+    currency: str             # default "USD"
+    cost_basis: Decimal | None
+    raw: dict[str, str]       # the original row, account number masked
+    flag: str | None          # no_value | non_ordinary | non_usd; set on import
 ```
+- A plugin returns one `Statement` per account. It never sees the salt, the database or the network.
+- An account type suggested by a file is a hint. The account is "Unknown type" until the user sets it. No type is guessed.
+- **Raw row:** every field of the original row is stored, so a snapshot can be re-read after a parser fix. The account number is masked and the account or plan name is left out, since it can name an employer.
 
-### CSV plugins
-- One file per broker, registered with `@register_source("<id>")`. Third-party plugins can also register through Python entry points.
-- `header_signature` lets the importer detect the broker automatically on upload.
-- A broker with a simple layout needs only `column_map`. Override `parse_row()` for quirks such as `SPAXX**` or text footers.
-- Every CSV plugin must pass a shared contract test suite: totals match, no rows dropped, MMF detected.
+### File plugins
+- One file per broker, registered with `@register_source("<id>")` or a Python entry point. A new broker is a plugin file, a scrubbed sample and the shared contract tests, with no change to the core.
+- A plugin reads a CSV or an Excel workbook. Detection uses the header, title lines and, for workbooks, the sheet name. The file extension is not trusted.
+- A workbook may be laid out in sections, each with its own header and total row. The section name gives the security type.
+- Where a file states its own totals, the parsed positions are reconciled against them. A mismatch marks the snapshot incomplete.
+- Tax-lot exports (Wealthfront) are summed per symbol into positions. An export with no cash balance produces a snapshot flagged "cash not included".
+- Every plugin passes the contract tests: totals match, no rows dropped, money market funds detected.
+- What each broker's file looks like is in "Broker format notes" in the build spec.
 
-```python
-@register_source("wellsfargo")
-class WellsFargoCsv(CsvSource):
-    header_signature = {"Symbol", "Description", "Quantity", "Market Value"}
-    skip_footer_pattern = r"^Total|^Disclosure"
-    column_map = {"symbol": "Symbol", "market_value": "Market Value"}
-```
+## Accounts and snapshots
+- **Account identity:** institution plus a salted hash of the account number. The clear number is never stored; the label shows the last four digits.
+- **A snapshot is a full statement, never a delta.** A position missing from a newer snapshot is treated as sold. Nothing is added to an earlier snapshot.
+- **No transactions.** The app can show that a holding changed between two snapshots, not why.
+- **Grain:** one snapshot per account per statement date. A second import for the same account and date replaces the first.
+- **Statement date:** from the file contents, then the filename. With neither, the file's modified date is used and the run report says so. `--as-of` overrides it.
+- **Current view:** for each open account, the snapshot with the latest statement date, not the latest import.
+- **Visible only when complete:** a snapshot is written as `building` and becomes `active`, `incomplete` or `held` only when every position has exposure rows that reconcile. A stopped run leaves only `building` snapshots, which are discarded at the next start.
+- **Partial uploads:** a file covering one account replaces only that account.
+- **Incomplete-export guard:** if an account's position count or total value drops by more than `drop_guard_pct` (default 25) against its previous snapshot, the new one is held until the user confirms or discards it. Discarding lets the same file be imported again.
+- **History:** exposure rows are stored with each snapshot as computed at import. `portfolio rebuild` recomputes them, using for each snapshot the fund filing nearest its statement date.
+- **Dedup:** files are tracked by content hash; importing the same file again does nothing.
 
-### MCP sources (config only)
-- Built on the official Python `mcp` client SDK, over stdio or HTTP.
-- Read-only: the config may only name holdings/positions tools.
-- Credentials are kept in the macOS Keychain via `keyring`, never in config files.
-- `portfolio sources test <id>` connects and prints a preview of the mapped positions.
-
-```yaml
-sources:
-  - id: schwab
-    kind: mcp
-    transport: stdio
-    command: ["npx", "schwab-mcp"]
-    tool: get_positions
-    mapping:
-      symbol: $.symbol
-      quantity: $.quantity
-      market_value: $.marketValue
-      account_id: $.accountNumber
-```
-
-### Broker MCP availability (Nov 2026)
-| Broker | Official MCP | Route |
-|---|---|---|
-| Fidelity / Wealthscape | No | CSV, or SnapTrade's read-only MCP |
-| Wealthfront | Not confirmed | CSV/manual, or aggregator |
-| Wells Fargo, Chase | Not confirmed | CSV, or aggregator |
-| Schwab, Robinhood, IBKR, Webull, Public, tastytrade, TradeStation, eToro | Yes | Direct MCP |
-| SnapTrade (aggregator) | Yes, read-only | One MCP for all linked brokers |
-
-### Snapshots
-- Each import writes a dated snapshot per source.
-- The portfolio view uses the latest snapshot from each source, so the same account can't be counted twice.
-- Keeping dated snapshots allows allocation history later.
-
-## Classification (free sources)
-| Holding | Source | Logic |
-|---|---|---|
-| ETF / mutual fund | yfinance `category` | Morningstar category → asset class, region, cap/style or bond type (lookup table) |
-| Fund sectors | yfinance `sector_weightings` | Split the fund's value by sector weight |
-| Allocation / target-date | yfinance `asset_classes` | Split stock / bond / cash, then by category |
-| Stock | yfinance `sector`, `country`, `marketCap` | Large > $10B, mid $2–10B, small < $2B. Style by P/B and P/E, blend by default |
-| Bond | N-PORT issuer type and country | Treasury / agency / muni / corporate, US or international |
-| MMF | Symbol or description match | Cash |
-| Private equity | Manual | "Private Equity" bucket |
-| Unmatched | `overrides.yaml` | Classified once by the user, kept from then on |
+| Situation | Rule |
+|---|---|
+| Account closed or moved to another brokerage | Marked closed in Account settings or by `portfolio accounts close`. It leaves the totals and keeps its history. It is not reopened, and a later statement for it is read but not imported |
+| File has no account number | Identity is institution plus a name the user gives once. The file waits in the inbox until it is named |
+| Same account seen through two institutions | Flagged when two institutions show the same account number or identical positions. The user marks one as the one that counts |
+| Prices move after the statement | Values are the broker's, as of the statement date. Nothing is repriced |
+| Old statement, or statement dates far apart | The engine computes warnings (`stale_account_days` 45, `mixed_dates_days` 14). The page does not show them; the user will come back to them if it becomes a problem |
 
 ## Look-through
 | Step | Source | Output |
 |---|---|---|
-| 1 | SEC EDGAR N-PORT-P (quarterly, ~60-day lag) | Every fund position with weight, asset type, issuer type, country |
-| 2 | Same, applied again | Funds that hold other funds resolved to the underlying securities |
-| 3 | OpenFIGI (CUSIP/ISIN → ticker) | One ID per security, matched across funds |
-| 4 | yfinance, SEC SIC codes as fallback | Sector, cap and region for each stock |
-| 5 | yfinance top 10 + fund category | Fallback where N-PORT doesn't cover the fund |
+| 1 | SEC `company_tickers_mf.json` | Fund ticker → CIK, series ID, class ID |
+| 2 | SEC filings list for the CIK | The fund's latest N-PORT-P filing, found by matching the series ID. Filings are listed per company, not per fund |
+| 3 | The N-PORT-P filing (quarterly, about 60 days late) | Every position: identifiers, value, asset category, issuer category, country, maturity, payoff profile |
+| 4 | The same, applied again, depth limit 3 | Rows that are registered funds are looked through using the child fund's own filing. A fund's cash sweep is Cash and is not looked through. A child that cannot be looked up stays a fund |
+| 5 | OpenFIGI, equity rows only | One ID per security across funds: the share-class FIGI. CUSIP first, then ISIN, preferring the US listing |
+| 6 | Debt rows | Not resolved one by one (a bond fund can hold over 16,000). Grouped by bond type, maturity bucket and region |
 
-- **Long tail:** look up the names making up ~95% of portfolio dollars. Group the rest as "Other (N names)", classified by the fund's category.
-- **Values:** current position value × the fund's weights from its last filing. The UI shows the filing date.
-- **Not in N-PORT:** CITs, non-US funds, private equity. These fall back to fund-level classification or manual entry.
-- **Caching:** SQLite. Security details refresh monthly, fund holdings quarterly. Requests are rate-limited.
+- **Weights:** rows with a derivative element, or a payoff that is not Long, are netted into one "Other/Derivatives" row per fund at reported value, which can be negative. Securities-lending collateral is excluded. Weight = row value ÷ (included values + the netted Other value), so weights sum to exactly 100%.
+- **Values:** position value × weight, allocated by largest remainder, so each position's rows sum to its market value to the cent.
+- **Long tail:** the names making up 95% of a fund's equity dollars are resolved. The rest are one "Other (N names)" row per fund, classified at fund level, with no security identifier.
+- **No filing:** grantor trusts (gold, crypto) go to Alternatives. A fund with no N-PORT filing is classified at fund level from its category. When SEC answers that a fund has no filing, that is remembered for `lookup_max_age_days`; a failed request is never remembered this way.
+- **Funds kept whole are never asked for:** alternatives, cash funds and holdings with a manual override.
+- **Child funds report on their own dates**, so each exposure row carries `data_as_of`.
+
+### Lookups: bundle, age, failure
+- **Bundle:** the app ships with lookups already done for about 70 funds and some six thousand stocks (collected 2026-11-30), so a first run fetches only what is new.
+- **Age:** one limit, `lookup_max_age_days`, default 90, for fund filings, the fund ticker list and security details. Funds publish quarterly, about 60 days late.
+- **Failed refresh:** the stored data is used, however old. Look-through never switches off because a refresh failed. The run says what could not be refreshed. An empty answer never replaces a stored filing.
+- **Giving up on a host:** after three failures in a row in one run, reset by any success. A missing SEC contact ends it at once.
+- **OpenFIGI key:** optional, the user's own, never shipped. Without one: 10 jobs per request, 25 requests a minute. With one: 100 and 250.
+- **Measured:** a first run of the four samples with nothing cached and no key took 82 minutes. With the bundle, on the real network (2026-12-03), about 3 seconds and one request.
+
+## Classification
+
+### Precedence
+Each exposure row records the `method` that produced it.
+
+| Order | Method | Used when |
+|---|---|---|
+| 1 | `manual` | An override gives classification rows |
+| 2 | `proxy` | An override maps the holding to a public fund that stands in for it |
+| 3 | `lookthrough` | The underlying security or bond group came from a fund filing |
+| 4 | `fund_level` | Fund category and weightings only |
+| 5 | `reference` | A directly held stock placed by the reference sets |
+| 6 | `heuristic` | Description parsing or market-cap fallback |
+| 7 | `unclassified` | Nothing above produced a result. Kept at full value under "Unclassified" |
+
+### By dimension
+| Dimension | Primary | Fallback |
+|---|---|---|
+| Asset class | N-PORT asset category; the broker's security type for direct holdings | Fund category |
+| Alternatives | Fund category (commodities, precious metals, digital assets, long-short, market neutral, managed futures, multistrategy) with an `alt_type` | Built-in symbol table for trusts with no category |
+| Region (stocks) | Once per security: member of the US reference set → US; then N-PORT country; then the provider's country | Fund category |
+| Region (bonds) | N-PORT issuer country | Fund category |
+| Developed / emerging | Static country list in the repo | |
+| Size | Membership in reference ETFs: IVV (large), IJH (mid), IJR (small) | Market-cap breakpoints taken from those sets |
+| Style | Membership in IVW/IVE, IJK/IJJ, IJT/IJS. In both = blend | Blend |
+| Sector | The data provider's 11 sectors | "Unknown", shown as "No sector" |
+| Bond type | N-PORT issuer and asset category (table below) | OpenFIGI market sector; description |
+| Bond maturity | Short under 3 years, intermediate 3 to 10, long over 10. Mortgage pools are "Mortgage" | Fund category |
+
+- Reference ETF holdings come through the same N-PORT pipeline, so size and style need no extra source.
+- **Why the US reference set:** the provider reports the headquarters country, which puts US-listed index members such as Chubb, Linde and Medtronic abroad.
+- **Fund level:** the fund's category is mapped through a lookup table and split by the provider's asset-class and sector weightings. A fund with no category, or a mixed-region one (target-date, allocation, world), is Unclassified until look-through or an override.
+- **Bond funds and cash:** the cash a bond fund reports holding counts as bonds. Treasury-bill and ultrashort funds are US Bonds, maturity Short. Only money market funds and bank sweeps are Cash. A stock slice under 1% in a bond fund is folded into bonds.
+- **Alternatives are not looked through.** Their filings are mostly derivatives and shorts. REITs are equity, sector Real Estate.
+
+| N-PORT issuer category | Asset category | Bond type |
+|---|---|---|
+| US Treasury | any | Treasury |
+| US agency or sponsored entity | mortgage-backed | Agency MBS |
+| US agency or sponsored entity | other debt | Agency |
+| Municipal | any | Muni |
+| Corporate | debt | Corporate |
+| Corporate | asset-backed, mortgage-backed, collateralized | Securitized |
+| Non-US sovereign | any | Foreign Government |
+| Directly held certificate of deposit | | CD |
+
+### Direct bonds, CDs and other holdings
+- Bonds and CDs are identified by CUSIP. OpenFIGI gives the market sector; the description gives issuer, coupon and maturity.
+- CDs are US Bonds, bond type "CD". `cd_short_as_cash` counts CDs maturing within a year as Cash.
+- Money market funds: a symbol list and description match → Cash.
+- Private equity: manual, or a name match on private-markets funds → "Private Equity".
+
+### Overrides and manual classification
+- **Why:** 401(k) plan funds and collective trusts have no ticker, file no N-PORT and are unknown to the provider. New ones keep arriving with new statements.
+- **Entry:** matches a holding by symbol, CUSIP or description, and gives either a proxy ticker (looked through as the proxy, at the holding's own value) or classification rows with weights.
+- **Status:** `confirmed` or `estimate`. Estimates are marked on exposure rows.
+- **Where:** `overrides.yaml` in the data folder, written by the Classify tab and readable by hand. An entry applies to every later import and every account. Saving reclassifies the current snapshots at once; removing one returns the holding to Unclassified.
+- `config/overrides.401k.example.yaml` maps nine plan funds from the Fidelity sample; six are estimates.
+
+### Market data provider
+```python
+class SecurityDataProvider(Protocol):
+    def security(self, ticker: str) -> SecurityInfo | None: ...
+    def fund(self, ticker: str) -> FundInfo | None: ...
+```
+yfinance is the one implementation. Another can replace it without touching the classifier.
 
 ## Exposure model
-A single fact table. Every view is a group-by or a filter on it.
+One fact table at underlying-security grain. Every view is a group-by or filter.
 
 | Column | Example |
 |---|---|
-| snapshot_id, source_id, account_id | |
-| source_holding | VOO |
-| underlying_id / name | AAPL / Apple Inc |
-| asset_class | US Equity, Intl Equity, US Bonds, Intl Bonds, Cash, Private Equity |
-| region, cap, style, sector | US, Large, Growth, Tech |
-| bond_type | Treasury, Muni, Corporate, Agency |
-| value_usd | 48000.00 |
-| data_as_of | 2026-09-30 |
+| snapshot, position, source_holding | VOO |
+| security_id, underlying_name | FIGI, Apple Inc. `security_id` is empty for fund-level rows, bond groups and tails |
+| asset_class | US Equity, Intl Equity, US Bonds, Intl Bonds, Cash, Alternatives, Private Equity, Other, Unclassified |
+| region, market_type | US; Developed, Emerging |
+| cap, style, sector | Large, Growth, Technology |
+| bond_type, maturity_bucket, alt_type | Treasury; Short; Precious Metals |
+| method, estimate | lookthrough; 0 |
+| value_cents | Negative for a fund's netted "Other/Derivatives" row |
+| data_as_of | The date of the filing the row came from |
 
-## UI (Streamlit + Plotly)
-- Sunburst or treemap drill-down along the path in Goal
-- Contributors table for the selected node: underlying security and the source holdings it comes from
-- Top-N underlying names across all funds
-- Overlap matrix between funds
-- Filters: account, account type, source
+Invariant: the rows of a position sum exactly to its market value. Checked after every build.
 
-## Stack
-Python, pandas, SQLite, yfinance, `mcp`, `keyring`, Streamlit, Plotly, pytest
+## What happens when something cannot be processed
+A file is rejected only when it cannot be read at all. An unknown security never rejects a file or drops a holding.
+
+| Case | Result |
+|---|---|
+| No plugin matches, or the file is unreadable | The file goes to `failed/`; nothing is imported from it |
+| A row has no usable market value | The rest is imported; the snapshot is marked incomplete |
+| A row is not an ordinary long holding (pending activity, margin debt, short, option) | Kept at its reported value, which may be negative, under "Other" |
+| A position is not in USD | Not converted, not in totals; the snapshot is marked incomplete |
+| The security cannot be classified | Kept at full value under "Unclassified" |
+| Some dimensions are unknown | Known ones are kept; the rest read "Unknown" |
+| A fund's underlying security cannot be resolved | Stays in that fund's "Other (N names)" row |
+
+"Unclassified" (not yet identified) is separate from "Other" (identified, outside the main asset classes).
+
+Where a file ends up:
+
+| Outcome | Folder |
+|---|---|
+| Imported, or imported with a snapshot held | `processed/` |
+| Needs an account name, or the run stopped first | stays in `inbox/` |
+| Not readable | `failed/` |
+
+## Engine
+| Item | Rule |
+|---|---|
+| Owner | The only process that opens the database, config, secrets and statement folders |
+| One at a time | Takes its port before it opens the database, so a second engine cannot start |
+| API | Local HTTP, JSON, money in integer cents. Never returns a clear account number, the SEC contact or an API key |
+| Reach | Listens on `127.0.0.1` only. Its port is never published |
+| Browser safety | Refuses a request without its client header or naming another host |
+| Import run | One background job. A second start returns the running one |
+| Reads during a run | Served at once. A snapshot being built is never visible |
+| Writes during a run | Wait their turn behind a lock in the process, then succeed |
+| Progress | In memory: per file a status, step and count; the slow step's estimate; the last activity lines. Text never holds an amount |
+| Stop | On a stop signal the run ends at the next position, is marked interrupted, and the snapshot being built is discarded |
+| Start | Marks any run still recorded as running as interrupted and deletes snapshots still being built. This is the only recovery |
+| Backup | After each finished run, a copy of the database in `backups/`; the last three are kept |
+| Purge | Empties everything about the user's holdings, deletes backups and reports, keeps lookups, config, secrets and statement files |
+| CLI | Calls the engine if one is running; otherwise acts as the engine for the length of the command |
+
+## Container
+| Item | Rule |
+|---|---|
+| Folders | Two host folders: statements (`inbox/`, `processed/`, `failed/`) and data (database, config, secrets, backups). The user can see and copy both |
+| Processes | One container running `portfolio start`: engine first, then the web app. A stop signal goes to the engine first; if either ends, the container stops |
+| Network | Only the web app's port is published, on the local machine |
+| Secrets | A container has no OS keychain. The salt and any key are in an owner-only file in the data folder. A desktop install uses the keychain when present |
+| Permissions | Data folder 0700; database, reports and logs 0600 |
+| Losing the salt | New files stop matching existing accounts. A backup of the data folder includes it |
+| Nothing runs by itself | Nothing is imported until the user presses the button or runs `portfolio sync` |
+
+## Web app
+Five views under a row of links: Setup, Import, Portfolio, App settings, Account settings.
+
+| View | What it does |
+|---|---|
+| Setup | Shown alone until an SEC contact is saved (a name and an email, stored as one value) |
+| Import | Lists the files waiting; "Start importing"; a progress bar per file and an activity box. Afterwards the bars and "What changed" fold away, and "Import status" lists what needs doing: held statements, accounts with no type, the Unclassified share, each with its button |
+| Portfolio | Filters at the left (account, account type, institution; each takes several values) and saved named filters. Tabs below |
+| App settings | SEC contact, optional OpenFIGI key, purge |
+| Account settings | Each account's name and type, the date its holdings are as of, when it was imported, mark as closed |
+
+| Portfolio tab | What it shows |
+|---|---|
+| Allocation | The drill: a treemap (a picture, not clickable), a table, a breadcrumb such as `All > US Equity > Large`. A row click goes deeper. A level where every row has one value is skipped, except the asset-class level. Contributors below: one row per holding with what it is held through and its methods |
+| Sectors | Stock dollars (US and Intl Equity), a bar per sector, a table of sector and share, "No sector" last. A row click lists that sector's holdings and scrolls to them |
+| Top names | The biggest single stocks across everything, with what is not shown, adding to the portfolio total |
+| Overlap | Dollars two funds hold in the same stocks |
+| Coverage | Dollars by method, with a total and a legend |
+| Classify | Unclassified holdings, the form, and the saved classifications |
+
+Rules for the page:
+- **One row per company:** rows are grouped by security identifier, not by name, because each fund spells a name its own way. The name shown is the spelling with the most dollars. Rows with no identifier keep their name.
+- **Tables that show the top rows** say so ("Top 25 of N") and give the amount not shown, so the parts add to the total.
+- **Sorting** is done by the page, by a click on a column header.
+- **Named filters** are saved in `filters.yaml` by account key and kept by a purge.
+- The web app makes no outside call of its own.
+
+## Data handling
+- `data/` is git-ignored and holds real financial data.
+- Account numbers are stored only as salted hashes plus a last-four label. Account and plan names from a file are not stored.
+- **Outbound calls carry only tickers, CUSIPs and ISINs**, to three places: sec.gov, api.openfigi.com and the data provider. Never account data or amounts.
+- **SEC contact:** SEC requires a contact in the User-Agent. It is read from the user's config, sent to SEC hosts only, and never written into code, fixtures, logs or commits. Every other service gets a generic client name.
+- **Processed files:** `keep_processed: none | 90d | all`, default `90d`. The database is the record once files are deleted.
+- The run report carries request counts per host, as counts only.
 
 ## Testing
-- Parser contract tests using fixture CSVs with fake values
-- Classifier tests: category → bucket mapping, cap thresholds
-- Look-through tests on sample N-PORT XML, including a fund that holds other funds
-- MCP adapter tests against a mock MCP server
-- Exposure totals reconcile with source totals to the cent
-
-## Phases
-1. **MVP:** CSV plugins, registry, snapshots, fund-level classification, sunburst
-2. **Look-through:** N-PORT, OpenFIGI, underlying roll-up, top names, overlap
-3. **Sources:** generic MCP adapter; try SnapTrade
-4. **Polish:** overrides UI, refresh, export, history
-
-## Open items
-- Sample CSV headers plus 2–3 fake rows for Fidelity, Wealthscape and Wealthfront
-- Wealthfront: direct indexing or ETFs only?
+- No live network in tests; every external call uses a recorded fixture. Fixtures hold fake account numbers and values.
+- Parser contract tests per broker; snapshot and account rule tests; N-PORT tests on recorded XML; identifier tests; classifier precedence; reconciliation to the cent; engine API reads and writes; a privacy test that no non-SEC request carries the contact.
+- Browser tests drive the real engine and web app as separate processes, on the four sample statements.

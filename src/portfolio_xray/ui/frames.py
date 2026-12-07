@@ -143,7 +143,7 @@ COLUMN_NAMES = LEVEL_LABELS  # one set of names, so the caption and the columns 
 
 # --- sorting (task 3.36b) --------------------------------------------------------------------
 # The three clickable tables are sorted here, not by the browser: in cell-selection mode a click
-# on the browser's own header also reports a row (deviations.md, 3.36b). A column spec maps each
+# on the browser's own header also reports a row. A column spec maps each
 # shown header to (source column, "text" | "number"). Sorting is on the source values, never on
 # the formatted text, so $9.00 sorts before $10.00.
 ARROWS = {True: " ▲", False: " ▼"}
