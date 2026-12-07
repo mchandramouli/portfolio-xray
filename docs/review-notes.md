@@ -565,7 +565,7 @@ Findings:
 Not verified: the scroll in a browser other than Chromium; the layout at a window narrower than 1280.
 
 ## Task 3.39b review (2026-12-06): passed
-Suite and lint: the reviewer's run had not finished when this was written (the builder reports 932 passed, lint clean). Probe on the samples, Chromium at 1280x720: 10 of 10.
+Suite and lint, run by the reviewer: 932 passed, ruff check and format clean. Probe on the samples, Chromium at 1280x720: 10 of 10.
 
 - Five sector clicks in a row each scroll (title 43px from the top). Three clicks on the same sector each scroll.
 - No scroll on: a name typed in "Save current filters as" with Enter (3 of 3, and again after a repeat click), a tab switch and back, a sort, a filter change. The sector stays open through the typing, the tab switch and the sort.
