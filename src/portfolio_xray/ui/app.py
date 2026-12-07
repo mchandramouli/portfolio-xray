@@ -175,8 +175,10 @@ def view_portfolio(client: EngineClient) -> None:
         st.session_state["filters"] = sig
         st.session_state["path"] = []
         st.session_state["nav"] += 1
-    df = fr.exposures_frame(
-        client.get("/exposures", account=sel_acc, account_type=sel_type, institution=sel_inst)
+    df = fr.with_holding(  # one holding per identifier; the shown name is worked out once here
+        fr.exposures_frame(
+            client.get("/exposures", account=sel_acc, account_type=sel_type, institution=sel_inst)
+        )
     )
 
     if df.empty:
@@ -288,17 +290,21 @@ def drill(df) -> None:
     if level is None:
         st.info("Last level reached: these are the source holdings.")
         st.dataframe(
-            sub[["source_holding", "underlying_name", "method", "value_cents"]], hide_index=True
+            sub[["source_holding", "holding_name", "method", "value_cents"]].rename(
+                columns={"holding_name": "underlying_name"}
+            ),
+            hide_index=True,
         )
         return
 
     kids = fr.level_children(df, path, level)
+    names = fr.holding_names(df)
     left, right = st.columns([3, 2])
     with left:
         plot = kids[kids["value_cents"] > 0]  # a treemap cannot draw negative areas
         if len(plot):
             st.plotly_chart(
-                fr.level_chart(plot, level),
+                fr.level_chart(plot, level, names),
                 width="stretch",
                 config=fr.CHART_CONFIG,
                 key=f"chart{st.session_state['nav']}",
@@ -313,11 +319,11 @@ def drill(df) -> None:
         sort = table_sort("alloc", sig)
         ordered = fr.sort_frame(kids, cols, sort)
         click = sortable_table(
-            "alloc", fr.drill_table(ordered, level, here), cols, sort, sig=sig,
+            "alloc", fr.drill_table(ordered, level, here, names), cols, sort, sig=sig,
             key=f"tbl{st.session_state['nav']}",
         )  # fmt: skip
         if click is not None:  # a click on a row: the row as shown, not as first listed
-            value = str(ordered.iloc[click[0]][level])
+            value = str(ordered.iloc[click[0]][level])  # a holding's key, not its shown name
             st.session_state["path"] = fr.drill_down(df, path, value)
             st.session_state["nav"] += 1
             st.rerun()
@@ -326,9 +332,9 @@ def drill(df) -> None:
     st.subheader(fr.contributors_title(count))
     top["Value"] = top["value_cents"].map(fr.fmt_money)
     st.dataframe(
-        top[["underlying_name", "source_holding", "method", "Value", "Share"]].rename(
-            columns={"underlying_name": "Holding", "source_holding": "Source holding",
-                     "method": "Method"}
+        top[["holding_name", "held_through", "methods", "Value", "Share"]].rename(
+            columns={"holding_name": "Holding", "held_through": "Held through",
+                     "methods": "Method"}
         ),
         hide_index=True, width="stretch",
     )  # fmt: skip
@@ -337,6 +343,23 @@ def drill(df) -> None:
             f"The other {count - len(top):,} rows add up to {fr.fmt_money(not_shown)}. "
             f"Shown plus not shown is {fr.fmt_money(here)}, the value of this level."
         )
+
+
+def scroll_to(heading: str) -> None:
+    """Scroll the holdings title into view. A one-pixel `st.iframe` holding one script; the
+    script holds the title text and nothing else of the user's. Drawn only on the run that
+    follows a sector click (see `sectors`)."""
+    import json
+
+    js = json.dumps(heading)
+    n = st.session_state.get("scroll_n", 0) + 1  # a new body each time, so a second click on the
+    st.session_state["scroll_n"] = n  # same sector is a changed element and runs the script
+    st.iframe(
+        f"<script>/*{n}*/const t=" + js + ";"
+        "for (const h of window.parent.document.querySelectorAll('h3'))"
+        "{if (h.textContent.trim()===t){h.scrollIntoView({block:'start'});break;}}</script>",
+        height=1,
+    )
 
 
 def sectors(df) -> None:
@@ -354,29 +377,45 @@ def sectors(df) -> None:
     c1, c2 = st.columns(2)
     c1.metric("Stock dollars", fr.fmt_money(stocks))
     c2.metric("Share of portfolio", fr.pct(stocks, total))
-    st.plotly_chart(
-        fr.sector_chart(fr.sector_totals(df)),
-        width="stretch",
-        config=fr.CHART_CONFIG,
-        key="sector_chart",
-    )
     sort = table_sort("sectors")
     table = fr.sector_table(df, sort)
-    click = sortable_table(
-        "sectors", table, fr.SECTOR_COLUMNS, sort, key=f"sector_table{st.session_state['nav']}",
-        height="content",
-    )  # fmt: skip
+    chart_col, table_col = st.columns([3, 2])
+    with chart_col:
+        st.plotly_chart(
+            fr.sector_chart(fr.sector_totals(df)),
+            width="stretch",
+            config=fr.CHART_CONFIG,
+            key="sector_chart",
+        )
+    pick = st.session_state.get("sector_pick_n", 0)  # a click redraws the table on a new key
+    with table_col:
+        click = sortable_table(
+            "sectors", table, fr.SECTOR_COLUMNS, sort, height="content",
+            key=f"sector_table{st.session_state['nav']}_{pick}",
+        )  # fmt: skip
     clicked = str(table.iloc[click[0]]["Sector"]) if click is not None else None
+    if clicked is not None:
+        # The grid keeps its selected cell across reruns, so `click` would be set on every later
+        # run (a name typed in the sidebar would scroll the page). Take the click once: open the
+        # sector, flag one scroll, and redraw the grid on a fresh key with nothing selected.
+        st.session_state["open_sector"] = clicked
+        st.session_state["scroll_once"] = True
+        st.session_state["sector_pick_n"] = pick + 1
+        st.rerun()
     sector = fr.kept_sector(st.session_state.get("open_sector"), clicked, df)
     st.session_state["open_sector"] = sector  # stays open under every sort until another is chosen
     if sector is None:
         return
+    st.caption(f"Holdings in {sector} are listed below.")
     top, count, not_shown = fr.sector_holdings(df, sector)
-    st.subheader(fr.sector_holdings_title(sector, count))
+    title = fr.sector_holdings_title(sector, count)
+    st.subheader(title)
+    if st.session_state.pop("scroll_once", False):  # the one run after a click
+        scroll_to(title)
     top["Value"] = top["value_cents"].map(fr.fmt_money)
     st.dataframe(
-        top[["underlying_name", "Value", "Share"]].rename(
-            columns={"underlying_name": f"Sector: {sector}"}
+        top[["holding_name", "Value", "Share"]].rename(
+            columns={"holding_name": f"Sector: {sector}"}
         ),
         hide_index=True, width="stretch",
     )  # fmt: skip

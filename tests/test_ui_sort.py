@@ -89,26 +89,26 @@ def test_pinned_rows_stay_last_under_every_sort():
         assert sorted(out["name"]) == sorted(src["name"])
 
 
-def test_the_sector_table_keeps_total_last_and_no_sector_last_among_sectors():
+def test_the_sector_table_has_no_total_row_and_keeps_no_sector_last():
     rows = [dict(DF.iloc[i]) for i in range(len(DF))]
     rows.append(dict(rows[0], sector="Unknown", underlying_name="Nameless", value_cents=5000))
     df = frame(rows)
     default = q.sector_table(df)
     assert q.sector_table(df, None).equals(default)  # the default order is what it was
+    assert list(default.columns) == ["Sector", "Share"]
     for sort in [(c, a) for c in q.SECTOR_COLUMNS for a in (True, False)]:
         t = q.sector_table(df, sort)
-        assert t["Sector"].iloc[-1] == "Total"
-        assert t["Sector"].iloc[-2] == q.NO_SECTOR
+        assert "Total" not in t["Sector"].tolist()
+        assert t["Sector"].iloc[-1] == q.NO_SECTOR
         assert sorted(t["Sector"]) == sorted(default["Sector"])  # same rows
-        assert t.iloc[-1].tolist() == default.iloc[-1].tolist()  # same Total row
-    by_name = q.sector_table(df, ("Sector", True))["Sector"].tolist()[:-2]
+    by_name = q.sector_table(df, ("Sector", True))["Sector"].tolist()[:-1]
     assert by_name == sorted(by_name, key=str.lower)
-    by_value = q.sector_table(df, ("Value", True))
+    by_share = q.sector_table(df, ("Share", True))
     cents = [
         int(df[df["asset_class"].isin(q.STOCK_CLASSES) & (df["sector"] == s)]["value_cents"].sum())
-        for s in by_value["Sector"].tolist()[:-2]
+        for s in by_share["Sector"].tolist()[:-1]
     ]
-    assert cents == sorted(cents)  # by the dollars, not by the text "$300.00" vs "$1,000.00"
+    assert cents == sorted(cents)  # by the dollars, not by the text "12.3%" vs "9.0%"
 
 
 def test_the_drill_table_follows_the_sorted_source_rows():

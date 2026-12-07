@@ -299,10 +299,13 @@ def sector_checks(st, **flt):
     if not stocks:
         assert t.empty and table.empty  # no stocks: the page says so and draws no chart
         return df, t, stocks
-    assert table.iloc[-1]["Value"] == money(stocks)  # the Total row is the stock dollars
+    assert list(table.columns) == ["Sector", "Share"]  # no Total row, no Value column
+    assert table["Sector"].tolist() == t["sector"].tolist()
+    shares = [float(x.rstrip("%")) for x in table["Share"]]
+    assert abs(sum(shares) - 100.0) <= 0.05 * len(shares)  # 100.0% within rounding
     if fr.NO_SECTOR in set(t["sector"]):
         assert t["sector"].iloc[-1] == fr.NO_SECTOR  # last, whatever its size
-        assert table["Sector"].iloc[-2] == fr.NO_SECTOR
+        assert table["Sector"].iloc[-1] == fr.NO_SECTOR
     return df, t, stocks
 
 

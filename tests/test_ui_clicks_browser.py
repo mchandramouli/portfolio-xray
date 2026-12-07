@@ -9,7 +9,7 @@ import time
 import pytest
 
 import test_ui_fixes_browser as fx
-from browser_helpers import open_portfolio
+from browser_helpers import no_error_block, open_portfolio
 from portfolio_xray.ui import frames as fr
 from test_ui_browser import SHELLS, playwright_sync
 from test_ui_fixes_browser import exposures, open_classify
@@ -196,7 +196,13 @@ def test_sectors_caption_is_above_the_chart_and_a_click_lists_the_sectors_holdin
         page.get_by_text(f"Top 25 of {count:,} holdings in {sector}", exact=True).wait_for(
             timeout=20000
         )
-        assert page.get_by_text(f"Sector: {sector}", exact=True).count() >= 1
+        page.get_by_text(f"Holdings in {sector} are listed below.", exact=True).wait_for(
+            timeout=20000
+        )
+        page.wait_for_function(
+            "t => [...document.querySelectorAll('th')].some(h => h.textContent === t)",
+            arg=f"Sector: {sector}", timeout=20000,
+        )  # fmt: skip
         body = page.inner_text("body")
         assert fr.fmt_money(not_shown) in body and fr.fmt_money(bar) in body
         assert page.get_by_text(f"Holdings in {sector}", exact=True).count() == 0
@@ -390,7 +396,7 @@ def test_a_header_click_on_sectors_opens_nothing_and_sorting_reorders(samples):
         page = b.new_page(viewport=VIEW)
         sector_view(page, samples)
         page.locator(".js-plotly-plot:visible").first.wait_for(timeout=30000)
-        for col in (0.1, 0.5, 0.9):
+        for col in (0.1, 0.78):
             click_header(page, 0, col)
             time.sleep(2.5)
             assert page.get_by_text(re.compile(r"holdings in |^Holdings in ")).count() == 0
@@ -515,21 +521,28 @@ def test_classify_sort_by_value_then_first_row_shows_that_holding(samples):
         b.close()
 
 
-def test_sectors_total_stays_last_under_every_sort_and_a_click_on_it_does_nothing(samples):
+def test_sectors_no_sector_stays_last_under_every_sort_and_there_is_no_total_row(samples):
     df = exposures(samples)
     t = fr.sector_totals(df)
     with playwright_sync.sync_playwright() as p:
         b = p.chromium.launch(executable_path=SHELLS[-1])
         page = b.new_page(viewport=VIEW)
         sector_view(page, samples)
-        last = len(t)  # body rows are the sectors, then Total
-        for col in (0.1, 0.1, 0.5, 0.5, 0.9, 0.9):
+        time.sleep(2)
+        assert header_row(page, 0)[:2] == ["Sector", "Share"]  # two columns
+        for col in (0.1, 0.1, 0.78, 0.78):
             click_header(page, 0, col)
             time.sleep(2)
-            assert fr.sector_table(df, ("Sector", True))["Sector"].iloc[-1] == "Total"
-            click_cell(page, 0, 0.3, last)
-            time.sleep(2.5)
-            assert page.get_by_text(re.compile(r"holdings in |^Holdings in ")).count() == 0
+            rows = (
+                page.locator("[data-testid='stDataFrame']:visible canvas")
+                .nth(0)
+                .evaluate(
+                    "e => [...e.querySelectorAll('tbody tr')]"
+                    ".map(r => r.querySelector('td').textContent.trim())"
+                )
+            )
+            assert "Total" not in rows and len(rows) == len(t), rows  # no Total row
+            assert rows[-1] == t["sector"].iloc[-1]  # No sector stays last
         b.close()
 
 
@@ -538,10 +551,10 @@ def sector_title(df, sector: str) -> str:
     return fr.sector_holdings_title(sector, count)
 
 
-SECTOR_HEADERS = [("Sector", 0.1), ("Value", 0.45), ("Share", 0.78)]
+SECTOR_HEADERS = [("Sector", 0.1), ("Share", 0.78)]
 
 
-def test_the_open_sector_survives_every_header_click_and_a_click_on_total(samples):
+def test_the_open_sector_survives_every_header_click(samples):
     df = exposures(samples)
     names = [x for x in fr.sector_totals(df)["sector"].tolist() if x != fr.NO_SECTOR]
     sector, other = "Technology", next(x for x in names if x != "Technology")
@@ -571,10 +584,6 @@ def test_the_open_sector_survives_every_header_click_and_a_click_on_total(sample
             .evaluate("e => e.innerText")
         )
         assert now == table_before  # the same holdings table
-        # a click on Total changes nothing
-        click_cell(page, 0, 0.1, len(fr.sector_totals(df)))
-        time.sleep(3)
-        assert page.get_by_text(title, exact=True).count() == 1
         # a click on another sector replaces it (the table is sorted by Share now: find the row)
         shown = header_row(page, 0)
         assert any(h.startswith("Share") for h in shown)
@@ -589,4 +598,213 @@ def test_the_open_sector_survives_every_header_click_and_a_click_on_total(sample
         click_cell(page, 0, 0.1, rows.index(other))
         page.get_by_text(sector_title(df, other), exact=True).wait_for(timeout=20000)
         assert page.get_by_text(title, exact=True).count() == 0
+        b.close()
+
+
+def test_three_sector_clicks_in_a_row_each_scroll_to_the_holdings_and_a_sort_does_not(samples):
+    df = exposures(samples)
+    t = fr.sector_totals(df)
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport={"width": 1400, "height": 700})
+        sector_view(page, samples)
+        main = page.locator("[data-testid=stMain]").first
+        for i in (0, 1, 2):
+            main.evaluate("e => e.scrollTo(0, 0)")
+            click_cell(page, 0, 0.1, i)
+            sector = t["sector"].iloc[i]
+            head = page.get_by_text(sector_title(df, sector), exact=True)
+            head.wait_for(timeout=20000)
+            page.wait_for_function(
+                "t => { const h = [...document.querySelectorAll('h3')]"
+                ".find(x => x.textContent.trim() === t); const r = h && h.getBoundingClientRect();"
+                " return r && r.top >= 0 && r.top < 200; }",
+                arg=sector_title(df, sector), timeout=10000,
+            )  # fmt: skip  # the title is in the window, near its top
+        canvas = page.locator("[data-testid='stDataFrame']:visible canvas").nth(0)
+        main.evaluate("e => e.scrollTo(0, 0)")
+        top = canvas.bounding_box()["y"]
+        main.evaluate("(e, y) => e.scrollTo(0, y)", top - 250)  # the table well inside the window
+        time.sleep(1)
+        box = canvas.bounding_box()
+        page.mouse.move(box["x"] + 40, box["y"] + 60)  # onto the grid first: a click on a grid
+        time.sleep(2.5)  # that was just drawn again is lost
+        before = main.evaluate("e => e.scrollTop")
+        page.mouse.click(box["x"] + box["width"] * 0.1, box["y"] + 17)  # a header click: a sort
+        page.wait_for_function(
+            "() => [...document.querySelectorAll('th')].some(h => h.textContent.includes('▲'))",
+            timeout=15000,
+        )  # the arrow is drawn: the grid sorted
+        time.sleep(2)
+        assert main.evaluate("e => e.scrollTop") == before
+        b.close()
+
+
+def test_one_company_is_one_row_and_identifiers_sharing_a_name_stay_apart_on_the_samples(samples):
+    from collections import defaultdict
+
+    df = fr.with_holding(exposures(samples))
+    stock = df[df["asset_class"].isin(fr.STOCK_CLASSES)]
+    by_name = defaultdict(set)
+    for sid, name in zip(stock["security_id"], stock["underlying_name"], strict=True):
+        if fr.clean_text(sid):
+            by_name[fr.clean_text(name)].add(sid)
+    pairs = {n: ids for n, ids in by_name.items() if len(ids) > 1}
+    print(f"SHARED-SPELLINGS {len(pairs)}")
+    for name, ids in pairs.items():  # two identifiers with one spelling are two holdings
+        keys = {fr.holding_key(i, name) for i in ids}
+        assert len(keys) == len(ids), name
+    # every level of the drill: no identifier is in two rows of one table
+    sub = df[df["asset_class"] == "US Equity"]
+    path = fr.effective_path(sub, [])
+    top, count, not_shown = fr.contributors(sub)
+    assert int(top["value_cents"].sum()) + not_shown == int(sub["value_cents"].sum())
+    ident = stock[stock["security_id"].notna()]
+    assert ident.groupby("holding")["security_id"].nunique().max() == 1  # one identifier each
+    assert ident.groupby("security_id")["holding"].nunique().max() == 1  # one holding each
+    assert path is not None
+    # the Technology holdings: distinct identifiers plus names with none
+    tech = stock[stock["sector"] == "Technology"]
+    want = (
+        tech["security_id"].dropna().nunique()
+        + tech[tech["security_id"].isna()]["underlying_name"].nunique()
+    )
+    _, n, _ = fr.sector_holdings(df, "Technology")
+    assert n == want
+    # the portfolio's biggest company: its Contributors row equals the sum of its exposure rows
+    best = ident.groupby("security_id")["value_cents"].sum().idxmax()
+    rows = ident[ident["security_id"] == best]
+    allrows = df[df["asset_class"].isin(fr.STOCK_CLASSES)]
+    top_all, _, _ = fr.contributors(allrows)
+    mine = top_all[top_all["holding"] == fr.holding_key(best, "")]
+    assert len(mine) == 1 and int(mine["value_cents"].iloc[0]) == int(rows["value_cents"].sum())
+    order = {m: i for i, m in enumerate(fr.METHODS)}
+    want_methods = ", ".join(sorted(set(rows["method"]), key=lambda m: order[m]))
+    assert mine["methods"].iloc[0] == want_methods
+
+
+def test_the_contributors_table_has_the_new_columns_and_the_title_counts_holdings(samples):
+    df = fr.with_holding(exposures(samples))
+    _, count, _ = fr.contributors(fr.apply_path(df, fr.effective_path(df, [])))
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEW)
+        open_portfolio(page, samples.url)
+        page.get_by_text(fr.contributors_title(count), exact=True).wait_for(timeout=30000)
+        page.wait_for_function(
+            "() => [...document.querySelectorAll('th')]"
+            ".some(h => h.textContent === 'Held through')",
+            timeout=20000,
+        )
+        heads = page.evaluate("[...document.querySelectorAll('th')].map(h => h.textContent)")
+        assert ["Holding", "Held through", "Method", "Value", "Share"] == [
+            h for h in heads if h in ("Holding", "Held through", "Method", "Value", "Share")
+        ][-5:]
+        assert "Source holding" not in heads[-6:]
+        b.close()
+
+
+def title_in_window(page, title: str) -> bool:
+    return page.evaluate(
+        "t => { const h = [...document.querySelectorAll('h3')]"
+        ".find(x => x.textContent.trim() === t); const r = h && h.getBoundingClientRect();"
+        " return !!r && r.top >= 0 && r.top < 200; }",
+        title,
+    )
+
+
+def wait_title_in_window(page, title: str) -> None:
+    page.wait_for_function(
+        "t => { const h = [...document.querySelectorAll('h3')]"
+        ".find(x => x.textContent.trim() === t); const r = h && h.getBoundingClientRect();"
+        " return !!r && r.top >= 0 && r.top < 200; }",
+        arg=title, timeout=10000,
+    )  # fmt: skip
+
+
+def test_the_scroll_happens_once_per_click_and_no_redraw_without_a_click_scrolls(samples):
+    df = exposures(samples)
+    t = fr.sector_totals(df)
+    names = t["sector"].tolist()
+    a, b_ = names[0], names[1]
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport={"width": 1280, "height": 720})
+        sector_view(page, samples)
+        main = page.locator("[data-testid=stMain]").first
+
+        def click_sector(i: int) -> None:
+            main.evaluate("e => e.scrollTo(0, 0)")
+            click_cell(page, 0, 0.1, i)
+            wait_title_in_window(page, sector_title(df, names[i]))
+
+        click_sector(0)
+        title = sector_title(df, a)
+        # 1. a name typed in the sidebar, then Enter: the page stays where it is
+        main.evaluate("e => e.scrollTo(0, 0)")
+        field = page.get_by_label("Save current filters as")
+        field.fill("scroll probe")
+        field.press("Enter")
+        time.sleep(3)
+        assert main.evaluate("e => e.scrollTop") == 0, "typing in the sidebar scrolled the page"
+        # 2. another tab and back
+        page.get_by_role("tab", name="Allocation").click()
+        time.sleep(1.5)
+        main.evaluate("e => e.scrollTo(0, 0)")
+        page.get_by_role("tab", name="Sectors").click()
+        time.sleep(3)
+        assert main.evaluate("e => e.scrollTop") == 0, "a tab switch scrolled the page"
+        # 3. a sort, with the table well inside the window
+        canvas = page.locator("[data-testid='stDataFrame']:visible canvas").nth(0)
+        top = canvas.bounding_box()["y"] + main.evaluate("e => e.scrollTop")
+        main.evaluate("(e, y) => e.scrollTo(0, y)", top - 250)
+        time.sleep(1)
+        box = canvas.bounding_box()
+        page.mouse.move(box["x"] + 40, box["y"] + 60)
+        time.sleep(2.5)
+        before = main.evaluate("e => e.scrollTop")
+        page.mouse.click(box["x"] + box["width"] * 0.1, box["y"] + 17)
+        page.wait_for_function(
+            "() => [...document.querySelectorAll('th')].some(h => h.textContent.includes('▲'))",
+            timeout=15000,
+        )
+        time.sleep(2.5)
+        assert main.evaluate("e => e.scrollTop") == before, "a sort scrolled the page"
+        assert page.get_by_text(title, exact=True).count() == 1  # the sector stayed open
+
+        # the sort changed the row order: find each sector's row as drawn
+        def row_of(name: str) -> int:
+            for _ in range(40):  # the grid is drawn again after a click: wait for its rows
+                rows = (
+                    page.locator("[data-testid='stDataFrame']:visible canvas")
+                    .nth(0)
+                    .evaluate(
+                        "e => [...e.querySelectorAll('tbody tr')]"
+                        ".map(r => r.querySelector('td').textContent.trim())"
+                    )
+                )
+                if name in rows:
+                    return rows.index(name)
+                time.sleep(0.25)
+            raise AssertionError((name, rows))
+
+        # 4. a click on the sector that is open scrolls again; so does a click on another
+        for step, name in enumerate((a, b_, a, a, b_)):
+            main.evaluate("e => e.scrollTo(0, 0)")
+            row = row_of(name)
+            grid = page.locator("[data-testid='stDataFrame']:visible canvas").nth(0)
+            grid.scroll_into_view_if_needed()
+            at = grid.bounding_box()
+            page.mouse.move(at["x"] + 40, at["y"] + 60)  # onto the new grid first
+            time.sleep(0.8)
+            click_cell(page, 0, 0.1, row)
+            try:
+                wait_title_in_window(page, sector_title(df, name))
+            except Exception as e:  # say which click it was
+                raise AssertionError(
+                    f"no scroll after click {step} on {name!r}: row {row}, "
+                    f"scrollTop {main.evaluate('e => e.scrollTop')}, "
+                    f"title shown {page.get_by_text(sector_title(df, name), exact=True).count()}"
+                ) from e
+        no_error_block(page)
         b.close()
