@@ -178,9 +178,36 @@ def test_find_by_label_or_prefix(acc):
         acc.find("zzz")
 
 
-def test_rename(acc):
+def test_rename_sets_the_friendly_name_and_never_the_label(acc):
+    r = acc.resolve(stmt())
+    label = acc.repo.get_account(r.account_key)["label"]
+    acc.rename(r.account_key, "Dad's 401k")
+    row = acc.repo.get_account(r.account_key)
+    assert (row["label"], row["friendly_name"], row["shown_name"]) == (
+        label,
+        "Dad's 401k",
+        "Dad's 401k",
+    )
+    acc.rename(r.account_key, " ")  # was: an error. An empty name clears the friendly name
+    row = acc.repo.get_account(r.account_key)
+    assert (row["label"], row["friendly_name"], row["shown_name"]) == (label, None, label)
+
+
+def test_find_matches_the_label_or_the_friendly_name(acc):
     r = acc.resolve(stmt())
     acc.rename(r.account_key, "Dad's 401k")
-    assert acc.repo.get_account(r.account_key)["label"] == "Dad's 401k"
-    with pytest.raises(ValueError):
-        acc.rename(r.account_key, " ")
+    assert acc.find("…4567") == r.account_key  # the label
+    assert acc.find("Dad's 401k") == r.account_key  # the friendly name, exactly
+    assert acc.find("dad") == r.account_key  # a fragment of it
+    o = acc.resolve(stmt(acct="Z7654321"))
+    acc.rename(o.account_key, "Dad's IRA")
+    with pytest.raises(LookupError):
+        acc.find("dad")  # two matches
+
+
+def test_a_second_statement_for_a_renamed_account_keeps_the_name(acc):
+    r = acc.resolve(stmt())
+    acc.rename(r.account_key, "Dad's 401k")
+    again = acc.resolve(stmt(d=date(2026, 12, 29)))
+    assert again.account_key == r.account_key and not again.created
+    assert acc.repo.get_account(r.account_key)["friendly_name"] == "Dad's 401k"

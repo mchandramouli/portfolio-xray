@@ -374,11 +374,11 @@ class Repo:
     # --- accounts ----------------------------------------------------------------
     def get_account(self, account_key: str) -> sqlite3.Row | None:
         return self.conn.execute(
-            "SELECT * FROM accounts WHERE account_key = ?", (account_key,)
+            "SELECT * FROM v_accounts WHERE account_key = ?", (account_key,)
         ).fetchone()
 
     def list_accounts(self) -> list[sqlite3.Row]:
-        return self.conn.execute("SELECT * FROM accounts ORDER BY institution, label").fetchall()
+        return self.conn.execute("SELECT * FROM v_accounts ORDER BY institution, label").fetchall()
 
     def insert_account(
         self,
@@ -399,6 +399,7 @@ class Repo:
     def update_account(self, account_key: str, **fields: object) -> None:
         allowed = {
             "label",
+            "friendly_name",
             "account_type",
             "authoritative_source",
             "status",
@@ -477,10 +478,11 @@ class Repo:
     def latest_statement_dates(self) -> list[sqlite3.Row]:
         """Per open account: its latest active/incomplete statement date."""
         return self.conn.execute(
-            "SELECT a.account_key, a.label, a.institution, MAX(s.statement_date) AS statement_date "
-            "FROM accounts a JOIN snapshots s ON s.account_key = a.account_key "
+            "SELECT a.account_key, a.label, a.shown_name, a.institution, "
+            "MAX(s.statement_date) AS statement_date "
+            "FROM v_accounts a JOIN snapshots s ON s.account_key = a.account_key "
             "WHERE a.status = 'open' AND s.status IN ('active', 'incomplete') "
-            "GROUP BY a.account_key ORDER BY a.label"
+            "GROUP BY a.account_key ORDER BY a.shown_name"
         ).fetchall()
 
     def position_fingerprint(self, account_key: str) -> list[tuple[str, int]] | None:

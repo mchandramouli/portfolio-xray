@@ -97,7 +97,7 @@ class Position:               # one holding, as stated by the source
 - What each broker's file looks like is in "Broker format notes" in the build spec.
 
 ## Accounts and snapshots
-- **Account identity:** institution plus a salted hash of the account number. The clear number is never stored; the label shows the last four digits.
+- **Account identity:** institution plus a salted hash of the account number. The clear number is never stored; the label shows the last four digits. The label is set at import and never changes. The user may give an account a **friendly name**; every place that shows an account shows the friendly name when there is one, else the label. That rule is one engine view, `v_accounts.shown_name`; the page asks for names and never makes the choice. A re-import keeps the friendly name.
 - **A snapshot is a full statement, never a delta.** A position missing from a newer snapshot is treated as sold. Nothing is added to an earlier snapshot.
 - **No transactions.** The app can show that a holding changed between two snapshots, not why.
 - **Grain:** one snapshot per account per statement date. A second import for the same account and date replaces the first.
@@ -287,7 +287,7 @@ Five views under a row of links: Setup, Import, Portfolio, App settings, Account
 | Import | Lists the files waiting; "Start importing"; a progress bar per file and an activity box. Afterwards the bars and "What changed" fold away, and "Import status" lists what needs doing: held statements, accounts with no type, the Unclassified share, each with its button |
 | Portfolio | Filters at the left (account, account type, institution; each takes several values) and saved named filters. Tabs below |
 | App settings | SEC contact, optional OpenFIGI key, purge |
-| Account settings | Each account's name and type, the date its holdings are as of, when it was imported, mark as closed |
+| Account settings | One row per open account: the label, the date its holdings are as of, when it was imported (display only), a friendly-name box, a type dropdown, Close account. No Save button |
 
 | Portfolio tab | What it shows |
 |---|---|
@@ -304,6 +304,7 @@ Rules for the page:
 - **Sorting** is done by the page, by a click on a column header.
 - **Named filters** are saved in `filters.yaml` by account key and kept by a purge.
 - **A click redraws its own tab:** Sectors and Classify are drawn as fragments (`st.fragment`); a click on a sector, a saved row or a header reruns that tab only, with no new fetch of the exposures. A save or remove on Classify, and any filter change, rerun the whole view, because they change the dollars on every tab. The exposures are never cached: each full run fetches them.
+- **Account settings saves as you go:** the friendly-name box saves on Enter or when it is left, and only if its value changed; the type dropdown saves when a type is picked and has no "none" entry once a type is set. Each is an `on_change` callback making one call to the engine. A success leaves "Saved" in that row for the next draw only, and a CSS animation fades it out within about 3 seconds; a failure leaves "Not saved: …" in that row and draws the row's widgets again on new keys, so they show the stored value. Close account opens a modal (`dismissible=False`) with the sentence, OK and Cancel; OK is one call, and a failure is shown in the modal.
 - **The Classify form is a modal:** the tab is the two tables. A click on an Unclassified row opens `st.dialog(width="large", dismissible=False)` titled with the holding's name and holding the whole form (proxy ticker or the rows editor, status) with Save and Cancel; a click on a saved row opens the same modal with the entry loaded and Remove too. There is no form or Holding dropdown on the page, and no tick box: Remove in the modal is the confirmation. Both tables are redrawn on a new key after a click, so the same row can be clicked again after Cancel. Cancel sends nothing.
 - **The page says it is working:** Save and Remove replace the form in the modal with "Saving…" or "Removing…", then with the engine's answer ("Classified: …", "… is still Unclassified: …", "Removed …", "Not saved: …", "Not removed: …"), and OK closes it. The outcome is kept in session state so one press makes one engine call, and is dropped when the modal closes or the page is loaded again. What was entered is kept in session state too: after a failure OK draws the form again from it, on new widget keys. After OK on a success the whole view reruns (`finish_classify`) and the result is left once on the tab. Page scroll is kept: browser scroll anchoring is off for the page, and a small script puts the page back where it was when OK is pressed, because the full rerun is for a moment one window high. "Loading holdings…" is an `st.spinner`.
 - **Scroll:** after a sector click the page scrolls smoothly to the holdings title, once, after the table is drawn; a redraw with no click never scrolls.

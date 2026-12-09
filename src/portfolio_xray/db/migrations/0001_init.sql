@@ -1,7 +1,8 @@
 CREATE TABLE accounts (
   account_key        TEXT PRIMARY KEY,
   institution        TEXT NOT NULL,
-  label              TEXT NOT NULL,
+  label              TEXT NOT NULL,           -- set at import, never changes
+  friendly_name      TEXT,                    -- the user's own name; shown instead of the label
   account_type       TEXT,
   authoritative_source TEXT NOT NULL,
   status             TEXT NOT NULL DEFAULT 'open',
@@ -177,10 +178,14 @@ CREATE TABLE reference_sets (
   PRIMARY KEY (set_name, security_id)
 );
 
+-- The one place the friendly-name-else-label rule lives: every name shown comes from `shown_name`.
+CREATE VIEW v_accounts AS
+SELECT a.*, COALESCE(a.friendly_name, a.label) AS shown_name FROM accounts a;
+
 CREATE VIEW v_current_snapshots AS
-SELECT s.*, a.institution, a.account_type, a.label
+SELECT s.*, a.institution, a.account_type, a.label, a.friendly_name, a.shown_name
 FROM snapshots s
-JOIN accounts a ON a.account_key = s.account_key
+JOIN v_accounts a ON a.account_key = s.account_key
 WHERE a.status = 'open'
   AND s.status IN ('active', 'incomplete')
   AND s.statement_date = (
@@ -189,6 +194,7 @@ WHERE a.status = 'open'
   );
 
 CREATE VIEW v_current_exposures AS
-SELECT e.*, cs.account_key, cs.account_type, cs.institution, cs.statement_date, cs.label
+SELECT e.*, cs.account_key, cs.account_type, cs.institution, cs.statement_date, cs.label,
+       cs.friendly_name, cs.shown_name
 FROM exposures e
 JOIN v_current_snapshots cs ON cs.snapshot_id = e.snapshot_id;

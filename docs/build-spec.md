@@ -133,7 +133,8 @@ Accounts, statements and exposures:
 CREATE TABLE accounts (
   account_key        TEXT PRIMARY KEY,        -- hash(institution, account number or user-given name)
   institution        TEXT NOT NULL,
-  label              TEXT NOT NULL,           -- "Fidelity …1234"
+  label              TEXT NOT NULL,           -- "Fidelity …1234"; set at import, never changes
+  friendly_name      TEXT,                    -- the user's own name, NULL = none; shown in its place
   account_type       TEXT,                    -- NULL = "Unknown type"
   authoritative_source TEXT NOT NULL,
   status             TEXT NOT NULL DEFAULT 'open',   -- open | closed | ignored_duplicate
@@ -307,7 +308,7 @@ CREATE TABLE reference_sets (                 -- rebuilt when a reference ETF fi
 
 - **Snapshot being built:** `write_snapshot` inserts the snapshot as `building`. After `build_snapshot` reconciles, one transaction removes any snapshot it replaces (same account and date) and sets the final status: `active`, `incomplete` or `held`. Every query, view, the drop guard's "previous snapshot" and `portfolio rebuild` ignore `building`. Stale-run recovery deletes every `building` snapshot.
 - **Commits while importing:** during a run the importer commits after each position. This is safe only because the snapshot is `building`.
-- **Helper view:** `v_current_snapshots` gives the current snapshot per open account; `v_current_exposures` is built on it.
+- **Helper views:** `v_accounts` adds `shown_name` to each account (`COALESCE(friendly_name, label)`), the one place that rule lives; `v_current_snapshots` gives the current snapshot per open account, with `label`, `friendly_name` and `shown_name`; `v_current_exposures` is built on it.
 - **Review items follow their snapshot:** replacing or discarding a snapshot closes its open review items.
 - **Schema changes before beta:** edit `0001_init.sql` in place. There is one schema file and no upgrade path: after a schema change the database is deleted and the statements are re-imported. Upgrade migrations start at beta, when other people have databases worth keeping. The runner already applies numbered files in order, so nothing needs building until then.
 
@@ -448,13 +449,13 @@ Local HTTP, JSON. Default address `127.0.0.1:8502`; `PORTFOLIO_ENGINE_URL` tells
 | `GET /state` | `{contact_set, openfigi_key_set, counts{accounts, current_snapshots, current_positions, open_review_items}, inbox, recovered}` |
 | `GET /inbox` | The files waiting: `[{name, size_bytes, source_id}]`. `name` has long digit runs masked; no path |
 | `GET /exposures?account=&account_type=&institution=` | `{columns, rows}` of current exposure rows. Each filter may repeat. A missing dimension reads `Unknown`, a missing account type `Unknown type` |
-| `GET /filters` | `[{account_key, label, institution, account_type}]` for the sidebar |
-| `GET /coverage/accounts` | One row per current account: label, institution, type, statement date, date source, status, cash included, value in cents |
+| `GET /filters` | `[{account_key, label, institution, account_type}]` for the sidebar. `label` is the shown name: the friendly name when set, else the label |
+| `GET /coverage/accounts` | One row per current account: shown name, institution, type, statement date, date source, status, cash included, value in cents |
 | `GET /coverage/lookthrough` | One row per look-through fund: oldest and newest filing date, value, tail and Other cents |
 | `GET /coverage/unclassified` | Why each Unclassified holding is: holding, reason, value, account label |
 | `GET /warnings` | Plain sentences (stale, mixed dates, incomplete, cash not included) |
 | `GET /review/counts` | `{by_kind, held_snapshots}` |
-| `GET /review/accounts` | Open accounts for naming and typing, with `statement_date` (the holdings' date) and `imported_at` (the full UTC timestamp the app read that statement; the page turns it into the user's own date); both null with no visible snapshot |
+| `GET /review/accounts` | Open accounts for naming and typing, with `label`, `friendly_name`, `shown_name`, `statement_date` (the holdings' date) and `imported_at` (the full UTC timestamp the app read that statement; the page turns it into the user's own date); both null with no visible snapshot. Ordered by `label` only (institution and last four), so a row does not move when it is typed or renamed; the page draws them in this order |
 | `GET /classifications` | Every entry of `overrides.yaml`: `{key, value, proxy, rows, status}` and the held holding it applies to now: `description` and `value_cents` (None and 0 when it applies to nothing held) |
 | `GET /saved-filters` | The named filters in file order: `{name, accounts, account_types, institutions}` |
 | `GET /review/files` | Files that need an account name, with the name given so far |
@@ -471,7 +472,7 @@ Bodies are JSON; unknown fields are refused (422). Errors are `{error: "a plain 
 | `POST /settings/contact` | `{contact}` | Saves the SEC contact to `config.yaml` (owner-only); look-through turns on from the next run. Returns `{contact_set: true}`, never the value |
 | `POST /settings/openfigi-key` | `{key}` | Saves the key in the secrets store. Returns `{openfigi_key_set, stored_in}`, never the key |
 | `DELETE /settings/openfigi-key` | | Removes it from the keychain and the file |
-| `POST /accounts/{account_key}/name` | `{name}` | Renames an account |
+| `POST /accounts/{account_key}/name` | `{name}` | Sets the friendly name (spaces squeezed). An empty name clears it. The label is never changed |
 | `POST /accounts/{account_key}/type` | `{account_type}` | Sets the type; closes its `unknown_account_type` item |
 | `POST /files/{file_hash}/name` | `{name}` | Records the name for a file with no account number; the next run imports it and closes its `unnamed_account` item |
 | `POST /snapshots/{snapshot_id}/confirm` | | Makes a held statement current |
@@ -489,7 +490,7 @@ Bodies are JSON; unknown fields are refused (422). Errors are `{error: "a plain 
 | `POST /review/items/{item_id}/resolve` | | Marks an item done. For a held statement this confirms the drop is real |
 | `POST /review/items/{item_id}/dismiss` | | For a held statement this discards it |
 | `POST /import` | `{path, as_of, account_name, force}` | Imports one statement by path (the command line's `import`); refused while a sync runs |
-| `GET /accounts` | | Every account with its status and latest statement (for the command line) |
+| `GET /accounts` | | Every account with `label`, `friendly_name`, `shown_name`, its status and latest statement (for the command line) |
 | `GET /review/list?status=` | | Review items of every kind (for the command line) |
 
 A write waits its turn behind the in-process write lock: during a run it waits for the file being imported to commit, then succeeds.
@@ -547,7 +548,7 @@ In the container the data folder and the statements folder are two host folders 
 | Command | Purpose |
 |---|---|
 | `portfolio import <files…> [--as-of DATE]` | Parse files, write snapshots, build exposures |
-| `portfolio accounts list \| name \| set-type \| close` | Manage accounts |
+| `portfolio accounts list \| name \| set-type \| close` | Manage accounts. `name` sets the friendly name (empty clears it); an account is found by key prefix, label or friendly name |
 | `portfolio review list \| resolve \| dismiss` | Work the review queue |
 | `portfolio ui` | Start the Streamlit app |
 | `portfolio classify list \| set \| saved \| remove` | List Unclassified holdings; save an override; list the saved ones with their held value; remove one and reclassify |

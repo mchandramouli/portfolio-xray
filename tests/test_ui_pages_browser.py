@@ -94,7 +94,9 @@ def test_menu_buttons_returning_user_and_a_run_that_survives_a_visit(tmp_path):
             accounts = st.client.get("/review/accounts")
             assert accounts and all(not a["account_type"] for a in accounts)
             set_types.click()
-            page.get_by_role("button", name="Save account").first.wait_for(timeout=20000)
+            page.get_by_role("button", name="Close account").first.wait_for(
+                timeout=20000
+            )  # was: Save account
             b.close()
         before = total(st)
         for a in st.client.get("/review/accounts"):  # type every account (through the engine)

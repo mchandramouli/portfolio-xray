@@ -90,13 +90,22 @@ def test_the_other_commands_use_the_running_engine_too(running):
     assert "Fidelity" in out and "Unknown type" in out
     assert invoke(paths.root, "accounts", "set-type", "…2345", "401k").exit_code == 0
     assert "401k" in invoke(paths.root, "accounts", "list").output
+    label_line = invoke(paths.root, "accounts", "list").output
+    assert invoke(paths.root, "accounts", "name", "…2345", "Kid savings").exit_code == 0
+    named = invoke(paths.root, "accounts", "list").output
+    assert "Kid savings" in named and "Kid savings" not in label_line  # shown by the friendly name
+    assert (
+        invoke(paths.root, "accounts", "set-type", "Kid sav", "IRA").exit_code == 0
+    )  # found by it
+    assert invoke(paths.root, "accounts", "name", "Kid savings", "").exit_code == 0  # clears it
+    assert invoke(paths.root, "accounts", "list").output.split("  ", 1)[1].startswith("Fidelity")
     assert "9 holding(s)" in invoke(paths.root, "classify", "list").output
     assert "backup written" in invoke(paths.root, "backup").output
     assert "rebuilt 1 snapshot," in invoke(paths.root, "rebuild").output
     assert invoke(paths.root, "review", "list").exit_code == 0
     assert (
-        emb.engine.db.reader().execute("SELECT account_type FROM accounts").fetchone()[0] == "401k"
-    )
+        emb.engine.db.reader().execute("SELECT account_type FROM accounts").fetchone()[0] == "IRA"
+    )  # the second set-type, found by the friendly name
 
 
 def test_an_import_by_path_goes_to_the_running_engine(running):

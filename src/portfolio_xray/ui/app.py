@@ -535,14 +535,34 @@ def rows_from_editor(frame) -> list[dict]:
     return out
 
 
+# After OK the page is put back where it was at the click. The full rerun is for a moment only a
+# window high, and the browser then drops the page to the top, so the script holds the position
+# for about two seconds. A wheel, touch move, scroll key or pointer press by the user after OK
+# moves the position it holds to where the user has scrolled to: it never pulls the user back, and
+# it still undoes a drop to the top that comes after the user's scroll.
 KEEP_SCROLL = (
     "<script>const d=window.parent.document;if(!window.parent.__keepScroll){"
-    "window.parent.__keepScroll=1;d.addEventListener('pointerdown',ev=>{"
+    "window.parent.__keepScroll=1;let at=null;"
+    "const mainEl=()=>d.querySelector('[data-testid=stMain]');"
+    # the page's scroll at the last press while no modal is open: opening the modal can shorten the
+    # page, and the browser then clamps the scroll before OK is pressed
+    "d.addEventListener('pointerdown',ev=>{const m=mainEl();"
+    "if(m&&!d.querySelector('[role=dialog]'))at=m.scrollTop;},true);"
+    "d.addEventListener('pointerdown',ev=>{"
     "const b=ev.target.closest&&ev.target.closest('[role=dialog] button');"
-    "const m=d.querySelector('[data-testid=stMain]');"
-    "if(!b||b.textContent.trim()!=='OK'||!m)return;const keep=m.scrollTop;let n=0;"
-    "const back=()=>{if(m.scrollHeight-m.clientHeight>=keep&&m.scrollTop!==keep)"
-    "{m.scrollTop=keep;}if(++n<80)setTimeout(back,25);};setTimeout(back,25);},true);}</script>"
+    "const m=mainEl();"
+    "if(!b||b.textContent.trim()!=='OK'||!m)return;"
+    "let top=at===null?m.scrollTop:at,last=-1e9,n=0;"
+    "const ends=['wheel','touchmove','keydown','pointerdown'];"
+    "const user=e=>{if(e.type==='pointerdown'&&b.contains(e.target))return;"
+    "if(e.type==='keydown'&&!['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' ']"
+    ".includes(e.key))return;last=performance.now();};"
+    "setTimeout(()=>ends.forEach(t=>d.addEventListener(t,user,true)),0);"
+    "const tick=()=>{const tall=m.scrollHeight-m.clientHeight>=top;"
+    "if(performance.now()-last<250){top=m.scrollTop;}"
+    "else if(tall&&m.scrollTop!==top){m.scrollTop=top;}"
+    "if(++n<80)setTimeout(tick,25);else ends.forEach(t=>d.removeEventListener(t,user,true));};"
+    "setTimeout(tick,25);},true);}</script>"
 )
 
 

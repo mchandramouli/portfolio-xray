@@ -191,15 +191,21 @@ def accounts_list(data_dir: Path = DataDir):
         typer.echo("no accounts")
     for r in rows:
         typer.echo(
-            f"{r['account_key'][:8]}  {r['label']:<28} {r['account_type'] or 'Unknown type':<13} "
+            f"{r['account_key'][:8]}  {r['shown_name']:<28} "
+            f"{r['account_type'] or 'Unknown type':<13} "
             f"{r['status']:<17} {r['latest_statement'] or '-'}"
         )
 
 
 def _find(rows: list[dict], text: str) -> str:
-    exact = [r for r in rows if text in (r["account_key"], r["label"])]
+    exact = [r for r in rows if text in (r["account_key"], r["label"], r["friendly_name"])]
+    low = text.lower()
     hits = exact or [
-        r for r in rows if r["account_key"].startswith(text) or text.lower() in r["label"].lower()
+        r
+        for r in rows
+        if r["account_key"].startswith(text)
+        or low in r["label"].lower()
+        or low in (r["friendly_name"] or "").lower()
     ]
     if len(hits) != 1:
         typer.echo(f"{text!r} matches {len(hits)} accounts", err=True)
@@ -209,10 +215,10 @@ def _find(rows: list[dict], text: str) -> str:
 
 @accounts_app.command("name")
 def accounts_name(account: str, name: str, data_dir: Path = DataDir):
-    """Give an account a display name."""
+    """Give an account a friendly name, shown in place of its label. An empty name clears it."""
     with _engine(data_dir) as client:
         client.post(f"/accounts/{_find(client.get('/accounts'), account)}/name", {"name": name})
-    typer.echo("renamed")
+    typer.echo("cleared" if not name.strip() else "renamed")
 
 
 @accounts_app.command("set-type")

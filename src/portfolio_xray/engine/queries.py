@@ -74,8 +74,9 @@ def exposures(conn: sqlite3.Connection, f: Filters | None = None) -> dict:
 def filter_options(conn: sqlite3.Connection) -> list[dict]:
     return _rows(
         conn.execute(
-            "SELECT account_key, label, institution, COALESCE(account_type, 'Unknown type') AS "
-            "account_type FROM v_current_snapshots ORDER BY label"
+            "SELECT account_key, shown_name AS label, institution, "
+            "COALESCE(account_type, 'Unknown type') AS account_type "
+            "FROM v_current_snapshots ORDER BY shown_name"
         )
     )
 
@@ -84,11 +85,12 @@ def filter_options(conn: sqlite3.Connection) -> list[dict]:
 def accounts_table(conn: sqlite3.Connection) -> list[dict]:
     return _rows(
         conn.execute(
-            "SELECT cs.label AS account, cs.institution, COALESCE(cs.account_type, 'Unknown type') "
-            "AS account_type, cs.statement_date, cs.date_source, cs.status, cs.cash_included, "
+            "SELECT cs.shown_name AS account, cs.institution, "
+            "COALESCE(cs.account_type, 'Unknown type') AS account_type, cs.statement_date, "
+            "cs.date_source, cs.status, cs.cash_included, "
             "(SELECT COALESCE(SUM(market_value_cents),0) FROM positions p "
             " WHERE p.snapshot_id = cs.snapshot_id) AS value_cents "
-            "FROM v_current_snapshots cs ORDER BY cs.label"
+            "FROM v_current_snapshots cs ORDER BY cs.shown_name"
         )
     )
 
@@ -98,7 +100,7 @@ def unclassified_reasons(conn: sqlite3.Connection) -> list[dict]:
     return _rows(
         conn.execute(
             "SELECT e.source_holding AS holding, e.note AS reason, SUM(e.value_cents) AS "
-            "value_cents, cs.label AS account FROM v_current_exposures e "
+            "value_cents, cs.shown_name AS account FROM v_current_exposures e "
             "JOIN v_current_snapshots cs ON cs.snapshot_id = e.snapshot_id "
             "WHERE e.method = 'unclassified' GROUP BY e.position_id ORDER BY value_cents DESC"
         )
@@ -216,13 +218,14 @@ def saved_classifications(conn: sqlite3.Connection, entries) -> list[dict]:
 def accounts_for_editing(conn: sqlite3.Connection) -> list[dict]:
     """Open accounts with the date their current holdings are as of and the moment the app read
     that statement, a full UTC timestamp (both None for an account with no visible snapshot).
-    The page turns the timestamp into the user's own date."""
+    The page turns the timestamp into the user's own date. Ordered by the fixed `label` only, so
+    a row never moves when its type or friendly name is set; the page draws them in this order."""
     return _rows(
         conn.execute(
-            "SELECT a.account_key, a.institution, a.label, a.account_type, "
-            "cs.statement_date, cs.imported_at "
-            "FROM accounts a LEFT JOIN v_current_snapshots cs ON cs.account_key = a.account_key "
-            "WHERE a.status = 'open' ORDER BY (a.account_type IS NOT NULL), a.label"
+            "SELECT a.account_key, a.institution, a.label, a.friendly_name, a.shown_name, "
+            "a.account_type, cs.statement_date, cs.imported_at "
+            "FROM v_accounts a LEFT JOIN v_current_snapshots cs ON cs.account_key = a.account_key "
+            "WHERE a.status = 'open' ORDER BY a.label"
         )
     )
 
@@ -239,8 +242,8 @@ def accounts_all(conn: sqlite3.Connection) -> list[dict]:
     }
     rows = _rows(
         conn.execute(
-            "SELECT account_key, institution, label, account_type, status FROM accounts "
-            "ORDER BY label"
+            "SELECT account_key, institution, label, friendly_name, shown_name, account_type, "
+            "status FROM v_accounts ORDER BY shown_name"
         )
     )
     for r in rows:

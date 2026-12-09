@@ -3,8 +3,6 @@ dates and "Mark as closed"), a statement for a closed account, the Classify head
 Sectors table keeping its open sector. Real engine and web app as separate processes; skipped
 when no Chromium is installed. Expected numbers are computed from the engine's own answers."""
 
-import time
-
 import pytest
 
 import test_ui_fixes_browser as fx
@@ -185,28 +183,24 @@ def test_account_settings_shows_both_dates_and_closing_removes_the_account_from_
             ).new_page()
             page.goto(st.url)
             link(page, "Account settings").click(timeout=40000)
-            page.get_by_role("button", name="Mark as closed").first.wait_for(timeout=30000)
-            body = page.inner_text("body")
+            page.get_by_role("button", name="Close account").first.wait_for(timeout=30000)
             for a in accounts:
                 r = want[a["account_key"]]
-                line = f"Holdings as of {r['statement_date']}. Imported {r['imported_at'][:10]}."
-                assert line in body
-            assert "A closed account leaves your totals. Its history is kept." in body
-            go = page.get_by_role("button", name="Mark as closed").first
-            assert go.is_disabled()  # the tick comes first
-            page.get_by_text(f"Yes, mark {victim['label']} as closed").click()
-            for _ in range(40):
-                if go.is_enabled():
-                    break
-                time.sleep(0.25)
-            assert go.is_enabled()
-            go.click()
+                row = page.locator(f".st-key-acct_row_{a['account_key'][:12]}").inner_text()
+                # was: one line "Holdings as of D. Imported D."; now two columns of a row (3.42)
+                assert r["statement_date"] in row and r["imported_at"][:10] in row
+            assert page.get_by_text("Yes, mark").count() == 0  # the tick box is gone
+            page.locator(f".st-key-acct_row_{victim['account_key'][:12]}").get_by_role(
+                "button", name="Close account"
+            ).click()
+            dialog = page.get_by_role("dialog")
+            assert (
+                "A closed account leaves your totals. Its history is kept." in dialog.inner_text()
+            )
+            dialog.get_by_role("button", name="OK", exact=True).click()
             page.get_by_text(f"{victim['label']} is closed.").wait_for(timeout=20000)
-            page.wait_for_function(
-                "l => ![...document.querySelectorAll('[data-testid=stForm]')]"
-                ".some(f => f.innerText.includes(l))",
-                arg=victim["label"],
-                timeout=20000,
+            page.locator(f".st-key-acct_row_{victim['account_key'][:12]}").wait_for(
+                state="detached", timeout=20000
             )  # it left the list
             b.close()
         assert total(st) == before - value  # falls by exactly that account's value
@@ -268,7 +262,8 @@ def test_the_imported_line_is_the_browsers_own_date(tmp_path):
                 page.goto(st.url)
                 link(page, "Account settings").click(timeout=40000)
                 want = str(moment.astimezone(ZoneInfo(zone)).date())
-                line = f"Holdings as of {acct['statement_date']}. Imported {want}."
-                page.get_by_text(line, exact=True).wait_for(timeout=30000)
+                row = page.locator(f".st-key-acct_row_{acct['account_key'][:12]}")
+                row.wait_for(timeout=30000)
+                assert want in row.inner_text() and acct["statement_date"] in row.inner_text()
                 assert "(UTC)" not in page.inner_text("body")
                 b.close()

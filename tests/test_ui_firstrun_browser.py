@@ -79,22 +79,17 @@ def test_first_run_to_a_confirmed_held_snapshot_without_the_command_line(tmp_pat
             set_types.wait_for(timeout=20000)
             assert "primary" in set_types.get_attribute("data-testid")
             set_types.click()
-            page.get_by_role("button", name="Save account").wait_for(timeout=20000)
-            for _ in range(4):  # the page may refresh once more: retry the form
-                box = page.get_by_role("combobox", name=re.compile("Type")).first
-                box.click()
-                box.fill("taxable")
-                box.press("Enter")
-                page.get_by_role("button", name="Save account").click()
-                saved = False
-                for _ in range(10):
-                    if st.client.get("/review/accounts")[0]["account_type"]:
-                        saved = True
-                        break
-                    time.sleep(0.5)
-                if saved:
+            # was: the Type box and a "Save account" button; now picking a type saves it (3.42)
+            page.get_by_role("button", name="Close account").first.wait_for(timeout=20000)
+            assert page.get_by_role("button", name="Save account").count() == 0
+            box = page.get_by_role("combobox", name=re.compile("Type")).first
+            box.click()
+            page.get_by_role("option", name="taxable", exact=True).click()
+            page.get_by_text("Saved", exact=True).first.wait_for(timeout=20000)
+            for _ in range(20):
+                if st.client.get("/review/accounts")[0]["account_type"]:
                     break
-            page.get_by_text("Saved.", exact=True).first.wait_for(timeout=20000)
+                time.sleep(0.5)
             assert st.client.get("/review/accounts")[0]["account_type"] == "taxable"
             page.get_by_role("link", name="Import").click()
 
