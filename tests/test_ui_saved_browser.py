@@ -8,11 +8,23 @@ import time
 import pytest
 
 import test_ui_fixes_browser as fx
-from browser_helpers import no_error_block, open_portfolio, press_ok
+from browser_helpers import (
+    click_grid_row,
+    grid_index,
+    no_error_block,
+    open_portfolio,
+    press_ok,
+)
 from portfolio_xray.ui import frames as fr
 from test_ui_browser import SHELLS, playwright_sync
 from test_ui_clicks_browser import VIEW
-from test_ui_fixes_browser import open_classify, pick_holding
+from test_ui_fixes_browser import (
+    fill_proxy,
+    modal_button,
+    open_classify,
+    open_holding,
+    proxy_box,
+)
 
 pytestmark = pytest.mark.skipif(not SHELLS, reason="no Chromium installed for Playwright")
 
@@ -20,45 +32,24 @@ samples = fx.samples
 NAME = "VANG 500 INDEX TRUST"
 
 
-def grid_index(page, first_header: str) -> int:
-    """Which visible grid (as the click helpers count them) has this first header. Each grid
-    has a second, empty canvas, so a position is found from the header row, not assumed."""
-    canvases = page.locator("[data-testid='stDataFrame']:visible canvas")
-    for i in range(canvases.count()):
-        heads = canvases.nth(i).evaluate(
-            "e => [...e.querySelectorAll('th')].map(t => t.textContent)"
-        )
-        if heads and heads[0].startswith(first_header):
-            return i
-    raise AssertionError(f"no grid starts with {first_header!r}")
+def click_saved_row(page, row: int = 0) -> float:
+    """Click the left part of a row of the Saved classifications grid (see `click_grid_row`)."""
+    return click_grid_row(page, "Holding", row)
 
 
-def click_saved_row(page, row: int = 0) -> None:
-    """Click the left part of a row of the Saved classifications grid. The grid's header and
-    rows are 35 px high; the click goes to the middle of the row, one pixel inside it."""
-    time.sleep(1.2)
-    n = grid_index(page, "Holding")
-    canvas = page.locator("[data-testid='stDataFrame']:visible canvas").nth(n)
-    canvas.scroll_into_view_if_needed()
-    time.sleep(0.5)
-    box = canvas.bounding_box()
-    x, y = box["x"] + 100, box["y"] + 54 + 35 * row
-    page.mouse.move(x, y)  # a click on a freshly drawn grid is lost unless the pointer is on it
-    time.sleep(0.6)
-    page.mouse.click(x, y)
-
-
-def save_voo(page) -> None:
-    pick_holding(page, NAME)
-    box = page.get_by_label("Public fund ticker to classify it as")
-    box.fill("VOO")
-    box.press("Enter")
-    page.get_by_role("button", name="Save", exact=True).click()
-    page.get_by_text(f"Classified: {NAME}.", exact=True).wait_for(timeout=40000)
+def save_voo(page, st) -> None:
+    open_holding(page, st, NAME)
+    fill_proxy(page, "VOO")
+    modal_button(page, "Save").click()
+    page.get_by_role("dialog").get_by_text(f"Classified: {NAME}.", exact=True).wait_for(
+        timeout=40000
+    )
     press_ok(page)
 
 
-def test_a_saved_classification_shows_under_the_form_loads_on_a_click_and_is_removed(samples):
+def test_a_saved_classification_shows_under_the_table_opens_on_a_click_and_is_removed(samples):
+    # was: "...shows under the form, loads on a click...": the form and its tick box are gone
+    # (3.41); a click opens the entry in the modal, whose Remove button is the confirmation.
     st = samples
     value = next(
         u["value_cents"] for u in st.client.get("/unclassified") if u["description"] == NAME
@@ -67,9 +58,8 @@ def test_a_saved_classification_shows_under_the_form_loads_on_a_click_and_is_rem
         b = p.chromium.launch(executable_path=SHELLS[-1])
         page = b.new_page(viewport=VIEW)
         open_classify(page, st)
-        page.get_by_role("heading", name="Saved classifications").wait_for(timeout=20000)
         assert page.get_by_text("Nothing is saved yet").count() == 1
-        save_voo(page)
+        save_voo(page, st)
         page.get_by_role("tab", name="Classify").click()
         page.get_by_role("heading", name="Saved classifications").wait_for(timeout=20000)
         (entry,) = st.client.get("/classifications")
@@ -79,8 +69,9 @@ def test_a_saved_classification_shows_under_the_form_loads_on_a_click_and_is_rem
             ".some(c => c.querySelector('th') && c.querySelector('th').textContent === 'Holding')",
             timeout=20000,
         )
-        n = grid_index(page, "Holding")
-        grid = page.locator("[data-testid='stDataFrame']:visible canvas").nth(n)
+        grid = page.locator("[data-testid='stDataFrame']:visible canvas").nth(
+            grid_index(page, "Holding")
+        )
         text = grid.evaluate("e => e.textContent")
         assert (
             NAME in text
@@ -88,35 +79,38 @@ def test_a_saved_classification_shows_under_the_form_loads_on_a_click_and_is_rem
             and "confirmed" in text
             and fr.fmt_money(value) in text
         )
-        assert page.get_by_role("button", name="Remove").count() == 0  # nothing loaded yet
-        # a click on the row loads it into the form
+        assert page.locator("[role=dialog]").count() == 0  # nothing open, no form on the page
+        assert page.get_by_role("button", name="Remove").count() == 0
+        # a click on the row opens its entry in the modal, with Remove beside Save and Cancel
         click_saved_row(page)
-        page.get_by_text(f"Changing the saved classification for {NAME}.").wait_for(timeout=20000)
-        assert page.get_by_label("Public fund ticker to classify it as").input_value() == "VOO"
+        page.get_by_role("dialog").get_by_role("heading", name=NAME, exact=True).wait_for(
+            timeout=20000
+        )
+        assert proxy_box(page).input_value() == "VOO"
+        assert modal_button(page, "Remove").is_enabled()  # no tick box
+        assert modal_button(page, "Save").count() == 1 and modal_button(page, "Cancel").count() == 1
+        assert page.get_by_text("Yes, remove the saved classification").count() == 0
         # change it: the same entry is replaced, not added
-        box = page.get_by_label("Public fund ticker to classify it as")
-        box.fill("VTI")
-        box.press("Enter")
-        page.get_by_role("button", name="Save", exact=True).click()
-        page.get_by_text(f"Classified: {NAME}.", exact=True).wait_for(timeout=40000)
+        fill_proxy(page, "VTI")
+        modal_button(page, "Save").click()
+        page.get_by_role("dialog").get_by_text(f"Classified: {NAME}.", exact=True).wait_for(
+            timeout=40000
+        )
         press_ok(page)
         (entry,) = st.client.get("/classifications")
         assert entry["proxy"] == "VTI"
-        # load it again and remove it: the button needs the tick
+        # open it again and remove it
         page.get_by_role("tab", name="Classify").click()
         page.get_by_role("heading", name="Saved classifications").wait_for(timeout=20000)
         page.wait_for_timeout(1500)
         click_saved_row(page)
-        remove = page.get_by_role("button", name="Remove")
-        remove.wait_for(timeout=20000)
-        assert remove.is_disabled()
-        page.get_by_text(f"Yes, remove the saved classification for {NAME}").click()
-        for _ in range(40):
-            if remove.is_enabled():
-                break
-            time.sleep(0.25)
-        remove.click()
-        page.get_by_text(f"Removed the saved classification for {NAME}.").wait_for(timeout=40000)
+        page.get_by_role("dialog").get_by_role("heading", name=NAME, exact=True).wait_for(
+            timeout=20000
+        )
+        modal_button(page, "Remove").click()
+        page.get_by_role("dialog").get_by_text(
+            f"Removed the saved classification for {NAME}."
+        ).wait_for(timeout=40000)
         press_ok(page)
         b.close()
     assert st.client.get("/classifications") == []

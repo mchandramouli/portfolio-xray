@@ -10,8 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from browser_helpers import open_portfolio, press_ok, stack
+from browser_helpers import click_grid_row, open_portfolio, press_ok, stack
 from portfolio_xray.bundle import DEFAULT_PATH
+from portfolio_xray.ui import frames as fr
 from test_lookup_age import SAMPLES
 from test_ui_browser import SHELLS, playwright_sync
 
@@ -43,17 +44,39 @@ def unclassified(st) -> dict[str, int]:
     return {r["description"]: r["value_cents"] for r in st.client.get("/unclassified")}
 
 
-def pick_holding(page, description: str) -> None:
-    """Open the Holding dropdown and choose the entry for `description`."""
-    page.get_by_label("Holding").click()
-    page.get_by_role("option").first.wait_for(state="attached", timeout=10000)
-    page.get_by_role("option").filter(has_text=description).first.click(force=True)
-
-
 def open_classify(page, st):
     open_portfolio(page, st.url)
     page.get_by_role("tab", name="Classify").click()
-    page.get_by_text("Public fund ticker to classify it as").wait_for(timeout=40000)
+    page.get_by_role("heading", name="Saved classifications").wait_for(timeout=40000)
+    page.get_by_text("Click a row to classify that holding.").wait_for(timeout=40000)
+
+
+def open_holding(page, st, description: str) -> float:
+    """Click the row of the Unclassified table for `description`; the modal for it opens (its
+    title is the description). Returns the page's scrollTop at the click."""
+    names = [fr.clean_text(r["description"]) for r in st.client.get("/unclassified")]
+    row = names.index(description)
+    assert row < 8, "the holding must be on screen without scrolling the table"
+    scroll = click_grid_row(page, "symbol", row)
+    page.get_by_role("dialog").get_by_role("heading", name=description, exact=True).wait_for(
+        timeout=20000
+    )
+    return scroll
+
+
+def proxy_box(page):
+    return page.get_by_role("dialog").get_by_label("Public fund ticker to classify it as")
+
+
+def fill_proxy(page, ticker: str) -> None:
+    """Type a ticker in the modal and commit it with Enter, as a person does."""
+    box = proxy_box(page)
+    box.fill(ticker)
+    box.press("Enter")
+
+
+def modal_button(page, name: str):
+    return page.get_by_role("dialog").get_by_role("button", name=name, exact=True)
 
 
 def test_a_holding_with_no_symbol_can_be_classified_from_the_page(samples):
@@ -65,12 +88,10 @@ def test_a_holding_with_no_symbol_can_be_classified_from_the_page(samples):
         page = b.new_page(viewport={"width": 1400, "height": 1200})
         open_classify(page, st)
         assert "nan" not in page.inner_text("body").lower().split("classify")[-1].split()
-        pick_holding(page, "VANG 500 INDEX TRUST")
-        box = page.get_by_label("Public fund ticker to classify it as")
-        box.fill("VOO")
-        box.press("Enter")
-        page.get_by_role("button", name="Save", exact=True).click()
-        page.get_by_text("Classified: VANG 500 INDEX TRUST.", exact=True).wait_for(
+        open_holding(page, st, "VANG 500 INDEX TRUST")
+        fill_proxy(page, "VOO")
+        modal_button(page, "Save").click()
+        page.get_by_role("dialog").get_by_text("Classified: VANG 500 INDEX TRUST.").wait_for(
             timeout=40000
         )  # saved by its CUSIP (no symbol)
         press_ok(page)
@@ -90,27 +111,31 @@ def canvas_click(page, testid_index: int, x: int, row: int) -> None:
     page.mouse.click(box["x"] + x, box["y"] + 35 + 35 * row + 17)
 
 
-def test_the_classify_screen_has_no_nan(samples):
+def test_the_classify_screen_and_its_modal_have_no_nan(samples):
+    # was: the Holding dropdown's options had no "nan". The dropdown is gone (3.41); the same
+    # check now covers the page, the tables behind the grids and the modal of a holding with no
+    # symbol and no CUSIP.
     st = samples
     held = st.client.get("/unclassified")
+    assert any(not r["symbol"] and not r["cusip"] for r in held) or any(
+        not r["symbol"] for r in held
+    )
     with playwright_sync.sync_playwright() as p:
         b = p.chromium.launch(executable_path=SHELLS[-1])
         page = b.new_page(viewport={"width": 1400, "height": 1200})
         open_classify(page, st)
-        page.get_by_label("Holding").click()
-        time.sleep(1)
-        page.get_by_role("option").first.wait_for(state="attached", timeout=10000)
-        options = [o.text_content() for o in page.get_by_role("option").all()]
-        assert len(options) == len(held) and not any("nan" in o.lower() for o in options)
-        page.keyboard.press("Escape")
-        assert "click a row" in page.inner_text("body").lower()
+        assert page.get_by_label("Holding").count() == 0  # no dropdown
+        grids = page.locator("[data-testid='stDataFrame']:visible canvas")
+        cells = " ".join(grids.nth(i).evaluate("e => e.textContent") for i in range(grids.count()))
+        assert "nan" not in cells.lower().split()
+        open_holding(page, st, "VANG 500 INDEX TRUST")
+        assert "nan" not in page.get_by_role("dialog").inner_text().lower().split()
+        modal_button(page, "Cancel").click()
         b.close()
 
 
 def exposures(st, **filters):
     import pandas as pd
-
-    from portfolio_xray.ui import frames as fr
 
     payload = st.client.get("/exposures", **filters)
     return fr.exposures_frame(payload) if payload["rows"] else pd.DataFrame()

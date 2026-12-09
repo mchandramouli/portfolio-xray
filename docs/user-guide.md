@@ -93,14 +93,16 @@ On the **Import** view you can also:
 Some holdings cannot be identified automatically: a 401(k) plan fund, a collective trust, a private fund. They show as **Unclassified** at their full value, so your totals always match your statements.
 
 To fix one, open **Portfolio** and its **Classify** tab:
-1. Pick the holding: click its row, or use the list.
+1. Click the holding's row in the Unclassified table. A window opens with the holding's name as its title.
 2. Either give a **proxy ticker**, a public fund that behaves like it (for a plan's "500 index" fund, `VOO`), or enter the **rows** yourself: asset class, region, and so on, with weights.
 3. Choose **confirmed** if you are sure, or **estimate** if it is a best guess. Estimates are shown as estimates.
-4. Save. A window opens at once and says "Saving…"; when the app has finished it shows the result in place of that line ("Classified: <the holding's name>.", that it is still Unclassified and why, or "Not saved: …"). The window stays until you press **OK**: Escape and a click outside do not close it. After a success your portfolio is reclassified, the choice is remembered for future statements, the result is also left once on the tab, nothing stays selected, and the form is empty again, so pressing Save a second time does nothing until you choose another holding and give it a ticker. After a failure the form keeps what you entered.
+4. Press **Save**. The window says "Saving…" and then shows the result in place of that line ("Classified: <the holding's name>.", that it is still Unclassified and why, or "Not saved: …"). It stays until you press **OK**: Escape and a click outside do not close it. After a success your portfolio is reclassified, the choice is remembered for future statements, and the result is also left once on the tab. After a failure OK brings the form back in the window with what you entered, so you can fix it and press Save again.
 
-While the app works it says so. Save and Remove open a window with "Saving…" or "Removing…" and then the result (see step 4 above); after a click on a saved row a short "Loading…" shows. Only the Classify tab redraws for a click on a row; a save or a remove redraws every tab, so the other tabs show the new dollars at once.
+**Cancel** closes the window and changes nothing. A click on the same row opens it again.
 
-**Saved classifications** are listed under the form: the holding, what it is classified as, its status and its value. Click a row to load it into the form (the line "Selected: <holding>." names it, with the tick box and **Remove** under it) and change it (saving replaces the entry; it never adds a second one for the same holding). To remove one, load it, tick the box and press **Remove**; a window says "Removing…" and then "Removed the saved classification for …", and stays until you press **OK**: the holding is Unclassified again at the same value, and your totals do not move. An entry for something you no longer hold is listed too and can be removed. The list stays when nothing is Unclassified. From the command line: `portfolio classify saved` and `portfolio classify remove --cusip ...` (or `--symbol`, `--description`).
+While the app works it says so: Save and Remove show "Saving…" or "Removing…" and then the result. Only the Classify tab redraws for a click on a row; a save or a remove redraws every tab, so the other tabs show the new dollars at once.
+
+**Saved classifications** are listed under the Unclassified table: the holding, what it is classified as, its status and its value. Click a row to open it in the same window, with its ticker or rows and its status. Change it and press **Save** (saving replaces the entry; it never adds a second one for the same holding), or press **Remove**: the window says "Removing…" and then "Removed the saved classification for …", and stays until you press **OK**. The holding is Unclassified again at the same value, and your totals do not move. An entry for something you no longer hold is listed too and can be removed. The list stays when nothing is Unclassified. From the command line: `portfolio classify saved` and `portfolio classify remove --cusip ...` (or `--symbol`, `--description`).
 
 ## Reading the portfolio
 Open **Portfolio** from the menu, or press **Go to Portfolio** on Import. The filters are at the left; the tabs below are:
@@ -112,7 +114,7 @@ Open **Portfolio** from the menu, or press **Go to Portfolio** on Import. The fi
 - **Top names**: your biggest single stocks across everything you own, funds included. Below the table, the top 25, the other single names, and everything that is not a single name (funds that could not be looked through, bond groups, cash, long-tail names) add up to your portfolio total.
 - **Overlap**: how much two of your funds hold the same stocks.
 - **Coverage**: one table of how each dollar of your portfolio was classified, with a Total equal to your portfolio, and under it a legend with one line for each method shown. After you classify a holding on the Classify tab, come back here to see the Unclassified share fall.
-- **Classify**: click a row (or use the list) to choose a holding, then give it a proxy ticker or your own rows. A holding with no symbol is chosen by its CUSIP, or by its description when it has neither.
+- **Classify**: click a row of the Unclassified table to open a window for that holding, then give it a proxy ticker or your own rows. A holding with no symbol is matched by its CUSIP, or by its description when it has neither. A click on a saved row opens that entry, with Remove.
 
 ## The optional OpenFIGI key
 Set it in **App settings**.
