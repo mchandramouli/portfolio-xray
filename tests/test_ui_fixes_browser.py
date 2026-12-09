@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from browser_helpers import open_portfolio, stack
+from browser_helpers import open_portfolio, press_ok, stack
 from portfolio_xray.bundle import DEFAULT_PATH
 from test_lookup_age import SAMPLES
 from test_ui_browser import SHELLS, playwright_sync
@@ -73,6 +73,7 @@ def test_a_holding_with_no_symbol_can_be_classified_from_the_page(samples):
         page.get_by_text("Classified: VANG 500 INDEX TRUST.", exact=True).wait_for(
             timeout=40000
         )  # saved by its CUSIP (no symbol)
+        press_ok(page)
         assert "Out of range" not in page.inner_text("body")
         b.close()
     assert "VANG 500 INDEX TRUST" not in unclassified(st)

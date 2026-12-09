@@ -8,6 +8,8 @@ again; nothing else in the page can fail that way.
 from __future__ import annotations
 
 import os
+import time
+from contextlib import contextmanager, nullcontext
 
 import pandas as pd
 import plotly.express as px
@@ -20,6 +22,19 @@ from portfolio_xray.ui.views import review, setup
 
 st.set_page_config(page_title="Portfolio X-Ray", layout="wide")
 RETRY_SECONDS = 3
+# Seconds added inside every "working" spinner. Zero in use; a test sets it so an action lasts
+# long enough to be seen (the spinner itself only appears after Streamlit's own half second).
+UI_DELAY = float(os.environ.get("PORTFOLIO_UI_DELAY") or 0)
+
+
+@contextmanager
+def working(text: str):
+    """Say what the page is doing while the block runs: `st.spinner` with a sentence, drawn where
+    the caller is drawing the result."""
+    with st.spinner(text):
+        if UI_DELAY:
+            time.sleep(UI_DELAY)
+        yield
 
 
 # Selection modes of the three clickable tables. A click on a column header is reported as a
@@ -35,11 +50,12 @@ def table_sort(name: str, sig=None):
     return saved[1] if saved and saved[0] == sig else None
 
 
-def sortable_table(name, display, columns, sort, *, sig=None, key="", height="auto"):
+def sortable_table(name, display, columns, sort, *, sig=None, key="", height="auto", scope="app"):
     """Draw `display` (already in sorted order, columns named as in `columns`) with an arrow on
     the sorted header. A header click sets the sort for `name` and reruns on a fresh widget, so
     the same header can be clicked again to reverse it. Returns the clicked row's position in
-    `display`, or None."""
+    `display`, or None. `scope` is what a header click reruns: "fragment" inside a tab drawn as
+    a fragment, "app" elsewhere."""
     n = st.session_state.get(f"sortn_{name}", 0)
     shown = display.rename(columns=fr.header_labels(columns, sort))
     event = st.dataframe(
@@ -50,7 +66,7 @@ def sortable_table(name, display, columns, sort, *, sig=None, key="", height="au
         if header := fr.header_column(col, columns):
             st.session_state[f"sort_{name}"] = (sig, fr.click_sort(sort, header, columns))
             st.session_state[f"sortn_{name}"] = n + 1
-            st.rerun()
+            st.rerun(scope=scope)
     cells = event.selection.cells if event else []
     return cells[0] if cells else None
 
@@ -346,23 +362,31 @@ def drill(df) -> None:
 
 
 def scroll_to(heading: str) -> None:
-    """Scroll the holdings title into view. A one-pixel `st.iframe` holding one script; the
-    script holds the title text and nothing else of the user's. Drawn only on the run that
-    follows a sector click (see `sectors`)."""
+    """Scroll the holdings title into view, smoothly, once the holdings table under it is drawn.
+    A one-pixel `st.iframe` holding one script; the script holds the title text and nothing else
+    of the user's. Drawn only on the run that follows a sector click (see `sectors`), after the
+    table, and the script waits (up to three seconds) for that table before it moves."""
     import json
 
     js = json.dumps(heading)
     n = st.session_state.get("scroll_n", 0) + 1  # a new body each time, so a second click on the
     st.session_state["scroll_n"] = n  # same sector is a changed element and runs the script
     st.iframe(
-        f"<script>/*{n}*/const t=" + js + ";"
-        "for (const h of window.parent.document.querySelectorAll('h3'))"
-        "{if (h.textContent.trim()===t){h.scrollIntoView({block:'start'});break;}}</script>",
+        f"<script>/*{n}*/const t={js};const d=window.parent.document;let tries=0;"
+        "const go=()=>{const h=[...d.querySelectorAll('h3')].find(x=>x.textContent.trim()===t);"
+        "const panel=h&&h.closest('[role=tabpanel]');"
+        "const table=h&&panel&&[...panel.querySelectorAll('[data-testid=stDataFrame]')]"
+        ".find(x=>h.compareDocumentPosition(x)&4);"
+        "if(table){h.scrollIntoView({block:'start',behavior:'smooth'});}"
+        "else if(++tries<60){setTimeout(go,50);}};go();</script>",
         height=1,
     )
 
 
+@st.fragment
 def sectors(df) -> None:
+    """The Sectors tab, drawn as a fragment: a click on it (a sector, a header) reruns this tab
+    only. `df` is the frame the last full run fetched; a filter change is a full run."""
     stocks, total = fr.stock_dollars(df), int(df["value_cents"].sum())
     st.subheader("Sectors")
     st.caption(
@@ -391,7 +415,7 @@ def sectors(df) -> None:
     with table_col:
         click = sortable_table(
             "sectors", table, fr.SECTOR_COLUMNS, sort, height="content",
-            key=f"sector_table{st.session_state['nav']}_{pick}",
+            key=f"sector_table{st.session_state['nav']}_{pick}", scope="fragment",
         )  # fmt: skip
     clicked = str(table.iloc[click[0]]["Sector"]) if click is not None else None
     if clicked is not None:
@@ -401,18 +425,17 @@ def sectors(df) -> None:
         st.session_state["open_sector"] = clicked
         st.session_state["scroll_once"] = True
         st.session_state["sector_pick_n"] = pick + 1
-        st.rerun()
+        st.rerun(scope="fragment")
     sector = fr.kept_sector(st.session_state.get("open_sector"), clicked, df)
     st.session_state["open_sector"] = sector  # stays open under every sort until another is chosen
     if sector is None:
         return
     st.caption(f"Holdings in {sector} are listed below.")
-    top, count, not_shown = fr.sector_holdings(df, sector)
-    title = fr.sector_holdings_title(sector, count)
+    with working("Loading holdings…"):
+        top, count, not_shown = fr.sector_holdings(df, sector)
+        title = fr.sector_holdings_title(sector, count)
+        top["Value"] = top["value_cents"].map(fr.fmt_money)
     st.subheader(title)
-    if st.session_state.pop("scroll_once", False):  # the one run after a click
-        scroll_to(title)
-    top["Value"] = top["value_cents"].map(fr.fmt_money)
     st.dataframe(
         top[["holding_name", "Value", "Share"]].rename(
             columns={"holding_name": f"Sector: {sector}"}
@@ -425,6 +448,8 @@ def sectors(df) -> None:
             f"Shown plus not shown is {fr.fmt_money(int(top['value_cents'].sum()) + not_shown)}, "
             f"the {sector} bar."
         )
+    if st.session_state.pop("scroll_once", False):  # the one run after a click, table drawn
+        scroll_to(title)
 
 
 def top_names(df) -> None:
@@ -510,16 +535,30 @@ def rows_from_editor(frame) -> list[dict]:
     return out
 
 
+@st.fragment
 def classify(client: EngineClient) -> None:
     """Classify Unclassified holdings, and change or remove the saved ones. Saving is a call to
     the engine, which writes the overrides file and reclassifies the current snapshots. Every
     widget key carries a counter that a save bumps, so after a save nothing is selected and the
     form is at its defaults. A click on a saved row loads it into the form (the holding is
-    fixed to that entry) and shows its Remove button."""
-    if msg := st.session_state.pop("classify_msg", None):
-        st.success(msg)
-    held = pd.DataFrame(client.get("/unclassified"))
-    saved = fr.saved_frame(client.get("/classifications"))
+    fixed to that entry) and shows its Remove button. Drawn as a fragment: a click on a saved
+    row, a sort and a choice in the form rerun this tab only; a save or a remove changes the
+    dollars on every tab, so it reruns the whole view (`finish_classify`).
+
+    Save and Remove work inside one modal (`action_dialog`): it opens at once with "Saving…" or
+    "Removing…", shows the engine's answer in place of that line, and closes on OK. After a
+    success the result is also left on the page once, under Save or, for a remove, under the
+    saved table, where `place` draws it."""
+    st.session_state.pop("cl_outcome", None)  # an outcome left by an earlier session is stale
+    # A remove brings the full form back above the saved table, so the page grows by about 290 px
+    # when the modal closes, and the browser's scroll anchoring moves the page by the same
+    # amount. The page must be where the user left it, so anchoring is off for the page.
+    st.html("<style>[data-testid=stMain]{overflow-anchor:none}</style>")
+    msg = st.session_state.pop("classify_msg", None)  # {"where", "text", "done"}
+    loading = working("Loading…") if st.session_state.pop("cl_loading", False) else nullcontext()
+    with loading:
+        held = pd.DataFrame(client.get("/unclassified"))
+        saved = fr.saved_frame(client.get("/classifications"))
     n = st.session_state.get("cl_n", 0)
     edit = st.session_state.get("cl_edit")  # (key, value) of the saved entry being changed
     target = None
@@ -531,13 +570,52 @@ def classify(client: EngineClient) -> None:
             target = hit.iloc[0]
     if held.empty and target is None:
         st.info("Nothing is Unclassified.")
+        place(msg, "save")  # no Save button is drawn: the result goes where the form was
     else:
-        classify_form(client, held, target, n)
-    saved_classifications(client, saved, target, n)
+        classify_form(client, held, target, n, msg)
+    saved_classifications(client, saved, target, n, msg)
+    place(msg, "save")  # never lost: a result nothing above placed goes at the end
+    place(msg, "remove")
 
 
-def finish_classify(message: str, n: int) -> None:
-    st.session_state["classify_msg"] = message
+@st.dialog("Classify", dismissible=False)
+def action_dialog(client, kind: str, call, success_text, n: int) -> None:
+    """The modal for a save (`kind` "save") or a remove ("remove"). It reruns its own body on
+    every click inside it, so the engine is called only while `cl_outcome` is not yet set, and
+    the outcome stays in session state until OK. `call()` makes the one engine call and returns
+    what `success_text(result)` needs; an engine error is the outcome of a failure.
+    After OK on a success the whole view reruns as `finish_classify` does; after a failure the
+    modal closes and the form is as it was."""
+    out = st.session_state.get("cl_outcome")
+    slot = st.empty()  # the line, then the result in its place in one step: no moment with neither
+    if out is None:
+        slot.info("Saving…" if kind == "save" else "Removing…")
+        what = "Not saved" if kind == "save" else "Not removed"
+        try:
+            out = {"ok": True, "text": success_text(call())}
+        except EngineError as e:
+            out = {"ok": False, "text": f"{what}: {e}"}
+        except EngineUnreachable:
+            out = {"ok": False, "text": f"{what}: the engine is not answering."}
+        st.session_state["cl_outcome"] = out
+    (slot.success if out["ok"] else slot.error)(out["text"])
+    if st.button("OK", key="cl_ok", type="primary"):
+        st.session_state.pop("cl_outcome", None)
+        if out["ok"]:
+            finish_classify(out["text"], n, kind)  # reruns the whole view
+        st.rerun()
+
+
+def place(msg, where: str, slot=None) -> None:
+    """Draw the message of the last save or remove if it belongs to `where` and has not been
+    drawn yet: into `slot` (the placeholder under a button) or, with none, here."""
+    if msg and msg["where"] == where and not msg["done"]:
+        (slot if slot is not None else st).success(msg["text"])
+        msg["done"] = True
+
+
+def finish_classify(message: str, n: int, where: str) -> None:
+    st.session_state["classify_msg"] = {"where": where, "text": message, "done": False}
     st.session_state["cl_n"] = n + 1
     st.session_state.pop("cl_edit", None)
     st.session_state["path"] = []
@@ -545,7 +623,7 @@ def finish_classify(message: str, n: int) -> None:
     st.rerun()
 
 
-def classify_form(client, held, target, n: int) -> None:
+def classify_form(client, held, target, n: int, msg) -> None:
     k = {name: f"{name}{n}" for name in ("cl_table", "cl_pick", "cl_mode", "cl_status",
                                          "cl_proxy", "cl_rows", "cl_last")}  # fmt: skip
     names, pick = [], 0
@@ -554,7 +632,7 @@ def classify_form(client, held, target, n: int) -> None:
         if st.button("Cancel", key="cl_cancel"):
             st.session_state.pop("cl_edit", None)
             st.session_state["cl_n"] = n + 1
-            st.rerun()
+            st.rerun(scope="fragment")
     else:
         held = fr.held_frame(held)
         names = [fr.holding_label(r) for r in held.to_dict("records")]
@@ -563,7 +641,7 @@ def classify_form(client, held, target, n: int) -> None:
         ordered = fr.sort_frame(held, fr.CLASSIFY_COLUMNS, sort)  # keeps each row's own index
         click = sortable_table(
             "classify", ordered[["symbol", "cusip", "description", "value", "reason"]],
-            fr.CLASSIFY_COLUMNS, sort, key=k["cl_table"],
+            fr.CLASSIFY_COLUMNS, sort, key=k["cl_table"], scope="fragment",
         )  # fmt: skip
         if click is not None and st.session_state.get(k["cl_last"]) != click:
             st.session_state[k["cl_pick"]] = int(ordered.index[click[0]])  # the row as shown
@@ -601,7 +679,9 @@ def classify_form(client, held, target, n: int) -> None:
                 key=k["cl_rows"],
             )  # fmt: skip
         )
-    if st.button("Save", key="cl_save"):
+    pressed = st.button("Save", key="cl_save")
+    place(msg, "save")  # after a success: the result, once, under Save
+    if pressed:
         if mode == "Proxy ticker" and not proxy or mode == "Rows" and not rows:
             st.error("Enter a proxy ticker, or at least one row with an asset class.")
             return
@@ -613,23 +693,22 @@ def classify_form(client, held, target, n: int) -> None:
             # the engine decides how a holding is matched: symbol, else CUSIP, else description
             r = held.iloc[pick]
             body, name = fr.classify_body(r.to_dict(), proxy, rows, status), r["description"]
-        try:
-            res = client.post("/classify", body)
-        except EngineError as e:
-            st.error(f"Not saved: {e}")
-            return
-        except EngineUnreachable:
-            st.error("Not saved: the engine is not answering.")
-            return
-        finish_classify(fr.classify_message(name, res["still_unclassified"], res.get("reason")), n)
+        action_dialog(
+            client,
+            "save",
+            lambda: client.post("/classify", body),
+            lambda res: fr.classify_message(name, res["still_unclassified"], res.get("reason")),
+            n,
+        )
 
 
-def saved_classifications(client, saved, target, n: int) -> None:
+def saved_classifications(client, saved, target, n: int, msg) -> None:
     """The saved entries under the form: holding, classified as, status, value. A click on a
     row loads it into the form; Remove (with a tick) takes the loaded one out."""
     st.subheader("Saved classifications")
     if saved.empty:
         st.caption("Nothing is saved yet. A classification you save is listed here.")
+        place(msg, "remove")  # the last entry was removed: the result goes where Remove was
         return
     st.caption(
         "Click a row to load it into the form above and change it. A saved classification "
@@ -639,26 +718,30 @@ def saved_classifications(client, saved, target, n: int) -> None:
     ordered = fr.sort_frame(saved, fr.SAVED_COLUMNS, sort)
     click = sortable_table(
         "saved", fr.saved_table(ordered), fr.SAVED_COLUMNS, sort, key=f"cl_saved{n}",
+        scope="fragment",
     )  # fmt: skip
     if click is not None:
         row = ordered.iloc[click[0]]
         st.session_state["cl_edit"] = (row["key"], row["value"])
         st.session_state["cl_n"] = n + 1  # the form starts again from this entry
-        st.rerun()
+        st.session_state["cl_loading"] = True  # the next run says "Loading…" while it draws
+        st.rerun(scope="fragment")
     if target is None:
+        place(msg, "remove")  # Remove is not drawn after a remove: the result goes where it was
         return
+    st.markdown(f"Selected: {target['holding']}.")  # the grid cannot keep the row highlighted
     sure = st.checkbox(f"Yes, remove the saved classification for {target['holding']}",
                        key=f"cl_remove_ok{n}")  # fmt: skip
-    if st.button("Remove", key="cl_remove", disabled=not sure):
-        try:
-            client.delete("/classifications", key=target["key"], value=target["value"])
-        except EngineError as e:
-            st.error(f"Not removed: {e}")
-            return
-        except EngineUnreachable:
-            st.error("Not removed: the engine is not answering.")
-            return
-        finish_classify(f"Removed the saved classification for {target['holding']}.", n)
+    pressed = st.button("Remove", key="cl_remove", disabled=not sure)
+    if pressed:
+        gone = target["holding"]
+        action_dialog(
+            client,
+            "remove",
+            lambda: client.delete("/classifications", key=target["key"], value=target["value"]),
+            lambda _: f"Removed the saved classification for {gone}.",
+            n,
+        )
 
 
 main()

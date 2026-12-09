@@ -8,7 +8,7 @@ import time
 import pytest
 
 import test_ui_fixes_browser as fx
-from browser_helpers import no_error_block, open_portfolio
+from browser_helpers import no_error_block, open_portfolio, press_ok
 from portfolio_xray.ui import frames as fr
 from test_ui_browser import SHELLS, playwright_sync
 from test_ui_clicks_browser import VIEW
@@ -55,6 +55,7 @@ def save_voo(page) -> None:
     box.press("Enter")
     page.get_by_role("button", name="Save", exact=True).click()
     page.get_by_text(f"Classified: {NAME}.", exact=True).wait_for(timeout=40000)
+    press_ok(page)
 
 
 def test_a_saved_classification_shows_under_the_form_loads_on_a_click_and_is_removed(samples):
@@ -98,6 +99,7 @@ def test_a_saved_classification_shows_under_the_form_loads_on_a_click_and_is_rem
         box.press("Enter")
         page.get_by_role("button", name="Save", exact=True).click()
         page.get_by_text(f"Classified: {NAME}.", exact=True).wait_for(timeout=40000)
+        press_ok(page)
         (entry,) = st.client.get("/classifications")
         assert entry["proxy"] == "VTI"
         # load it again and remove it: the button needs the tick
@@ -115,6 +117,7 @@ def test_a_saved_classification_shows_under_the_form_loads_on_a_click_and_is_rem
             time.sleep(0.25)
         remove.click()
         page.get_by_text(f"Removed the saved classification for {NAME}.").wait_for(timeout=40000)
+        press_ok(page)
         b.close()
     assert st.client.get("/classifications") == []
     again = next(u for u in st.client.get("/unclassified") if u["description"] == NAME)

@@ -48,7 +48,7 @@ To look inside a fund, the app reads the fund's public holdings filings from the
 - Until you set it, funds are sorted from their category only, with no look-through. Everything else works.
 
 ### Dropping statements and Start importing
-1. Put your statement files in `statements/inbox`.
+1. Put your statement files in `statements/inbox`. How to download one from each brokerage is under "Supported brokerages" at the end of this guide.
 2. On the **Import** view, the page lists the files waiting: name, size, and which brokerage it recognised. Press **Refresh list** if you just added one.
 3. Press **Start importing**.
 
@@ -96,9 +96,11 @@ To fix one, open **Portfolio** and its **Classify** tab:
 1. Pick the holding: click its row, or use the list.
 2. Either give a **proxy ticker**, a public fund that behaves like it (for a plan's "500 index" fund, `VOO`), or enter the **rows** yourself: asset class, region, and so on, with weights.
 3. Choose **confirmed** if you are sure, or **estimate** if it is a best guess. Estimates are shown as estimates.
-4. Save. Your portfolio is reclassified at once, and the choice is remembered for future statements. The page says "Classified: <the holding's name>." (or that it is still Unclassified, and why), nothing stays selected, and the form is empty again, so pressing Save a second time does nothing until you choose another holding and give it a ticker.
+4. Save. A window opens at once and says "Saving…"; when the app has finished it shows the result in place of that line ("Classified: <the holding's name>.", that it is still Unclassified and why, or "Not saved: …"). The window stays until you press **OK**: Escape and a click outside do not close it. After a success your portfolio is reclassified, the choice is remembered for future statements, the result is also left once on the tab, nothing stays selected, and the form is empty again, so pressing Save a second time does nothing until you choose another holding and give it a ticker. After a failure the form keeps what you entered.
 
-**Saved classifications** are listed under the form: the holding, what it is classified as, its status and its value. Click a row to load it into the form and change it (saving replaces the entry; it never adds a second one for the same holding). To remove one, load it, tick the box and press **Remove**: the holding is Unclassified again at the same value, and your totals do not move. An entry for something you no longer hold is listed too and can be removed. The list stays when nothing is Unclassified. From the command line: `portfolio classify saved` and `portfolio classify remove --cusip ...` (or `--symbol`, `--description`).
+While the app works it says so. Save and Remove open a window with "Saving…" or "Removing…" and then the result (see step 4 above); after a click on a saved row a short "Loading…" shows. Only the Classify tab redraws for a click on a row; a save or a remove redraws every tab, so the other tabs show the new dollars at once.
+
+**Saved classifications** are listed under the form: the holding, what it is classified as, its status and its value. Click a row to load it into the form (the line "Selected: <holding>." names it, with the tick box and **Remove** under it) and change it (saving replaces the entry; it never adds a second one for the same holding). To remove one, load it, tick the box and press **Remove**; a window says "Removing…" and then "Removed the saved classification for …", and stays until you press **OK**: the holding is Unclassified again at the same value, and your totals do not move. An entry for something you no longer hold is listed too and can be removed. The list stays when nothing is Unclassified. From the command line: `portfolio classify saved` and `portfolio classify remove --cusip ...` (or `--symbol`, `--description`).
 
 ## Reading the portfolio
 Open **Portfolio** from the menu, or press **Go to Portfolio** on Import. The filters are at the left; the tabs below are:
@@ -106,7 +108,7 @@ Open **Portfolio** from the menu, or press **Go to Portfolio** on Import. The fi
 - **Saved filters** (in the sidebar, when you have saved one): choose a name and press **Apply** to set the filters, or tick the box and press **Delete**. To save the filters you have set, type a name under **Save current filters as** and press **Save filters**; a name that exists is replaced. They are saved by account key in `config/filters.yaml` (no account name, number or amount), an account you have closed is left out when a filter is applied, and a purge keeps the file.
 - **Allocation**: asset class, then size, style, sector, the holding, and the fund it came from. The first table is always the asset classes, even when only one is left after a filter. The path above the table reads like `All > US Equity > Large`; click an earlier part to go back. **Click a column header** to sort the table (again to reverse it; an arrow shows which column and which way). **Click a row** in the table to go deeper (a click on any cell of the row works, and so does it after you sort the table). One company is one row at the Holding level, even when the funds spell its name differently: rows are joined by the company's security identifier, and the name shown is the spelling with the most dollars. Holdings with no identifier (such as "Other (31 names)") keep their name. A level where every row has the same value (for example a single "US" region under US Equity) is skipped, so the path is shorter than the full list. The chart is a picture of the current level: clicking it does nothing.
 - **Contributors** (under the table): one row per company at this level, with **Held through** (the fund it came through, or "N holdings" when more than one), **Method** (the ways it was classified, for example "lookthrough, reference"), its value and share. When there are more than 25 the title says "Top 25 of N contributors" and one line gives the amount in the rows not shown, so what is shown plus what is not shown is the level's value.
-- **Sectors**: under the title, a line says what counts as a stock. Then your stock dollars (US and international, funds looked through included) and their share of the portfolio. The bars are on the left and a table of Sector and Share is on the right (the stock dollars above are the total). Stock dollars with no sector are the last row, **No sector**. **Click a sector's row** to list its holdings below, full width, and the page scrolls to them: one row per company with its value and its share of that sector, the top 25 when there are more (the title says "Top 25 of N holdings in Technology" and a line gives the amount not shown). Bonds, cash, alternatives and Unclassified holdings are not included; a holding you classify as a stock is included from then on.
+- **Sectors**: under the title, a line says what counts as a stock. Then your stock dollars (US and international, funds looked through included) and their share of the portfolio. The bars are on the left and a table of Sector and Share is on the right (the stock dollars above are the total). Stock dollars with no sector are the last row, **No sector**. **Click a sector's row** to list its holdings below, full width, and the page scrolls smoothly to them ("Loading holdings…" shows while they are drawn; only the Sectors tab redraws for the click): one row per company with its value and its share of that sector, the top 25 when there are more (the title says "Top 25 of N holdings in Technology" and a line gives the amount not shown). Bonds, cash, alternatives and Unclassified holdings are not included; a holding you classify as a stock is included from then on.
 - **Top names**: your biggest single stocks across everything you own, funds included. Below the table, the top 25, the other single names, and everything that is not a single name (funds that could not be looked through, bond groups, cash, long-tail names) add up to your portfolio total.
 - **Overlap**: how much two of your funds hold the same stocks.
 - **Coverage**: one table of how each dollar of your portfolio was classified, with a Total equal to your portfolio, and under it a legend with one line for each method shown. After you classify a holding on the Classify tab, come back here to see the Unclassified share fall.
@@ -166,3 +168,39 @@ Your files: a statement's account number is stored only as a salted fingerprint 
 
 ## Supported brokerages
 Fidelity, Wealthscape (Fidelity's advisor platform), Wealthfront and Wells Fargo Advisors, plus a generic CSV template (`tests/fixtures/brokers/generic/template.csv` in the project) for anything else. More are added over time, each as a small plugin.
+
+### How to download your holdings
+Download the file as described, and put it in `statements/inbox` as it is. Do not open and re-save it in a spreadsheet program, and do not rename it: the app recognises the brokerage from the file's layout, and for some brokerages reads the statement date from the file's name. The menu names below are the brokerages' own and may change.
+
+**Wealthscape** (one file covers all your accounts)
+1. In the Wealthscape investor portal, under **Accounts** in the left menu, click **Portfolio**. With several accounts it reads "Portfolio n Accounts".
+2. In the right panel, open the **Positions** tab and its **Open/Unrealized** sub-tab. A table lists all your holdings.
+3. Click the **X** (Excel) icon next to the printer icon. A CSV file of all holdings downloads.
+
+The statement date is read from the file's name.
+
+**Wealthfront** (one file per account)
+1. On the **Overview** page, click the investment account.
+2. Click **Manage** at the top right.
+3. Scroll down and select **Cost Basis Details**.
+4. Select the **Unrealized gain/loss** report and download the CSV.
+
+This report lists what you hold and leaves out the account's cash balance, so the account's total will be short by its cash.
+
+**Wells Fargo Advisors** (one file per account)
+1. Log on to the Wells Fargo Advisors portal.
+2. Select the **Portfolio** tab, then **Account Download**.
+3. Choose **Excel**. Under **Account(s)** select the account, under **Download Type** select **Portfolio-Collapsed Detail**, and under **Portfolio View** select **Positions**.
+4. Press **Download**.
+
+Repeat for each account.
+
+**Fidelity** (one file covers all your accounts)
+1. Select the **Account & Trade** tab, then **All Accounts**.
+2. In the right panel, open the **Positions** tab.
+3. Select **Overview** in the dropdown.
+4. Click the three dots at the right of the panel and select **Download**.
+
+The same report covers workplace plans (401k) and brokerage accounts. Its first two columns are the account number and the account name, and the app reads each account as its own.
+
+**Anything else:** fill in the generic CSV template named above, one row per holding.
