@@ -77,7 +77,7 @@ class CachedProvider:
         if row and self._fresh(row["fetched_at"]):
             return _fund_from_row(row)
         if self.activity:
-            self.activity(f"Looking up fund {ticker}...")
+            self.activity(f"Looking up ticker {ticker}...")  # most tickers are stocks
         try:
             info = self.inner.fund(ticker)
         except ProviderError as e:
@@ -85,6 +85,8 @@ class CachedProvider:
             return _fund_from_row(row) if row else None
         if info is None:
             return None  # not a fund, or unknown; the securities row records which
+        if self.activity:
+            self.activity(f"Looking up fund {ticker}...")  # now known to be one
         self.repo.put_fund_profile(
             key, info.name, info.category,
             json.dumps(info.asset_classes), json.dumps(info.sector_weightings),

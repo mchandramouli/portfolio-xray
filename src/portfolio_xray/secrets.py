@@ -22,6 +22,7 @@ _NAME_CHARS = set("abcdefghijklmnopqrstuvwxyz0123456789-_")
 class Keychain(Protocol):
     def get_password(self, service: str, user: str) -> str | None: ...
     def set_password(self, service: str, user: str, value: str) -> None: ...
+    def delete_password(self, service: str, user: str) -> None: ...
 
 
 class SecretsError(RuntimeError):
@@ -111,7 +112,14 @@ class SecretStore:
         return "file"
 
     def delete(self, name: str) -> None:
-        self._path(name).unlink(missing_ok=True)
+        """Remove the value from the keychain and from the file."""
+        path = self._path(name)
+        if self._keychain is not None:
+            try:
+                self._keychain.delete_password(KEYCHAIN_SERVICE, name)
+            except Exception:  # nothing stored there, or no backend: the file still goes
+                pass
+        path.unlink(missing_ok=True)
 
     def get_salt(self) -> str:
         """The account salt, created on first use. If it is lost, files stop matching their

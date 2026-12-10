@@ -42,7 +42,7 @@ CREATE TABLE sync_files (
   size_bytes  INTEGER,
   source_id   TEXT,                              -- detected brokerage, NULL when none matched
   status      TEXT NOT NULL,                     -- waiting | working | done | held | failed
-  step        TEXT,                              -- reading | classifying | looking up | NULL
+  step        TEXT,                              -- reading | classifying | looking up funds | NULL
   done        INTEGER NOT NULL DEFAULT 0,
   total       INTEGER NOT NULL DEFAULT 0,
   detail      TEXT,                              -- why a file is held or failed

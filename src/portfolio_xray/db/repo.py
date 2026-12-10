@@ -175,12 +175,12 @@ class Repo:
             r = self.conn.execute(
                 "SELECT fetched_at FROM fund_profiles WHERE fund_ticker = ?", (t,)
             ).fetchone()
-            if r and (r[0] or "") < cutoff:
+            if r and r[0] and r[0] < cutoff:  # no fetch date = a placeholder, not stale
                 funds.append(t)
             r = self.conn.execute(
                 "SELECT fetched_at FROM securities WHERE security_id = ?", (f"TICKER:{t}",)
             ).fetchone()
-            if r and (r[0] or "") < cutoff:
+            if r and r[0] and r[0] < cutoff:
                 secs.append(t)
         return funds, secs
 
@@ -195,7 +195,7 @@ class Repo:
                 "WHERE f.fund_ticker = ? GROUP BY f.series_id",
                 (t,),
             ).fetchone()
-            if r and r["got"] < cutoff and (r["series_id"], r["cik"]) not in out:
+            if r and r["got"] and r["got"] < cutoff and (r["series_id"], r["cik"]) not in out:
                 out.append((r["series_id"], r["cik"]))
         return out
 

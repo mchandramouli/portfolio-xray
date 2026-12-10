@@ -192,6 +192,8 @@ class DbSink:
             self._dirty_files.add(name)
 
     def _say(self, text: str) -> None:
+        if self._lines and self._lines[-1][1] == scrub(" ".join(text.split()))[:MAX_LINE]:
+            return  # the same line twice in a row adds nothing
         self._lines.append((_now(), scrub(" ".join(text.split()))[:MAX_LINE]))
 
     def _maybe_eta_line(self, stage: str, total: int, eta: int, now: float) -> None:
