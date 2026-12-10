@@ -140,6 +140,8 @@ Phase 3c-1 review, 2026-12-01: all entries are accepted. Three are tightened in 
 
 Entries are the builder's smallest reasonable choice, for review after task 3.24.
 
+Phase 3c-2 review, 2026-12-02: all entries are accepted.
+
 | Date | Task | What the design says | What was built | Why |
 |---|---|---|---|---|
 | 2026-12-01 | 3.19b | (1) Every run starts from the settings on disk | `SyncJob.start` rebuilds the run's context (`overrides.yaml`, config, contact, key) before the run row is written. A contact saved during a run applies to the next one. The `pending_context` flag is gone. A settings file that cannot be read makes `POST /sync` answer 400 with a plain sentence | A classification saved through the API was lost on the next run because the run kept the classifier built at engine start |

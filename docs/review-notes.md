@@ -24,6 +24,8 @@ Handoff between review sessions. The reviewer reads this first, then updates it 
 | 2026-12-01 | Phase 3a built and reviewed. Passed with fixes. 606 tests. The fixes are tasks 3.7b to 3.7d, placed at the start of 3b. Next: review of 3b after task 3.14 |
 | 2026-12-01 | Phase 3b built and reviewed. Passed. 665 tests. The named-volume deviation is replaced by Phase 3c, an engine service, at the user's decision. Next: review of 3c-1 after task 3.19, then 3c-2 after task 3.24 |
 | 2026-12-01 | Phase 3c-1 (engine and API) built and reviewed. Passed with fixes. 713 tests, 2 skipped. The fixes are task 3.19b at the start of 3c-2. Next: review of 3c-2 after task 3.24 |
+| 2026-12-02 | Phase 3c-2 (web app on the API, container, guide) built and reviewed. Passed. 739 tests. Phase 3 is complete. Open: the bundle-expiry decision, then a live cold run before alpha testers |
+| 2026-12-02 | Bundle expiry decided (user): a failed refresh uses stored data; one age limit of 90 days. Phase 3d (tasks 3.25, 3.26) written. Then the release steps in tasks.md, then Phase 4 |
 
 ## Decisions so far
 - **Treasury-bill and ultrashort funds are US Bonds**, not Cash. A bond fund's reported cash is counted as bonds. Only money market funds and bank sweeps are Cash.
@@ -134,11 +136,50 @@ Handoff between review sessions. The reviewer reads this first, then updates it 
 - A big statement: repeat the Wealthfront fixture's rows with unique symbols (30,000 rows).
 - A later statement of the Fidelity sample: change the day in its "Date downloaded" line.
 
+## Decisions in the Phase 3c-2 review (2026-12-02)
+- **Deviations:** all Phase 3c-2 entries accepted, including the commit every 250 positions and the backup that does not wait.
+- **One database (user confirmed):** settings that are really settings already live in files (`config.yaml`, the secrets file, `overrides.yaml`). What waits behind a sync is data (account rows, held statements, review items, exposure rows), and splitting it into a second database would lose atomic changes and foreign keys. Not done.
+- **Save wait accepted for alpha:** see finding 1. Time saves during the first live cold run.
+- **Bundle expiry decided (user, 2026-12-02):** any failed refresh uses the stored data, however old. The age limit goes from 30 to 90 days, one setting for all lookups. The user asked why 30: the design said monthly for security details and quarterly for fund holdings, the code used 30 for everything, and nothing was measured to choose it. Funds publish holdings quarterly about 60 days late, so 90 fits.
+- **Order from here (user):** Phase 3d by the builder; a live cold run; fix the docs; squash and push; the user's own clean test; then testers; then Phase 4.
+- **Possible later:** a separate lookup-cache database, considered when the bundle is redesigned; and fetching before opening a write, if the save wait ever matters.
+
+### What the 3c-2 review found
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| 1 | Low | A save from the page (account type or name, classify, held statement, review item) waits for the sync's next commit, so for the lookup in progress. Measured: lookups at 0.3 s gave saves of 0.1 to 0.3 s; at 1.5 s, 1.3 to 1.5 s; one position held 60 s made a save and a classify wait 60 s. Reads took 7 ms throughout. The SEC and OpenFIGI path and a rate-limit retry were not timed | Accepted for alpha |
+| 2 | Low | A backup taken mid-file contains the `building` snapshot. The copy's current view was correct; the next start removes the leftover | Accepted |
+| 3 | Low | A classification saved during a run applies from the next run | Accepted |
+
+### What the 3c-2 review confirmed
+- All five 3.19b fixes, by the reviewer's own probes.
+- Container on a host data folder (mount type `fakeowner`, Docker Desktop for Mac): four samples through the page, $10,982,628.03, look-through 32.3% of dollars as in 3b.
+- **Reviewer's kill test:** ten `docker kill`s during runs of 4,000 to 15,000-row statements, a save every 0.5 s. Read from the host right after each kill: 10 of 10 clean (integrity, foreign keys, consistent view). After restart: 10 of 10 clean, leftovers cleared, view unchanged. 36 saves succeeded, none failed, slowest 0.54 s.
+- `docker compose stop` mid-run on a 30,000-row file: 2 s, exit code 0, run interrupted, no `building` snapshot.
+- Killing the engine or the web app launcher inside the container: the container restarted and came back healthy.
+- Only port 8501 published, on 127.0.0.1; the engine is loopback-only inside the container. Data folder 0700 and files 0600 on the host.
+- Image (742 MB of filesystem), the 3c-2 diff, commit messages and tracked files: zero occurrences of the SEC contact.
+
+### How the 3c-2 review was done (reusable)
+- Start the container with `-p pxrreview`, an override file setting `container_name`, a placeholder contact and a dead proxy with `NO_PROXY` for loopback, and `PORTFOLIO_DATA` and `PORTFOLIO_STATEMENTS` pointing at temporary host folders.
+- The image has no `curl` and no `kill` binary. Reach the engine with `docker exec <c> python -c` and a proxy-free opener; kill a process with `sh -c "kill -9 PID"`; find it with a pattern such as `[c]li engine --port` so the search does not match itself.
+- Read the database from the host with a `mode=ro` connection only while the container is stopped or just killed.
+
 ## For the user guide (do not lose these)
 - **Optional OpenFIGI key:** tell users that a free key from openfigi.com speeds up the first run, how to get one and where to put it, and that it ties their lookups (which securities, never amounts) to their OpenFIGI account.
 - **First run is slower than later runs:** holdings not in the bundle are looked up once and then cached.
 - **SEC contact email:** required for fund look-through, sent to the SEC only.
 - **Keep the data folder backed up:** it holds the database and the account salt.
+
+## Phase 3d review checklist (tasks 3.25 and 3.26)
+- **Tests and lint.**
+- **Aged bundle, no network:** rerun the 3b probe (seed, move every `fetched_at` back, refuse requests). At 120 days the total, Unclassified share and look-through share must equal a fresh run; count requests wanted and check each host is asked once.
+- **Aged bundle, network answering (replay):** data refreshed and stamped.
+- **At 60 days:** no request.
+- **Nothing stored, no network:** no error; the holding is Unclassified or fund-level.
+- **The warning:** shown in the run summary and `GET /warnings`; no amount in it.
+- **No other behaviour changed:** the full suite, and the four samples' numbers on a fresh bundle.
+- **Docs:** no "30 days" left for lookups.
 
 ## Phase 3c-1 review checklist (tasks 3.15 to 3.19)
 - **Tests and lint:** run them; do not trust the builder's report.
@@ -236,6 +277,8 @@ Handoff between review sessions. The reviewer reads this first, then updates it 
 - **Bundle expiry (parked by the user, 2026-12-01):** from 2026-12-30 a first run refetches everything, and with no network look-through drops to zero. Proposed fix: a failed refresh keeps using stored data and marks it old, and bundled entries get a longer age limit.
 - **Look-through share:** the builder reports 95.6% of fund dollars; the reviewer measured 84.8% across all funds including Alternatives and did not reproduce the builder's denominator.
 - **Engine API has no login.** On a Python install any local program can call it, as it can already open the page. Decide before beta whether a token is needed.
+- **Before alpha testers:** the release steps in tasks.md ("Release steps before testers"). The squash must be a new root commit, because the contact email is in early commits.
+- **Phase 4** is not broken into tasks: targets and drift, account-type view, history, the MCP source adapter. The engine API is what the adapter and the agent will call.
 
 ## Not verified so far
 - Phase 0: the timing and rate-limit figures, which exist only as the builder's notes.
@@ -243,3 +286,4 @@ Handoff between review sessions. The reviewer reads this first, then updates it 
 - Phase 3a: a needs-a-name file through sync (no fixture existed); the `reference` label and Top names on the full samples (probes ran with look-through off); a real keychain; Windows; any live call; a value-drop hold end to end.
 - Phase 3b: any live call, so first-run time on a real network; Linux and Windows; the lock warning as rendered on the page; a person following the guide from nothing.
 - Phase 3c-1: that each read endpoint returns what the old query did (the builder's tests only); a save's wait during a very large file; containers; Windows; any live call.
+- Phase 3c-2: the guide's backup and restore steps (the builder ran them; the reviewer did not rerun them); each read endpoint against the old page beyond the total, look-through share and top names; any live call; Linux and Windows; power loss or the Docker VM dying.

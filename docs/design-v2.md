@@ -103,6 +103,15 @@ Reviewed 2026-12-01. Phase 3b passed. One deviation is replaced: the data does n
 
 Why: the app ran as two processes writing one SQLite file, and a folder shared from a Mac into Docker does not enforce file locks between processes. Both got the lock and one run lost a file. A spike on 2026-12-01 showed that one process on such a folder survives being killed (see [review-notes.md](review-notes.md)).
 
+### Changes after the Phase 3c review
+Reviewed 2026-12-02. Phase 3c passed and its deviations are accepted. Two rules change (Phase 3d).
+
+| Area | Change |
+|---|---|
+| Age of a lookup | One limit, `lookup_max_age_days`, default 90, for fund filings, the fund ticker list and security details. It was 30 for all of them, with nothing behind the number. Funds publish holdings quarterly, about 60 days late, and a stock's sector and country rarely change |
+| Failed refresh | When a refresh fails for any reason, the stored data is used, however old. Look-through never switches off because a refresh failed. The run says what could not be refreshed and how old the data used is |
+| One database | Settings that are settings live in files; what the page saves to the database is data. It stays one database |
+
 Product direction, stated by the user on 2026-11-30: anyone can download the app and run it locally as a container pointed at the folder where they drop new statements; brokerages are added over time; it later becomes an interactive agent.
 
 ## Goal
@@ -310,7 +319,7 @@ sources:
 - **Before beta:** check that the data provider's terms allow its per-stock data to be redistributed in the bundle.
 - The run shows progress, and misses are cached so they are not retried.
 - **Not in N-PORT:** CITs, non-US funds, private equity → fund-level classification or manual entry.
-- **Caching:** SQLite. Fund holdings refresh quarterly, and each filing period is kept rather than overwritten, so history can be rebuilt. Security details refresh monthly. Requests are rate-limited and SEC calls send a configured User-Agent contact.
+- **Caching:** SQLite. Fund holdings refresh quarterly, and each filing period is kept rather than overwritten, so history can be rebuilt. Security details, fund filings and the fund ticker list are checked again once older than `lookup_max_age_days` (default 90). A check that fails keeps the stored data in use and is tried again on the next run. Requests are rate-limited and SEC calls send a configured User-Agent contact.
 
 ## Classification
 
