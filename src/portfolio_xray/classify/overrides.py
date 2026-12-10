@@ -24,6 +24,7 @@ def manual_parts(ov: Override, name: str) -> list[Part]:
             maturity_bucket=r.maturity_bucket or UNKNOWN,
             alt_type=r.alt_type,
             note=f"manual override ({ov.key}: {ov.value})",
+            estimate=ov.status == "estimate",
         )
         for r in ov.rows
     ]

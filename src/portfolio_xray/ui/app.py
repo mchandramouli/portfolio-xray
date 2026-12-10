@@ -135,6 +135,12 @@ def coverage(conn, df, cfg) -> None:
     m = q.method_share(df)
     m["value"] = m["value_cents"].map(q.fmt_money)
     st.dataframe(m[["method", "value", "share"]], hide_index=True)
+    est, _ = q.estimate_share(df)
+    if est:
+        st.info(
+            f"Estimates: {q.fmt_money(est)} ({q.pct(est, total)}) is classified from override "
+            "entries marked `estimate`, judged from a fund's name. Check the plan's fact sheet."
+        )
     unc = int(df.loc[df["method"] == "unclassified", "value_cents"].sum())
     if unc:
         st.warning(

@@ -74,6 +74,7 @@ def part_row(position: Position, part: Part, cents: int, data_as_of: str | None)
         "maturity_bucket": part.maturity_bucket,
         "alt_type": part.alt_type,
         "method": part.method.value,
+        "estimate": int(part.estimate),
         "value_cents": cents,
         "data_as_of": data_as_of,
         "note": part.note,

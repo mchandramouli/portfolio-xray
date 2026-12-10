@@ -92,9 +92,21 @@ overrides:
         "overrides: [{match: {symbol: A}, rows: [{asset_class: Cash, weight: 0}]}]",
         "overrides: [{match: {symbol: A}, rows: [{asset_class: Cash, alt_type: X}]}]",
         "overrides: [{match: {symbol: A}, rows: [{asset_class: Cash, colour: red}]}]",
+        "overrides: [{match: {symbol: A}, proxy: X, status: maybe}]",
         "aliases: [a]", "extra: 1",
     ],
 )  # fmt: skip
 def test_bad_overrides_rejected(tmp_path, text):
     with pytest.raises(ConfigError):
         load_overrides(w(tmp_path, text, "o.yaml"))
+
+
+def test_override_status_defaults_to_confirmed(tmp_path):
+    text = """
+overrides:
+  - {match: {symbol: A}, proxy: X}
+  - {match: {symbol: B}, proxy: Y, status: estimate}
+"""
+    o = load_overrides(w(tmp_path, text, "o.yaml"))
+    assert o.find("A", None, None).status == "confirmed"
+    assert o.find("B", None, None).status == "estimate"

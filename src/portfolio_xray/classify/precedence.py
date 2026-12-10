@@ -136,7 +136,14 @@ class Classifier:
         if res.review_reason:
             return unclassified(p, f"proxy {ov.proxy} could not be classified: {res.review_reason}")
         parts = tuple(
-            Part(**{**part.__dict__, "method": Method.PROXY, "note": f"proxy {ov.proxy}"})
+            Part(
+                **{
+                    **part.__dict__,
+                    "method": Method.PROXY,
+                    "note": f"proxy {ov.proxy}",
+                    "estimate": ov.status == "estimate" or part.estimate,
+                }
+            )
             for part in res.parts
         )
         return Classification(parts)

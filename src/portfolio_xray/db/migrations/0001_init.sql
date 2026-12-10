@@ -93,6 +93,7 @@ CREATE TABLE exposures (
   bond_type TEXT, maturity_bucket TEXT,
   alt_type TEXT,
   method          TEXT NOT NULL,
+  estimate        INTEGER NOT NULL DEFAULT 0,  -- 1 = from an override marked "estimate"
   value_cents     INTEGER NOT NULL,
   data_as_of      TEXT,
   note            TEXT
