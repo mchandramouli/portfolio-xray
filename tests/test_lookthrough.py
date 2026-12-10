@@ -179,10 +179,12 @@ def test_depth_limit_keeps_the_fund_as_a_leaf(world, monkeypatch):
     import portfolio_xray.lookthrough as m
 
     monkeypatch.setattr(m, "MAX_DEPTH", 0)
+    lt._memo.clear()
     res = lt.expand_ticker("VFFVX")
     assert res.total_weight == pytest.approx(1.0, abs=1e-12)
     funds = [lf for lf in res.leaves if lf.kind == "unresolved_fund"]
     assert len(funds) == 4 and any("depth limit" in w for w in res.warnings)
+    lt._memo.clear()  # do not leak the depth-0 result into later tests
 
 
 def test_loop_is_not_followed(world):

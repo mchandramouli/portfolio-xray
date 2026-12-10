@@ -68,21 +68,14 @@ def filings() -> dict[str, Path]:
     }
 
 
-def build_world(*, reference: bool = True, extra_filings: dict[str, Path] | None = None):
-    """(repo, classifier, stub) with all recorded filings loaded and reference sets built."""
-    conn = connect(":memory:")
-    migrate(conn)
-    repo = Repo(conn)
-    sample = json.loads((FIX / "sec" / "company_tickers_mf_sample.json").read_text())
-    repo.replace_funds([(r[3], str(r[0]).zfill(10), r[1], r[2]) for r in sample["data"]])
-    for sid, path in {**filings(), **(extra_filings or {})}.items():
-        store(repo, parse_nport(read(path)), f"acc-{sid}")
+_TEMPLATES: dict[tuple, bytes] = {}
+
+
+def _wire(repo: Repo):
     offline = HttpClient(mode="replay", recorder=Recorder(Path("/nonexistent")))
     stub = StubFigi()
     figi = FigiResolver(repo, stub, sleep=lambda s: None)
     nport, tickers = NPortStore(repo, offline), TickerMap(repo, offline)
-    if reference:
-        build_sets(repo, nport, tickers, figi)
     holdings = json.loads((FIX / "yfinance" / "holdings.json").read_text())
     holdings.update(json.loads((FIX / "yfinance" / "phase2_funds.json").read_text()))
     provider = CachedProvider(YFinanceProvider(holdings.get), repo)
@@ -91,6 +84,32 @@ def build_world(*, reference: bool = True, extra_filings: dict[str, Path] | None
         provider, Overrides(), Config(), lookthrough=lt, reference=ReferenceIndex(repo),
         figi=figi, repo=repo,
     )  # fmt: skip
+    return clf, stub, nport, tickers, figi
+
+
+def build_world(*, reference: bool = True, extra_filings: dict[str, Path] | None = None):
+    """(repo, classifier, stub) with all recorded filings loaded and reference sets built.
+
+    The expensive part (parsing filings, building reference sets) runs once per process; every
+    call gets its own copy of that database.
+    """
+    key = (reference, tuple(sorted((extra_filings or {}).items())))
+    if key not in _TEMPLATES:
+        conn = connect(":memory:")
+        migrate(conn)
+        repo = Repo(conn)
+        sample = json.loads((FIX / "sec" / "company_tickers_mf_sample.json").read_text())
+        repo.replace_funds([(r[3], str(r[0]).zfill(10), r[1], r[2]) for r in sample["data"]])
+        for sid, path in {**filings(), **(extra_filings or {})}.items():
+            store(repo, parse_nport(read(path)), f"acc-{sid}")
+        _clf, _stub, nport, tickers, figi = _wire(repo)
+        if reference:
+            build_sets(repo, nport, tickers, figi)
+        _TEMPLATES[key] = bytes(conn.serialize())
+    conn = connect(":memory:")
+    conn.deserialize(_TEMPLATES[key])
+    repo = Repo(conn)
+    clf, stub, *_ = _wire(repo)
     return repo, clf, stub
 
 

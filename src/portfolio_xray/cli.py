@@ -6,6 +6,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -48,7 +49,13 @@ def _fmt(cents: int) -> str:
     return f"${from_cents(cents):,.2f}"
 
 
-def make_context(data_dir: Path | None, salt: SaltStore | None = None, raw_fetch=None) -> Context:
+def make_context(
+    data_dir: Path | None,
+    salt: SaltStore | None = None,
+    raw_fetch=None,
+    http=None,
+    progress=None,
+) -> Context:
     """Wire the app. Tests pass a fixed salt and a recorded fetcher; real use gets the
     keychain salt and live yfinance (tickers only)."""
     root = Path(data_dir or "data")
@@ -64,12 +71,45 @@ def make_context(data_dir: Path | None, salt: SaltStore | None = None, raw_fetch
     provider = CachedProvider(
         YFinanceProvider(raw_fetch, aliases=overrides.aliases), repo, aliases=overrides.aliases
     )
-    return Context(
-        repo,
-        Accounts(repo, salt or KeychainSalt(), config),
-        Classifier(provider, overrides, config),
-        root,
+    classifier = Classifier(provider, overrides, config, repo=repo)
+    if lookthrough_on(config):
+        wire_lookthrough(classifier, repo, config, http, progress)
+    return Context(repo, Accounts(repo, salt or KeychainSalt(), config), classifier, root)
+
+
+def lookthrough_on(config) -> bool:
+    """Look-through needs the SEC contact; without it the app stays at fund level."""
+    return bool(config.sec_contact())
+
+
+def wire_lookthrough(classifier: Classifier, repo: Repo, config, http=None, progress=None) -> None:
+    """Attach N-PORT look-through, OpenFIGI and the reference sets to a classifier."""
+    from .classify.reference_sets import ReferenceIndex
+    from .figi import FigiResolver
+    from .http import client_from_config
+    from .lookthrough import LookThrough
+    from .sec.nport import NPortStore
+    from .sec.tickers import TickerMap
+
+    client = http or client_from_config(config)
+    figi = FigiResolver(repo, client)
+    nport, tickers = NPortStore(repo, client), TickerMap(repo, client)
+    classifier.lookthrough = LookThrough(repo, nport, tickers, figi, progress=progress)
+    classifier.reference = ReferenceIndex(repo)
+    classifier.figi = figi
+    classifier.leaf_classifier = None  # rebuilt below
+    from .classify.lookthrough_parts import LeafClassifier
+
+    classifier.leaf_classifier = LeafClassifier(
+        repo, classifier.reference, classifier.provider.security
     )
+    classifier.reference_builder = lambda cb=None: _build_reference(repo, nport, tickers, figi, cb)
+
+
+def _build_reference(repo, nport, tickers, figi, progress=None) -> dict[str, int]:
+    from .classify.reference_sets import build_sets
+
+    return build_sets(repo, nport, tickers, figi, progress=progress)
 
 
 _factory = make_context  # tests replace this
@@ -305,6 +345,24 @@ def classify_set(
     typer.echo(f"saved; {res.snapshots} snapshot(s) reclassified")
     if res.still_unclassified:
         typer.echo(f"still unclassified: {res.reason}")
+
+
+@app.command("rebuild")
+def rebuild_cmd(data_dir: Path = DataDir):
+    """Recompute exposure rows for every stored snapshot, using the filing nearest each date."""
+    from .classifying import rebuild_all
+
+    ctx = _ctx(data_dir)
+    start = time.monotonic()
+    res = rebuild_all(
+        ctx.repo, ctx.classifier, progress=lambda i, n: typer.echo(f"  snapshot {i}/{n}")
+    )
+    typer.echo(
+        f"rebuilt {res['snapshots']} snapshot(s), {res['rows']} rows, "
+        f"{res['unclassified']} unclassified, {time.monotonic() - start:.0f}s"
+    )
+    for w in sorted(set(ctx.classifier.lookthrough_notes))[:10]:
+        typer.echo(f"warning: {w}")
 
 
 # --- ui ---------------------------------------------------------------------------------

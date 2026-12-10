@@ -92,6 +92,7 @@ class LookThrough:
     ):
         self.repo, self.nport, self.tickers, self.figi = repo, nport, tickers, figi
         self.coverage, self.progress = coverage, progress
+        self._memo: dict[tuple[str, date | None], LookThroughResult | None] = {}
 
     # --- public ------------------------------------------------------------------------
     def expand_ticker(self, ticker: str, as_of: date | None = None) -> LookThroughResult | None:
@@ -100,10 +101,13 @@ class LookThrough:
         fs = self.tickers.lookup(ticker)
         if fs is None:
             return None
-        try:
-            return self.expand(fs.series_id, fs.cik, as_of)
-        except FilingNotFound:
-            return None
+        key = (fs.series_id, as_of)
+        if key not in self._memo:  # one expansion per fund and date, however many accounts hold it
+            try:
+                self._memo[key] = self.expand(fs.series_id, fs.cik, as_of)
+            except FilingNotFound:
+                self._memo[key] = None
+        return self._memo[key]
 
     def expand(self, series_id: str, cik: str, as_of: date | None = None) -> LookThroughResult:
         res = LookThroughResult(series_id, [])

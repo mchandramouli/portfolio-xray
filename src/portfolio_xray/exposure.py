@@ -55,19 +55,24 @@ def allocate(total_cents: int, weights: list[float]) -> list[int]:
 def allocate_signed(total_cents: int, weights: list[float]) -> list[int]:
     """Like `allocate`, but weights may be negative (a fund's netted "Other/Derivatives" row).
 
-    Weights are scaled to sum to 1 and each row gets floor(weight x total); the cents left over
-    go to the rows with the largest fractional parts, so the result sums exactly to the total.
-    Exact fractions again; no float rounding in the answer.
+    Each weight becomes an exact integer numerator (a fixed 10**12 scale), so floors and
+    remainders are plain integer arithmetic: exact, and fast for thousands of rows. Each row gets
+    floor(total x numerator / sum); the cents left over go to the largest remainders.
     """
     if not weights:
         raise ValueError("no weights")
-    s = sum(Fraction(w).limit_denominator(10**12) for w in weights)
-    if s <= 0:
+    scale = 10**12
+    nums = [round(w * scale) for w in weights]
+    den = sum(nums)
+    if den <= 0:
         raise ValueError("weights sum to zero or less")
-    exact = [Fraction(w).limit_denominator(10**12) * total_cents / s for w in weights]
-    floors = [math.floor(x) for x in exact]
+    floors, rems = [], []
+    for n in nums:
+        q, r = divmod(total_cents * n, den)  # floor division: exact for negative numerators
+        floors.append(q)
+        rems.append(r)
     left = total_cents - sum(floors)
-    order = sorted(range(len(weights)), key=lambda i: (-(exact[i] - floors[i]), i))
+    order = sorted(range(len(nums)), key=lambda i: (-rems[i], i))
     for i in order[:left]:
         floors[i] += 1
     return floors
