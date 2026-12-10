@@ -530,3 +530,49 @@ All in `deviations.md` under Phase 3c-1. The ones that matter: the engine's sing
 - **A run on a very large statement.** A save waits for the file in progress; a 30,000-row file holds the write lock for its whole import (about 8 s), so a save during it would wait that long. The exit check (2 s) holds for the sample files.
 - **`unnamed_account` closing is by institution and source, not by file** (see the deviation): two nameless files from one source named in one run would both close.
 - **The page.** It still reads the database file directly and still needs `PORTFOLIO_DATA_DIR`; 3.20 removes that. Run alone, `portfolio start` serves a page whose reads work only because it can see the data folder.
+
+
+# Phase 3c summary (engine service, web app on the API, container, guide)
+Built 2026-12-01 to 2026-12-02, tasks 3.19b to 3.23 in this session (3.15 to 3.19 are in the 3c-1 summary), one commit each. Stopped at the review point.
+
+## What was built
+- **3.19b** The 3c-1 review fixes. Every run starts from the settings on disk (a classification, contact or key saved since the engine started is used with no restart). A stop is noticed before reconciling, before the review items (every 200), before finalizing, before the file is moved, before the stale refresh and before the report; if the grace period ends first the engine records the run interrupted and deletes `building` snapshots itself. `POST /backup` copies the last committed state from a read connection and never waits for a run. `testserver` is no longer an allowed `Host`. The `unnamed_account` item carries the file's hash.
+- **3.20** The web app has no database and no data path. `ui/queries.py` and `actions.py` are gone; `ui/frames.py` shapes data frames; every view calls `engine/client.py`. A test parses every file under `ui/` and fails on a forbidden import or a data-path string; I checked it by adding one. With the engine absent the page says so and retries; it recovers when the engine is back.
+- **3.21** Browser tests drive a real engine and a real web app as separate processes (`tests/browser_helpers.stack`). A slow run is `PORTFOLIO_PROVIDER_DELAY`, not a child process. 8 browser tests: processing view, first run and review items, a nameless file, drill-down, top names, overlap, coverage, classify. None sets `PORTFOLIO_SYNC_COMMAND`.
+- **3.22** One container runs `portfolio start`. The data and the statements are host folders. The named volume, init step, bind-mount file, lock test and warning are removed.
+- **3.23** `docs/user-guide.md` for a host data folder; build-spec layout rewritten from the files that exist.
+
+## Results
+- **Tests:** 739 pass, none skipped (713 at the end of 3c-1, 665 at the end of 3b), `ruff` clean. All offline.
+- **Image size:** 1.06 GB (python:3.12-slim, streamlit, pandas, plotly, yfinance, fastapi). 20,363 files across the layers were scanned for the real SEC contact and its local part: none. No statement file and no database file in the image.
+- **First run in the container, through the page** (placeholder contact, outbound requests refused, shipped bundle): container start to page answering 3 s; Start Processing to the summary on the page **2.3 s** for the four samples (320 positions), drill-down drawn 3.2 s after the click. 157 new securities (of 320 positions). Offline and from the bundle; first-run time against the real network is not measured.
+
+## What was run for 3.22 (Docker Desktop 4.40 for Mac, macOS 15.8.1, data in a host folder: mount type `fakeowner`)
+- **Start:** `docker compose up -d` with `./data` and `./statements` as host folders, as the starting user (uid 502). Healthy. Only `8501` is published, on `127.0.0.1`. `curl` to host `127.0.0.1:8502` and `localhost:8502`: no answer; inside the container the engine answers (`403` without the client header).
+- **The page:** set the contact, four samples dropped in the inbox, Start Processing: all four `done`, per-institution totals equal the samples ($10,982,628.03). The page shows the host's folder as the inbox, not `/statements/inbox`.
+- **Ten `docker kill`s, a save every second, killed at random points during runs** (seed 20261201, 10 rounds; each round a 15,000 or 20,000-row statement (the generator could also pick 30,000; it did not) dropped beside the four samples so a run lasts, a save of an account type once a second through the API, `docker kill` 1.7 to 5.8 s into the run with the file between 2,026 and 7,897 positions in):
+  - From the host, right after each kill and before the engine restarted: `integrity_check` ok, no foreign-key violation, no inconsistent current position, and in every round one `building` snapshot and one `running` run left behind, as expected. 10 of 10.
+  - After the container restarted: the engine's start-up recovery reported `{runs: 1, building: 1}` each time, then `building` 0, `running` 0, integrity ok, foreign keys clean, current view total $10,982,628.03 unchanged. 10 of 10.
+  - Saves: **38 succeeded before a kill, the slowest 0.36 s; 0 failed before a kill**; the one failure was a save sent in the instant after a kill.
+  - A final run with the four samples dropped again: `done`, sample total $10,982,628.03 (matches), integrity ok.
+- **What the kill test found:** the first attempt had saves failing their 10 s limit during every run (10 of 10): the importer held the write lock for the whole file, so with 15,000 to 30,000 rows a save waited 5 to 15 s. The importer now commits every 250 positions (the snapshot is `building`, so nothing reads it); a save waits for 250 positions at most. The ten kills above are the second, full run. The first attempt also showed that the health check failed when the container was given proxy variables (it asked the proxy about 127.0.0.1); it now bypasses any proxy.
+- **`docker compose stop` during a run** (a 30,000-row statement, 3,406 positions in): stopped in **2 s**, exit code 0; the run `interrupted`, no `building` snapshot, the view still $10,982,628.03, `integrity_check` ok, the file still in the inbox. Started again: healthy, no restart counted.
+- **The engine killed inside the container** (`kill -9` on its pid): `portfolio start` logged "The engine ended (exit code -9); stopping", the container stopped and Docker restarted it (restart count 1, healthy about 30 s later, page answering).
+- **The web app launcher killed inside the container:** "The web app ended (exit code -9); stopping", container restarted (count 2), healthy, page answering.
+- **Permissions as seen on the host:** data folder `drwx------`, every file `-rw-------`, every subfolder `drwx------`; `find` for anything with group or other bits: none. The statements folder keeps the user's own modes; the moved files belong to the host user.
+- **Backup and restore (3.23):** engine copies in `backups/` hold a whole database (integrity ok, the same total) and, after several runs, exactly three remain, all `0600`. A full folder copy with the app stopped, the data folder deleted, restored from the copy and started: the same total came back and a later statement matched its existing account (previous total shown, change $0.00, still 11 accounts), so the key in `secrets/` was restored with it.
+
+## Deviations
+All in `deviations.md` under Phase 3c-2. The ones that matter: a save no longer waits for a whole file (commit every 250 positions, partly reversing the 3.16 choice); a backup taken mid-file is a recoverable copy, not a clean one (it can contain the `building` snapshot, which start-up recovery removes); the page and the engine's `GET /state` are the only source of "is a contact set"; the container's health check ignores proxy settings; `PORTFOLIO_PROVIDER_DELAY` and `PORTFOLIO_HTTP_OFFLINE` are test switches.
+
+## Could not verify
+- **A live run.** No live call was made. The container ran with a placeholder contact and outbound requests refused, so first-run time on a real network, and look-through against the SEC, were not exercised in the container.
+- **Docker's other file-sharing modes, Linux and Windows.** One machine, one Docker Desktop version, one mount type. The kill test shows one process on that mount survives being killed; it does not show other mounts do.
+- **Docker Desktop or the VM dying, a power cut, a sleeping laptop.** `docker kill` stops the container's processes; it does not lose the host's page cache.
+- **A kill at every step.** Ten random kills landed inside the import of a large file each time; none landed in the moment between a file's commit and its move to `processed/`, the report write, or a backup copy. The stop-between-steps tests cover those with a signal, not a kill.
+- **Two writers in one process under real load beyond these tests.** The saves in the kill test were one a second.
+- **The first-time user.** I followed the guide's install, stop, start, backup and restore steps in a fresh copy of the project and ran them; nobody has read it cold.
+- **The page on a phone or a narrow window.**
+- **A statement of hundreds of thousands of rows.** A save waits for 250 positions, which for these files is milliseconds; the largest file tested was 30,000 rows.
+- **The parked bundle expiry.** Not touched, as instructed. The guide now tells the user plainly that entries older than 30 days are looked up again, and that a copy that has sat for a month needs the internet on its first run. After 2026-12-30 the bundle stops helping.
+- **Windows.** The supervisor uses POSIX process groups.
