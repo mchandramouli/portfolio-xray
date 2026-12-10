@@ -222,3 +222,92 @@ def test_malformed_identifiers_are_not_sent():
     http = StubHttp()
     assert FigiResolver(repo_mem(), http, sleep=lambda s: None).resolve_rows(rows) == {1: None}
     assert http.requests == []
+
+
+# --- optional OpenFIGI key (task 3.3) -----------------------------------------------------
+KEY = "test-key-0123456789"
+
+
+class KeyedHttp(StubHttp):
+    has_figi_key = True
+
+
+def test_without_a_key_the_batch_is_ten(voo_rows, recorded):
+    cusip, isin = recorded
+    http = StubHttp(cusip, isin)
+    res = FigiResolver(repo_mem(), http, sleep=lambda s: None)
+    assert res.batch_size == 10
+    res.resolve_rows(voo_names(voo_rows))
+    assert max(len(b) for b in http.requests) == 10 and len(http.requests) == 55
+
+
+def test_with_a_key_the_batch_is_one_hundred(voo_rows, recorded):
+    cusip, isin = recorded
+    http = KeyedHttp(cusip, isin)
+    res = FigiResolver(repo_mem(), http, sleep=lambda s: None)
+    assert res.batch_size == 100
+    out = res.resolve_rows(voo_names(voo_rows))
+    assert max(len(b) for b in http.requests) == 100
+    assert len(http.requests) == 6 + 1  # 503 CUSIPs in 6 requests, 31 ISINs in 1
+    assert sum(1 for v in out.values() if v) == 503
+
+
+def test_the_key_header_and_faster_rate_apply_to_openfigi_only():
+    import httpx
+
+    from portfolio_xray.http import FIGI_KEY_POLICY, FIGI_POLICY, HttpClient
+
+    plain = HttpClient(transport=httpx.MockTransport(lambda r: httpx.Response(200)))
+    keyed = HttpClient(
+        openfigi_key=KEY, transport=httpx.MockTransport(lambda r: httpx.Response(200))
+    )
+    assert plain.policy_for("api.openfigi.com") == FIGI_POLICY
+    assert keyed.policy_for("api.openfigi.com") == FIGI_KEY_POLICY
+    assert FIGI_KEY_POLICY.min_interval < FIGI_POLICY.min_interval
+    assert keyed.headers_for("api.openfigi.com")["X-OPENFIGI-APIKEY"] == KEY
+    assert "X-OPENFIGI-APIKEY" not in keyed.headers_for("query1.finance.yahoo.com")
+    assert KEY not in repr(keyed) and not plain.has_figi_key and keyed.has_figi_key
+
+
+def test_the_key_is_not_in_a_recording_or_an_error(tmp_path):
+    import httpx
+
+    from portfolio_xray.http import HttpClient, Recorder
+
+    seen = []
+
+    def handler(req):
+        seen.append(req.headers.get("x-openfigi-apikey"))
+        return httpx.Response(500 if req.url.path == "/bad" else 200, json=[{"data": []}])
+
+    c = HttpClient(
+        openfigi_key=KEY, mode="record", recorder=Recorder(tmp_path),
+        transport=httpx.MockTransport(handler), sleep=lambda s: None,
+    )  # fmt: skip
+    c.post_json("https://api.openfigi.com/v3/mapping", [{"idType": "TICKER", "idValue": "X"}])
+    assert seen == [KEY]
+    assert all(KEY not in p.read_text() for p in tmp_path.rglob("*") if p.is_file())
+    from portfolio_xray.figi import FigiError, FigiResolver
+
+    class Bad:
+        has_figi_key = True
+
+        def post_json(self, url, body):
+            return type("R", (), {"status": 403, "ok": False})()
+
+    with pytest.raises(FigiError) as e:
+        FigiResolver(repo_mem(), Bad(), sleep=lambda s: None)._post([{"idType": "x"}])
+    assert KEY not in str(e.value)
+
+
+def test_make_context_passes_the_key_from_the_environment(tmp_path, monkeypatch):
+    from portfolio_xray import cli
+    from portfolio_xray.accounts import FixedSalt
+
+    monkeypatch.setenv("OPENFIGI_API_KEY", KEY)
+    monkeypatch.setenv("SEC_USER_AGENT", "test-contact")
+    ctx = cli.make_context(tmp_path, FixedSalt(), raw_fetch=lambda t: None)
+    assert ctx.classifier.figi.http.has_figi_key
+    monkeypatch.delenv("OPENFIGI_API_KEY")
+    ctx = cli.make_context(tmp_path / "b", FixedSalt(), raw_fetch=lambda t: None)
+    assert not ctx.classifier.figi.http.has_figi_key

@@ -46,7 +46,7 @@ class HostPolicy:
 
 SEC_POLICY = HostPolicy(0.15, None)  # about 7 a second; the limit is 10
 FIGI_POLICY = HostPolicy(2.5, CLIENT_NAME)  # 25 requests a minute without a key
-FIGI_KEY_POLICY = HostPolicy(0.25, CLIENT_NAME)  # 250 a minute with a key
+FIGI_KEY_POLICY = HostPolicy(0.25, CLIENT_NAME)  # 250 a minute with a key (documented limit)
 DEFAULT_POLICY = HostPolicy(0.0, CLIENT_NAME)
 
 
@@ -144,6 +144,13 @@ class HttpClient:
         self._clock, self._sleep = clock, sleep
         self._last: dict[str, float] = {}
         self.requests_made = 0  # network requests actually sent
+
+    @property
+    def has_figi_key(self) -> bool:
+        return bool(self._figi_key)
+
+    def __repr__(self) -> str:  # never shows the contact or the key
+        return f"HttpClient(mode={self.mode!r}, figi_key={'set' if self._figi_key else 'none'})"
 
     # --- policy ------------------------------------------------------------------
     def policy_for(self, host: str) -> HostPolicy:

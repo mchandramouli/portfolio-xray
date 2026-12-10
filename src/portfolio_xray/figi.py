@@ -21,7 +21,11 @@ from .http import HttpClient
 from .providers.symbols import normalize_symbol
 
 MAPPING_URL = "https://api.openfigi.com/v3/mapping"
-BATCH = 10
+BATCH = 10  # jobs per request without a key
+BATCH_WITH_KEY = 100  # with a key
+# Limits per https://www.openfigi.com/api/documentation (checked 2026-11-30): without a key 25
+# requests a minute and 10 jobs a request; with a key 250 requests a minute and 100 jobs. The
+# request rate is enforced per host in `http.py`.
 EQUITY_CATEGORIES = {"EC", "EP"}  # N-PORT: common and preferred equity
 CUSIP_RE = re.compile(r"^[0-9A-Z]{8}[0-9]$")
 ISIN_RE = re.compile(r"^[A-Z]{2}[0-9A-Z]{9}[0-9]$")
@@ -62,6 +66,10 @@ class FigiResolver:
         self.repo, self.http = repo, http
         self._sleep, self._retries, self._retry_wait = sleep, retries, retry_wait
 
+    @property
+    def batch_size(self) -> int:
+        return BATCH_WITH_KEY if getattr(self.http, "has_figi_key", False) else BATCH
+
     # --- network ----------------------------------------------------------------------
     def _post(self, jobs: list[dict[str, str]]) -> list[dict[str, Any]]:
         for attempt in range(self._retries):
@@ -88,8 +96,9 @@ class FigiResolver:
         """security_id (or None) for each value, asking the network only for unknown ones."""
         known = self.repo.get_identifiers(id_type, values)
         todo = [v for v in dict.fromkeys(values) if v not in known]
-        for i in range(0, len(todo), BATCH):
-            batch = todo[i : i + BATCH]
+        size = self.batch_size
+        for i in range(0, len(todo), size):
+            batch = todo[i : i + size]
             answers = self._post(
                 [{"idType": wire_type, "idValue": v, **(extra or {})} for v in batch]
             )
@@ -104,7 +113,7 @@ class FigiResolver:
                 known[v] = sid
             self.repo.commit()
             if progress:
-                progress(min(i + BATCH, len(todo)), len(todo))
+                progress(min(i + size, len(todo)), len(todo))
         return known
 
     def _store_security(self, sid: str, listing: Mapping[str, Any], id_type: str, value: str):
