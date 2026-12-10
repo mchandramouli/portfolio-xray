@@ -304,3 +304,38 @@ def test_the_cli_background_flag_starts_one_run(tmp_path, monkeypatch):
         wait_for(lambda: run_status(paths, 1) == "done", 60)
     finally:
         stop(paths, 1)
+
+
+# --- mounts that do not enforce locks (found running the container on Docker Desktop for Mac) ---
+def test_locks_enforced_is_true_on_a_normal_folder(tmp_path):
+    from portfolio_xray.synclock import locks_enforced
+
+    assert locks_enforced(tmp_path / "plain") is True
+    assert list((tmp_path / "plain").iterdir()) == []  # the probe leaves nothing behind
+
+
+def test_on_a_mount_that_does_not_enforce_locks_the_heartbeat_decides(tmp_path, monkeypatch):
+    from datetime import UTC, datetime
+
+    from portfolio_xray import background
+
+    paths = DataPaths.for_root(tmp_path)
+    monkeypatch.setattr(background, "locks_enforced", lambda folder: False)
+    # a live run holds the lock and is beating; with locks unenforced the lock says nothing
+    lock = RunLock(paths.root / "sync.lock")
+    assert lock.acquire()
+    try:
+        now = datetime(2026, 12, 1, 12, 0, 30, tzinfo=UTC)
+        stale = make_is_stale(paths, now=lambda: now)
+        assert stale(row("2026-12-01T11:50:00+00:00", "2026-12-01T12:00:28+00:00")) is False
+        assert stale(row("2026-12-01T11:50:00+00:00", "2026-12-01T11:58:00+00:00")) is True
+    finally:
+        lock.release()
+
+
+def test_the_page_warns_when_locks_are_not_enforced(tmp_path, monkeypatch):
+    from portfolio_xray import synclock
+
+    monkeypatch.setattr(synclock, "_enforced", {})
+    monkeypatch.setattr(synclock, "fcntl", None)  # cannot tell: no warning
+    assert synclock.locks_enforced(tmp_path) is None

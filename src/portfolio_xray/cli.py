@@ -34,6 +34,13 @@ classify_app = typer.Typer(help="Classify Unclassified holdings", no_args_is_hel
 app.add_typer(review_app, name="review")
 app.add_typer(classify_app, name="classify")
 
+
+@app.callback()
+def _main() -> None:
+    """Everything the app creates is owner-only, whatever the shell's umask."""
+    os.umask(0o077)
+
+
 DATA_DIR_ENV = "PORTFOLIO_DATA_DIR"
 FIXTURE_ENV = "PORTFOLIO_PROVIDER_FIXTURE"  # tests: answer provider lookups from a recorded file
 DataDir = typer.Option(None, "--data-dir", help="Data folder (default ./data)", envvar=DATA_DIR_ENV)
@@ -76,6 +83,7 @@ def make_context(
     from .bundle import seed_if_empty
 
     seed_if_empty(repo)  # an empty database starts with the bundled lookups
+    paths.tighten()  # the database and its folders are owner-only from the start
     from .background import recover_stale_runs
 
     recover_stale_runs(repo, paths)  # a run the last stop cut short: files wait again
@@ -481,15 +489,20 @@ def backup_cmd(data_dir: Path = DataDir):
 @app.command("ui")
 def ui_cmd(
     port: int = typer.Option(8501, "--port"),
+    address: str = typer.Option("127.0.0.1", "--address", help="0.0.0.0 only inside a container"),
     data_dir: Path = DataDir,
 ):
-    """Start the Streamlit app."""
+    """Start the Streamlit app. Nothing is processed until Start Processing is pressed."""
     app_py = Path(__file__).parent / "ui" / "app.py"
     env = {**os.environ, DATA_DIR_ENV: str(Path(data_dir or "data").resolve())}
     cmd = [
         sys.executable, "-m", "streamlit", "run", str(app_py), "--server.port", str(port),
+        "--server.address", address, "--server.headless", "true",
         "--browser.gatherUsageStats", "false",
     ]  # fmt: skip
+    if os.environ.get("PORTFOLIO_EXEC_UI"):
+        # in a container Streamlit becomes the main process, so a stop signal reaches it
+        os.execve(cmd[0], cmd, env)  # noqa: S606
     raise typer.Exit(subprocess.call(cmd, env=env))
 
 

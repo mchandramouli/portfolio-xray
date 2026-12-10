@@ -51,6 +51,47 @@ class RunLock:
         self.release()
 
 
+_PROBE = (
+    "import fcntl,sys\n"
+    "f=open(sys.argv[1],'a+')\n"
+    "try:\n"
+    "    fcntl.flock(f,fcntl.LOCK_EX|fcntl.LOCK_NB); sys.exit(0)\n"  # got it: NOT enforced
+    "except OSError:\n"
+    "    sys.exit(1)\n"  # refused: enforced
+)
+_enforced: dict[str, bool | None] = {}
+
+
+def locks_enforced(folder: Path | str) -> bool | None:
+    """Whether a file lock taken in this process stops another process on the same folder.
+
+    Some mounts do not enforce it (a bind mount on Docker Desktop for Mac): two processes both
+    get the lock, and SQLite's own write lock fails the same way. True when enforced, False when
+    not, None when it cannot be tested (no `fcntl`). Tested once per folder per process."""
+    key = str(folder)
+    if key in _enforced:
+        return _enforced[key]
+    result: bool | None = None
+    if fcntl is not None:
+        import subprocess
+        import sys
+        import tempfile
+
+        d = Path(folder)
+        d.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=d, prefix=".locktest-", delete=True) as f:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                rc = subprocess.run(  # noqa: S603 - our own interpreter, a fixed script
+                    [sys.executable, "-c", _PROBE, f.name], timeout=20, check=False
+                ).returncode
+                result = rc == 1
+            except (OSError, subprocess.SubprocessError):
+                result = None
+    _enforced[key] = result
+    return result
+
+
 def is_held(path: Path | str) -> bool | None:
     """True when some process holds the lock, False when none does, None when unknown."""
     if fcntl is None:

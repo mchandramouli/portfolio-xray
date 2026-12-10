@@ -1,0 +1,49 @@
+# One command: ./start.sh   (or: docker compose up -d)
+# The page is published on this machine only (127.0.0.1), never on the network.
+#
+# The data (database, settings, secrets) lives in a named volume: a shared host folder does not
+# enforce file locks on Docker Desktop for Mac, which an SQLite database in WAL mode needs.
+# Statements are plain files and stay in a host folder you can drop into.
+# To keep the data in a host folder anyway (Linux, or you accept the risk), use
+# `./start.sh --data-folder DIR`, which adds compose.bind-data.yaml.
+services:
+  init-data:
+    # Gives the data volume to the user who started the container, then exits.
+    image: portfolio-xray:latest
+    user: "0:0"
+    entrypoint: ["sh", "-c", "chown ${PORTFOLIO_UID:-1000}:${PORTFOLIO_GID:-1000} /data && chmod 700 /data"]
+    volumes:
+      - portfolio-data:/data
+    cap_drop: [ALL]
+    cap_add: [CHOWN, FOWNER]
+    restart: "no"
+
+  portfolio-xray:
+    build: .
+    image: portfolio-xray:latest
+    container_name: portfolio-xray
+    depends_on:
+      init-data:
+        condition: service_completed_successfully
+    # The user who started it, so files in the statements folder are theirs.
+    user: "${PORTFOLIO_UID:-1000}:${PORTFOLIO_GID:-1000}"
+    ports:
+      - "127.0.0.1:${PORTFOLIO_PORT:-8501}:8501"
+    volumes:
+      - portfolio-data:/data
+      - "${PORTFOLIO_STATEMENTS:-./statements}:/statements"
+    environment:
+      HOME: /tmp
+      # optional; leave unset and set them in the web app instead
+      OPENFIGI_API_KEY: "${OPENFIGI_API_KEY:-}"
+      SEC_USER_AGENT: "${SEC_USER_AGENT:-}"
+    stop_grace_period: 20s
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+volumes:
+  portfolio-data:

@@ -189,6 +189,7 @@ def run_sync(ctx, *, sink: SyncSink | None = None, run_id: int | None = None) ->
     finally:
         _detach(clf)
     path = _write_report(paths, run_id, started, report)
+    paths.tighten()
     report["report_file"] = path.name
     repo.finish_sync_run(run_id, status, json.dumps(report))
     sink.run_finished(status, report)

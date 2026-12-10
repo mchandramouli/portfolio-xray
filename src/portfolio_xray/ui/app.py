@@ -17,6 +17,7 @@ st.set_page_config(page_title="Portfolio X-Ray", layout="wide")
 
 
 def main() -> None:
+    os.umask(0o077)  # what the web app creates is owner-only, whatever the container's umask
     from portfolio_xray.db.repo import Repo
     from portfolio_xray.paths import DataPaths
     from portfolio_xray.ui.views import processing, review, setup
@@ -30,7 +31,9 @@ def main() -> None:
         repo = Repo.open(db)  # first start: an empty database, seeded, so the page opens at once
         seed_if_empty(repo)
         repo.close()
+        paths.tighten()
     st.title("Portfolio X-Ray")
+    setup.lock_warning(paths)
     setup.contact_panel(paths)
     processing.render(paths)
     conn = q.connect_readonly(db)

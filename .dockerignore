@@ -1,0 +1,18 @@
+# nothing personal or local goes into the image
+data/
+.git/
+.venv/
+**/__pycache__/
+.pytest_cache/
+.ruff_cache/
+.idea/
+*.iml
+tests/
+docs/
+config/
+*.env
+.env*
+*.db
+*.db-wal
+*.db-shm
+!src/portfolio_xray/bundled/*.db.gz
