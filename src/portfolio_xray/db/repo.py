@@ -183,6 +183,15 @@ class Repo:
             )
         ]
 
+    def held_position_rows(self) -> list[sqlite3.Row]:
+        """The distinct (symbol, cusip, description, security_type, flag) of the positions in
+        every open account's current snapshot, for deciding how each would be classified."""
+        return self.conn.execute(
+            "SELECT DISTINCT p.symbol, p.cusip, p.description, p.security_type, p.flag "
+            "FROM positions p JOIN v_current_snapshots cs ON cs.snapshot_id = p.snapshot_id "
+            "WHERE p.symbol IS NOT NULL AND p.symbol != ''"
+        ).fetchall()
+
     def stale_provider_tickers(
         self, cutoff: str, tickers: list[str]
     ) -> tuple[list[str], list[str]]:

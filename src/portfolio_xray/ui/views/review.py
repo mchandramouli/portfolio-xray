@@ -52,6 +52,10 @@ def render(client) -> None:
     accts = client.get("/review/accounts")
     if accts:
         st.subheader("Accounts")
+        st.caption(
+            "The type is used to filter the portfolio views (taxable, IRA, Roth, 401k, HSA). "
+            "Until you set it, an account shows as Unknown type."
+        )
         for a in accts:
             key = a["account_key"][:12]
             with st.form(f"acct_{key}"):

@@ -464,6 +464,9 @@ def ui_cmd(
         sys.executable, "-m", "streamlit", "run", str(app_py), "--server.port", str(port),
         "--server.address", address, "--server.headless", "true",
         "--browser.gatherUsageStats", "false",
+        # Set, so Streamlit does not ask checkip.amazonaws.com for this machine's public address
+        # at start-up (it does when the address is 0.0.0.0 and nothing is set here).
+        "--browser.serverAddress", "127.0.0.1",
     ]  # fmt: skip
     if os.environ.get("PORTFOLIO_EXEC_UI"):
         # in a container Streamlit becomes the main process, so a stop signal reaches it

@@ -96,6 +96,11 @@ def read_state(snap: dict) -> ProcessingState:
     )
 
 
+def plural(n: int, one: str, many: str | None = None) -> str:
+    """ "1 position", "2 positions", "0 positions"; `many` for an irregular plural."""
+    return f"{n:,} {one if n == 1 else (many or one + 's')}"
+
+
 def _money(cents: int) -> str:
     return fr.fmt_money(int(cents))
 
@@ -108,25 +113,29 @@ def render_summary(s: dict) -> None:
     for a in s["accounts"]:
         chg = "" if a["change_cents"] is None else f", change {_money(a['change_cents'])}"
         st.markdown(
-            f"- {a['account']}: {a['positions']} positions, {_money(a['total_cents'])} "
+            f"- {a['account']}: {plural(a['positions'], 'position')}, {_money(a['total_cents'])} "
             f"as of {a['statement_date']}{chg}"
         )
     n = s["new_securities"]["count"]
-    st.markdown(f"- {n} new securit{'y' if n == 1 else 'ies'}")
+    st.markdown(f"- {plural(n, 'new security', 'new securities')}")
     if line := (s.get("refresh_failures") or {}).get("line"):
         st.info(line)
     if s["open_review_items"]:
         kinds = ", ".join(
-            f"{v} {k.replace('_', ' ')}" for k, v in sorted(s["new_review_items"].items())
+            f"{v:,} {k.replace('_', ' ')}" for k, v in sorted(s["new_review_items"].items())
         )
         st.warning(
-            f"{s['open_review_items']} item(s) need review" + (f" (new: {kinds})" if kinds else "")
+            f"{plural(s['open_review_items'], 'item')} "
+            f"{'needs' if s['open_review_items'] == 1 else 'need'} review"
+            + (f" (new: {kinds})" if kinds else "")
         )
 
 
 def render_state(state: ProcessingState) -> None:
     if state.state == "starting":
         st.info("Starting...")
+    if state.bars:  # after a run the bars are that run's; say so, the inbox may be empty again
+        st.caption("This run" if state.running else "Last run")
     for b in state.bars:
         st.progress(b.fraction, text=f"{b.name}: {b.status_text}")
     if state.running:
@@ -196,7 +205,7 @@ def render(client, inbox_label: str, run_every: int | None = REFRESH_SECONDS) ->
         if not state.running:
             files = waiting_files(client)
             if files:
-                st.markdown(f"**{len(files)} file(s) waiting in the inbox**")
+                st.markdown(f"**{plural(len(files), 'file')} waiting in the inbox**")
                 for f in files:
                     kind = f["source_id"] or "format not recognised"
                     st.markdown(f"- {f['name']}: {kind}, {_size(f['size_bytes'])}")

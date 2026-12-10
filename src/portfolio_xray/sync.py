@@ -20,6 +20,7 @@ from typing import Any, Protocol
 from . import sources
 from .classifying import reclassify_current
 from .importer import FileReport, file_hash, import_file
+from .models import Position
 from .paths import DataPaths
 from .progress import scrub
 from .providers.symbols import normalize_symbol
@@ -185,6 +186,7 @@ def run_sync(
     run_id = run_id or repo.start_sync_run()
     started = datetime.now(UTC)
     review_mark = repo.max_review_item_id()
+    counts_before = request_totals(ctx)
     outcomes: list[FileOutcome] = []
     try:
         files = scan_inbox(paths)
@@ -201,6 +203,7 @@ def run_sync(
         if should_stop is not None and should_stop():
             raise StopRequested  # a stop before the report
         report = _report(ctx, run_id, started, outcomes, refreshed, removed, review_mark)
+        report["requests"] = request_report(ctx, counts_before)
         status = "done"
     except BaseException as e:
         repo.rollback()
@@ -318,7 +321,10 @@ def _refresh_stale(ctx, sink: SyncSink) -> dict[str, int]:
         out["securities"] += 1
     if clf.lookthrough is not None:
         nport = clf.lookthrough.nport
-        for series, cik in repo.stale_filing_series(cutoff, tickers):
+        # a fund the classifier keeps whole is never looked through, so its filing is not asked
+        # for (nor refreshed); filings already stored for it stay as they are
+        fund_tickers = _tickers_to_look_through(repo, clf, tickers)
+        for series, cik in repo.stale_filing_series(cutoff, fund_tickers):
             if fresh.host_down(nport.SEC):
                 break
             sink.activity(f"Checking for new holdings of fund series {series}...")
@@ -330,7 +336,7 @@ def _refresh_stale(ctx, sink: SyncSink) -> dict[str, int]:
         # a held fund with an SEC series and no stored filing: asked for again (one request a run;
         # a fund SEC has no filing for costs one request per run). A filing that arrives
         # means the positions are reclassified below.
-        for series, cik in repo.funds_without_filing(tickers):
+        for series, cik in repo.funds_without_filing(fund_tickers):
             if fresh.host_down(nport.SEC):
                 break
             if series in nport.no_filing or nport._marked(series):  # SEC said none, recently
@@ -347,6 +353,48 @@ def _refresh_stale(ctx, sink: SyncSink) -> dict[str, int]:
             clf.lookthrough.forget_expansions()  # a fund first found "no filing" is looked at again
         reclassify_current(repo, clf)
     return out
+
+
+REQUEST_HOSTS = ("sec.gov", "api.openfigi.com", "data_provider")
+
+
+def request_totals(ctx) -> dict[str, dict]:
+    """What has been sent so far, by host. The SEC and OpenFIGI go through one HTTP client; the
+    data provider has its own count (one per lookup made)."""
+    from .http import RequestCounts
+
+    clf = ctx.classifier
+    http = getattr(getattr(clf, "lookthrough", None), "nport", None)
+    client = getattr(http, "http", None)
+    total = dict(client.counts.take()) if hasattr(client, "counts") else {}
+    inner = getattr(getattr(clf, "provider", None), "inner", None)
+    if hasattr(inner, "counts"):
+        total["data_provider"] = inner.counts.take().get(inner.HOST, {})
+    return RequestCounts.take_all(total)
+
+
+def request_report(ctx, before: dict) -> dict[str, dict]:
+    """This run's requests per host, counts only: sent, and failed split 429, 5xx, timeout,
+    other. No URL, ticker or amount."""
+    from .http import RequestCounts
+
+    return RequestCounts.since(request_totals(ctx), before, REQUEST_HOSTS)
+
+
+def _tickers_to_look_through(repo, clf, tickers: list[str]) -> list[str]:
+    """`tickers` minus those every held position of which the classifier keeps whole. A ticker
+    that any position would look through stays; so does one with no stored class yet."""
+    kept: dict[str, bool] = {}
+    for r in repo.held_position_rows():
+        t = normalize_symbol(r["symbol"], clf.aliases)
+        if not t:
+            continue
+        p = Position(
+            description=r["description"], market_value=None, symbol=r["symbol"],
+            cusip=r["cusip"], security_type=r["security_type"], flag=r["flag"],
+        )  # fmt: skip
+        kept[t] = kept.get(t, True) and clf.keeps_whole(p)
+    return [t for t in tickers if not kept.get(t, False)]
 
 
 def _report(ctx, run_id, started, outcomes, refreshed, removed, review_mark) -> dict[str, Any]:

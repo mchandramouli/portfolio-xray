@@ -58,7 +58,7 @@ def test_first_run_to_a_confirmed_held_snapshot_without_the_command_line(tmp_pat
 
             st.drop(WFR)
             page.get_by_role("button", name="Refresh list").first.click()
-            page.get_by_text("1 file(s) waiting in the inbox").wait_for(timeout=20000)
+            page.get_by_text("1 file waiting in the inbox").wait_for(timeout=20000)
             press_and_wait(page)
 
             # set the account type (the panel opens by itself while something needs review)
@@ -83,7 +83,7 @@ def test_first_run_to_a_confirmed_held_snapshot_without_the_command_line(tmp_pat
             # a truncated later statement is held; confirm it in the page
             (data / "inbox" / "later.csv").write_text(truncated(WFR))
             page.get_by_role("button", name="Refresh list").first.click()
-            page.get_by_text("1 file(s) waiting in the inbox").wait_for(timeout=20000)
+            page.get_by_text("1 file waiting in the inbox").wait_for(timeout=20000)
             page.get_by_role("button", name="Start Processing", exact=True).click()
             page.get_by_text("Held for review").first.wait_for(timeout=90000)
             page.get_by_role("button", name="Confirm: the drop is real").wait_for(timeout=30000)

@@ -119,6 +119,65 @@ class Recorder:
         self.path(key).write_text(json.dumps(entry, indent=1, sort_keys=True))
 
 
+HOST_GROUPS = ("sec.gov", OPENFIGI_HOST)
+
+
+def count_host(host: str) -> str:
+    """The name a host is counted under: every SEC host is `sec.gov`."""
+    return SEC_SUFFIX if is_sec_host(host) else host
+
+
+def _blank() -> dict[str, Any]:
+    return {"sent": 0, "failed": {"total": 0, "429": 0, "5xx": 0, "timeout": 0, "other": 0}}
+
+
+class RequestCounts:
+    """Requests sent to each host and how many failed, as counts only (no URL, no item).
+
+    `failed` is split into 429, 5xx, timeout and other; any other error status (a 404, say) and
+    any other transport error are `other`. `take()` is the totals so far; `since(before)` is the
+    difference, which is how one run's report gets its own numbers."""
+
+    def __init__(self) -> None:
+        self._by: dict[str, dict[str, Any]] = {}
+
+    def sent(self, host: str, failure: str | None = None) -> None:
+        c = self._by.setdefault(host, _blank())
+        c["sent"] += 1
+        if failure is not None:
+            c["failed"]["total"] += 1
+            c["failed"][failure] += 1
+
+    def take(self) -> dict[str, dict[str, Any]]:
+        return json.loads(json.dumps(self._by))
+
+    @staticmethod
+    def take_all(by_host: dict) -> dict:
+        """`by_host` with a missing or empty entry made a zero one (so `since` can subtract)."""
+        return {h: v if v and "sent" in v else _blank() for h, v in by_host.items()}
+
+    @staticmethod
+    def since(now: dict, before: dict, hosts: tuple[str, ...]) -> dict[str, dict[str, Any]]:
+        """`now` minus `before` for each host in `hosts` (all zeros for a host never asked)."""
+        out = {}
+        for h in hosts:
+            a, b = now.get(h) or _blank(), before.get(h) or _blank()
+            out[h] = {
+                "sent": a["sent"] - b["sent"],
+                "failed": {k: a["failed"][k] - b["failed"][k] for k in a["failed"]},
+            }
+        return out
+
+
+def failure_kind(status: int | None = None, exc: BaseException | None = None) -> str | None:
+    """None for a good answer; else 429, 5xx, timeout or other."""
+    if exc is not None:
+        return "timeout" if isinstance(exc, httpx.TimeoutException | TimeoutError) else "other"
+    if status is None or status < 400:
+        return None
+    return "429" if status == 429 else "5xx" if status >= 500 else "other"
+
+
 class HttpClient:
     def __init__(
         self,
@@ -144,6 +203,7 @@ class HttpClient:
         self._clock, self._sleep = clock, sleep
         self._last: dict[str, float] = {}
         self.requests_made = 0  # network requests actually sent
+        self.counts = RequestCounts()  # per host, for the run report
 
     @property
     def has_figi_key(self) -> bool:
@@ -180,10 +240,24 @@ class HttpClient:
 
     # --- requests ----------------------------------------------------------------
     def get(self, url: str, params: Mapping[str, Any] | None = None) -> Response:
-        return self._send("GET", url, params, None)
+        return self._counted("GET", url, params, None)
 
     def post_json(self, url: str, body: Any) -> Response:
-        return self._send("POST", url, None, body)
+        return self._counted("POST", url, None, body)
+
+    def _counted(self, method: str, url: str, params, body) -> Response:
+        """Send, and count it for the run report. A request that was never sent (no contact set,
+        no recorded answer in replay) is not counted; a timeout or a transport error is."""
+        host = count_host((urlsplit(url).hostname or "").lower())
+        try:
+            resp = self._send(method, url, params, body)
+        except (NotRecorded, SecContactMissing):
+            raise
+        except Exception as e:
+            self.counts.sent(host, failure_kind(exc=e))
+            raise
+        self.counts.sent(host, failure_kind(status=resp.status))
+        return resp
 
     def _send(self, method: str, url: str, params: Mapping[str, Any] | None, body: Any) -> Response:
         host = (urlsplit(url).hostname or "").lower()

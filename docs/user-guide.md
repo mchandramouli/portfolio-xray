@@ -135,7 +135,7 @@ Your portfolio, your settings and your account matching come back as they were. 
 | Security identifier lookups | api.openfigi.com | Tickers, CUSIPs and ISINs. With a key: the key |
 | Stock and fund details | Yahoo Finance (through the `yfinance` library) | Tickers |
 
-That is all. Your statements, account numbers, holdings amounts, account names and totals are never sent anywhere. The SEC contact goes only to sec.gov. The app has no accounts, no analytics, and no outside service of its own.
+That is all. Your statements, account numbers, holdings amounts, account names and totals are never sent anywhere. The SEC contact goes only to sec.gov. The page you open in your browser makes no outside call of its own: it talks only to the app on your computer, and the three lookups above are made by the app behind it. The app has no accounts, no analytics, and no outside service of its own.
 
 Your files: a statement's account number is stored only as a salted fingerprint and its last four digits, never in full. Account and plan names in a file are not stored.
 
