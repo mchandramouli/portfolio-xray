@@ -2023,6 +2023,52 @@
    "shortName": "Linde plc"
   }
  },
+ "LINIX": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.46580002,
+    "cashPosition": 0.0078,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0068,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.5197
+   },
+   "overview_category": "Target-Date 2030",
+   "sector_weightings": {
+    "basic_materials": 0.0344,
+    "communication_services": 0.0729,
+    "consumer_cyclical": 0.0792,
+    "consumer_defensive": 0.0431,
+    "energy": 0.045100003,
+    "financial_services": 0.1478,
+    "healthcare": 0.0837,
+    "industrials": 0.1121,
+    "realestate": 0.0508,
+    "technology": 0.2976,
+    "utilities": 0.0334
+   },
+   "top_holdings": {
+    "BICBX": 0.0749776,
+    "BIGBX": 0.12799421,
+    "BISBX": 0.09882,
+    "BLCBX": 0.030555502,
+    "BLGBX": 0.059156097,
+    "BREBX": 0.0165766,
+    "IGF": 0.0156295,
+    "IXUS": 0.1762463,
+    "STIP": 0.0780239
+   }
+  },
+  "info": {
+   "category": null,
+   "country": null,
+   "longName": "BlackRock LifePath Index 2030 Instl",
+   "marketCap": null,
+   "quoteType": "MUTUALFUND",
+   "sector": null,
+   "shortName": "BlackRock LifePath\u00ae Index 2030"
+  }
+ },
  "LLY": {
   "fund": null,
   "info": {
@@ -2817,6 +2863,30 @@
    "shortName": "Phillips 66"
   }
  },
+ "PTTRX": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 1.5408,
+    "cashPosition": -0.58849996,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.052399997,
+    "preferredPosition": 0.00029999999,
+    "stockPosition": -0.005
+   },
+   "overview_category": "Intermediate Core-Plus Bond",
+   "sector_weightings": {},
+   "top_holdings": {}
+  },
+  "info": {
+   "category": null,
+   "country": null,
+   "longName": "PIMCO Total Return Instl",
+   "marketCap": null,
+   "quoteType": "MUTUALFUND",
+   "sector": null,
+   "shortName": "PIMCO Funds Total Return Fund I"
+  }
+ },
  "PWCDF": {
   "fund": null,
   "info": {
@@ -3571,6 +3641,53 @@
    "quoteType": "EQUITY",
    "sector": "Communication Services",
    "shortName": "Vodafone Group Plc"
+  }
+ },
+ "VONV": {
+  "fund": {
+   "asset_classes": {
+    "bondPosition": 0.0,
+    "cashPosition": 0.0021,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0011,
+    "preferredPosition": 0.0,
+    "stockPosition": 0.9968
+   },
+   "overview_category": "Large Value",
+   "sector_weightings": {
+    "basic_materials": 0.031600002,
+    "communication_services": 0.0293,
+    "consumer_cyclical": 0.1014,
+    "consumer_defensive": 0.077,
+    "energy": 0.0685,
+    "financial_services": 0.18129998,
+    "healthcare": 0.1372,
+    "industrials": 0.0954,
+    "realestate": 0.0346,
+    "technology": 0.2079,
+    "utilities": 0.0358
+   },
+   "top_holdings": {
+    "AAPL": 0.0602911,
+    "ABBV": 0.0126869,
+    "AMZN": 0.0564209,
+    "BRK-B": 0.0266796,
+    "CVX": 0.011539101,
+    "JNJ": 0.017383799,
+    "JPM": 0.0238002,
+    "MSFT": 0.051195696,
+    "WMT": 0.013087,
+    "XOM": 0.0203576
+   }
+  },
+  "info": {
+   "category": "Large Value",
+   "country": null,
+   "longName": "Vanguard Russell 1000 Value Index Fund ETF Shares",
+   "marketCap": null,
+   "quoteType": "ETF",
+   "sector": null,
+   "shortName": "Vanguard Russell 1000 Value ETF"
   }
  },
  "VOO": {
