@@ -7,7 +7,7 @@ Handoff between review sessions. The reviewer reads this first, then updates it 
 - A reviewer model (Fable) checks the work against [design-v2.md](design-v2.md) and [build-spec.md](build-spec.md), verifies claims independently, and amends the docs. The reviewer does not write product code unless asked.
 - The user approves design changes before they are written.
 
-## Where things stand (updated 2026-12-02, end of session)
+## Where things stand (updated 2026-12-03)
 Start here after a break. Check `git log` and the ticks in [tasks.md](tasks.md) before trusting this.
 
 | Item | State |
@@ -15,19 +15,20 @@ Start here after a break. Check `git log` and the ticks in [tasks.md](tasks.md) 
 | Built and reviewed | Phases 0, 1, 1b, 2, 3a, 3b, 3c-1, 3c-2, 3d and tasks 3.27 to 3.31. 800 tests at the end of 3.31 |
 | What the app is now | One engine process owns the database and does all the work; the web app and the CLI call its local API; one container runs both; the data is a host folder |
 | With the builder | Nothing. Release steps 1 to 4 are complete: the user squashed 0.1 to 1.15 into one commit and pushed `main` to a remote on 2026-12-03 (74 commits; the reviewer found no contact email in any commit before the push). Commit ids quoted in these notes from before the squash no longer resolve |
-| Next for the reviewer | Waiting on the user's own clean test from a fresh clone (step 5). Take the findings, then propose fixes; then testers; then Phase 4 tasks. A local branch `backup` still holds the old history with the email: never push it |
-| After that | "Release steps before testers" in tasks.md: live cold run, fix docs, squash to a new root commit and push (user), the user's own clean test, then testers |
+| Clean test, first pass | The user ran the four sample files from a fresh clone on 2026-12-03 (no 401(k) overrides, so Unclassified 10.6%). Eight notes; they became Phase 3e, tasks 3.32 and 3.33. The notes are kept outside the repo in `portfolio-xray-recordings/clean-test-notes.md` |
+| Next for the reviewer | Review 3.32 at its review point (checklist below), then 3.33. A local branch `backup` still holds the old history with the email: never push it |
+| After that | The user's clean test with real statements, then testers |
 | Then | Phase 4, not broken into tasks: targets and drift, account-type view, history, MCP source adapter |
 
 Waiting on the user:
-- **Go-ahead for the live cold run.** It sends the user's SEC contact to the SEC. Ask before running it.
-- **The squash and push are the user's.** The reviewer does not commit, push or rewrite history. The contact email is in commits 0.2 to 0.8, so the squash must be a new root commit.
+- Nothing. The user commits the docs, then gives 3.32 to the builder.
 
 Settled, do not reopen without a reason:
 - One container for now; revisit the layout when the agent is added.
 - One database. A separate lookup-cache database is a possible later change, with the bundle.
 - A save from the page can wait for the lookup in progress during a run; accepted for alpha, to be timed in the live run.
 - Lookup age 90 days.
+- Phase 3e (user, 2026-12-03): the drill skips every one-value level; top tables stay at 25 rows and say so; the other Coverage tables are hidden under "Details", not deleted; "Set account types" is offered after a run and no type is guessed; drilling by clicking the chart is left for later.
 
 ## Product direction (user, 2026-11-30)
 - Anyone can download the app and run it locally as a container pointed at their statements folder.
@@ -425,6 +426,27 @@ Not verified: the real request counts and that run 2 asks SEC nothing on the rea
 - **The warning:** shown in the run summary and `GET /warnings`; no amount in it.
 - **No other behaviour changed:** the full suite, and the four samples' numbers on a fresh bundle.
 - **Docs:** no "30 days" left for lookups.
+
+## Phase 3e review checklist (tasks 3.32 and 3.33)
+Found before the tasks were written (samples, shipped bundle, no overrides): 9 of 15 Unclassified holdings have no symbol and every one fails on save (the symbol arrives as NaN); Contributors under US Equity is 25 of 10,166 rows ($2,163,389.92 of $4,889,469.19); Top names is 25 of 8,004 ($2,661,014.81; other single names $3,051,922.07; not single names $5,269,691.15); US Equity and US Bonds each have one region.
+
+3.32:
+- Save each of the 9 no-symbol holdings through the page, not only the one in the builder's test. Check what key the override is stored under and that the next run still applies it.
+- Two no-symbol holdings with the same description in different accounts: does one save cover both, and is that right?
+- One-value skip: compare the rows under a breadcrumb with the rows from `apply_path` on the full path; totals to the cent at each level, with and without filters. Look for a level that is one-value only under a filter.
+- A drill that skips several levels in a row, and the way back by breadcrumb.
+- Top names and Contributors: recompute the three amounts with plain SQL, with an account filter and an account-type filter.
+- Coverage explanations against the classifier: `reference` is a directly held stock placed by the reference sets; `fund_level` also covers the long-tail "Other (N names)" rows and funds kept whole; `heuristic` covers provider country and description rules.
+- Contact: the saved value is the same shape the SEC client already sends; nothing prints it. Use a placeholder.
+- (e) and (f): read `deviations.md`, then look at the page in a browser.
+
+3.33:
+- Fresh folder in the container: Setup alone; no engine call that needs a contact before it is saved.
+- A run in progress while moving between views; a save on Account settings during a run.
+- Every old browser test still asserts something real, not just the new layout.
+- The 3.30 no-outside-call test and the 3.31 no-Deploy test on every view.
+- Look at each view at a narrow window width.
+- Guide followed from nothing against the new pages.
 
 ## Phase 3c-1 review checklist (tasks 3.15 to 3.19)
 - **Tests and lint:** run them; do not trust the builder's report.
