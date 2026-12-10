@@ -44,6 +44,11 @@ def _fmt(cents: int) -> str:
     return f"${from_cents(cents):,.2f}"
 
 
+def _plural(n: int, word: str) -> str:
+    """ "1 position", "2 positions", "0 positions"."""
+    return f"{n} {word}" if n == 1 else f"{n} {word}s"
+
+
 def make_context(
     data_dir: Path | None,
     salt: SaltStore | None = None,
@@ -150,7 +155,8 @@ def import_cmd(
             for s in rep["snapshots"]:
                 if "total_cents" in s:
                     typer.echo(
-                        f"  {s['account']}: {s['positions']} positions, {_fmt(s['total_cents'])}, "
+                        f"  {s['account']}: {_plural(s['positions'], 'position')}, "
+                        f"{_fmt(s['total_cents'])}, "
                         f"as of {s['date']} ({s['date_source']}), {s['status']}"
                     )
                     if not s["cash_included"]:
@@ -329,7 +335,7 @@ def classify_set(
                 typer.echo(f"not saved: {e}", err=True)
                 raise typer.Exit(2) from None
             raise
-    typer.echo(f"saved; {res['snapshots']} snapshot(s) reclassified")
+    typer.echo(f"saved; {_plural(res['snapshots'], 'snapshot')} reclassified")
     if res["still_unclassified"]:
         typer.echo(f"still unclassified: {res['reason']}")
 
@@ -341,7 +347,7 @@ def rebuild_cmd(data_dir: Path = DataDir):
     with _engine(data_dir) as client:
         res = client.post("/rebuild")
     typer.echo(
-        f"rebuilt {res['snapshots']} snapshot(s), {res['rows']} rows, "
+        f"rebuilt {_plural(res['snapshots'], 'snapshot')}, {res['rows']} rows, "
         f"{res['unclassified']} unclassified, {time.monotonic() - start:.0f}s"
     )
 
@@ -467,6 +473,9 @@ def ui_cmd(
         # Set, so Streamlit does not ask checkip.amazonaws.com for this machine's public address
         # at start-up (it does when the address is 0.0.0.0 and nothing is set here).
         "--browser.serverAddress", "127.0.0.1",
+        # "minimal" hides the Deploy button (which offers to publish the app to Streamlit's cloud)
+        # and the developer options in the menu; the default "auto" shows them on localhost.
+        "--client.toolbarMode", "minimal",
     ]  # fmt: skip
     if os.environ.get("PORTFOLIO_EXEC_UI"):
         # in a container Streamlit becomes the main process, so a stop signal reaches it

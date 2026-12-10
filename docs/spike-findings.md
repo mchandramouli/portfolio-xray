@@ -781,3 +781,16 @@ In every failed column (total, 429, 5xx, timeout, other) the value is 0 in both 
 - The data provider's 0 requests mean every stock and fund was found in the bundle with a date within 90 days; the bundle's fetch dates (about 2026-11-30) will pass 90 days after about 2027-02-28, after which a first run will ask again.
 
 **Cleanup:** container and compose project removed, temporary folders removed. The SEC contact (loaded through the config loader) appears 0 times in `git status`, the diff, tracked files and the files written for this run.
+
+## Task 3.31 results (release docs and two small page fixes)
+Tests: **800 passed** (799 + 1 browser test); ruff clean. Four tests changed their expected wording (see `deviations.md`).
+
+| Exit check | Result |
+|---|---|
+| Guide states no first-run time that is not here | "About 3 seconds" and "one request" for the four samples (320 positions): from "Live rerun after 3.30" (2.6 s, one SEC request). Built-in lookups collected 2026-11-30, reused 90 days: from the same section. After about the end of February 2027: no time stated, "has not been measured" |
+| Guide and README against the privacy table | The README copies the table and the paragraph under it from the guide word for word; nothing added or dropped. Neither contradicts it |
+| Browser test, no Deploy button | Fails before the change (Deploy and the menu present); `viewer` removed Deploy but left the menu; `minimal` removes both and the test passes |
+| `portfolio import` on a one-position file | Prints "1 position" (test in `test_cli.py`) |
+| README has no email-shaped string | None found |
+
+**Could not verify.** The look of the page without the menu was checked only by the test's selectors, not by eye. The guide's placeholder `you@example.com` (an existing line) is the only email-shaped text in the guide.

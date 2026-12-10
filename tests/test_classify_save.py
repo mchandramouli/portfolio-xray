@@ -174,7 +174,7 @@ def test_cli_list_then_set(tmp_path, offline):
     r = run(tmp_path, "classify", "set", "--description", "PIMCO TOTAL RETURN", "--proxy", "PTTRX",
             "--status", "estimate")  # fmt: skip
     assert r.exit_code == 0, r.output
-    assert "1 snapshot(s) reclassified" in r.output
+    assert "1 snapshot reclassified" in r.output
     r = run(tmp_path, "classify", "list")
     assert "PIMCO TOTAL RETURN" not in r.output and "8 holding(s)" in r.output
     saved = yaml.safe_load((tmp_path / "config" / "overrides.yaml").read_text())

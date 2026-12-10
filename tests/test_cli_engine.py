@@ -92,7 +92,7 @@ def test_the_other_commands_use_the_running_engine_too(running):
     assert "401k" in invoke(paths.root, "accounts", "list").output
     assert "9 holding(s)" in invoke(paths.root, "classify", "list").output
     assert "backup written" in invoke(paths.root, "backup").output
-    assert "rebuilt 1 snapshot(s)" in invoke(paths.root, "rebuild").output
+    assert "rebuilt 1 snapshot," in invoke(paths.root, "rebuild").output
     assert invoke(paths.root, "review", "list").exit_code == 0
     assert (
         emb.engine.db.reader().execute("SELECT account_type FROM accounts").fetchone()[0] == "401k"

@@ -168,5 +168,5 @@ def test_cli_rebuild_command(world, tmp_path, monkeypatch):
     monkeypatch.setenv("PORTFOLIO_ENGINE_PORT", str(free_port()))
     r = CliRunner().invoke(cli.app, ["rebuild", "--data-dir", str(root)])
     assert r.exit_code == 0, r.output
-    assert "rebuilt 0 snapshot(s)" in r.output
+    assert "rebuilt 0 snapshots" in r.output
     assert isinstance(ctx.repo, Repo)
