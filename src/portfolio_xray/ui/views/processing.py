@@ -171,12 +171,41 @@ def start(client) -> None:
     except EngineUnreachable:
         st.session_state["start_error"] = "Could not start the sync: the engine is not answering."
         return
+    st.session_state["started_here"] = True  # this session's run: show "What changed" after it
     if not res["started"]:
         st.session_state["start_note"] = "A sync is already running."
     st.session_state.pop("inbox_files", None)
 
 
-def render(client, inbox_label: str, run_every: int | None = REFRESH_SECONDS) -> None:
+TYPE_LINE = (
+    "Setting a type for each account lets you view accounts together, for example IRA, Roth "
+    "and 401k for all retirement money, or taxable alone."
+)
+
+
+def go_buttons(client, *, after_run: bool) -> None:
+    """After a run: "Set account types" and "View the portfolio", the first highlighted while
+    any open account has no type. For a returning user: "View the portfolio" alone."""
+    from portfolio_xray.ui.views import review
+
+    untyped = review.accounts_without_type(client) > 0 if after_run else False
+    if after_run:
+        if st.button("Set account types", key="go_account_settings",
+                     type="primary" if untyped else "secondary"):  # fmt: skip
+            st.session_state["started_here"] = False
+            st.session_state["goto"] = "account_settings"
+            st.rerun(scope="app")
+        st.caption(TYPE_LINE)
+    if st.button("View the portfolio", key="go_portfolio",
+                 type="secondary" if untyped else "primary"):  # fmt: skip
+        st.session_state["started_here"] = False
+        st.session_state["goto"] = "portfolio"
+        st.rerun(scope="app")
+
+
+def render(
+    client, inbox_label: str, run_every: int | None = REFRESH_SECONDS, has_data: bool = False
+) -> None:
     st.subheader("Processing")
     if err := st.session_state.pop("start_error", None):
         st.error(err)
@@ -219,6 +248,13 @@ def render(client, inbox_label: str, run_every: int | None = REFRESH_SECONDS) ->
         ):
             start(client)
             st.rerun(scope="app")
+        if state.summary and not st.session_state.get("started_here"):
+            state.summary = None  # a returning user sees no old "What changed"
         render_state(state)
+        if not state.running:
+            if state.summary and has_data:
+                go_buttons(client, after_run=True)
+            elif has_data:
+                go_buttons(client, after_run=False)
 
     panel()

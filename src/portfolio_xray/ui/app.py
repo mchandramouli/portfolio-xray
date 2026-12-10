@@ -30,7 +30,7 @@ def main() -> None:
     except (EngineUnreachable, EngineError):
         engine_down()
         return
-    render(client, state)
+    build_navigation(client, state).run()
 
 
 def engine_down() -> None:
@@ -48,19 +48,65 @@ def engine_down() -> None:
     retry()
 
 
-def render(client: EngineClient, state: dict) -> None:
-    setup.contact_panel(client, state)
-    processing.render(client, state["inbox"])
-    if msg := st.session_state.get("review_msg"):  # stays until the next action replaces it
-        st.success(msg)  # outside the panel, which closes itself when nothing needs review
-    counts = client.get("/review/counts")
-    with st.expander("Accounts and review", expanded=bool(counts["by_kind"])):
-        review.render(client)
-        setup.key_panel(client, state)
-    if not state["counts"]["current_snapshots"]:
-        st.info("No portfolio yet. Put statements in the inbox and press Start Processing.")
-        return
+def build_navigation(client: EngineClient, state: dict):
+    """The five views through Streamlit's own page navigation. With no SEC contact there is one
+    page, Setup, and Streamlit draws no menu for a single page. Otherwise one menu at the top of
+    every view; Portfolio is left out of it until processed data exists."""
+    if not state["contact_set"]:
+        return st.navigation(
+            [st.Page(lambda: setup.contact_panel(client), title="Setup", url_path="setup")],
+            position="top",
+        )
+    has_data = bool(state["counts"]["current_snapshots"])
+    pages = {
+        "processing": st.Page(
+            lambda: view_processing(client, state, has_data), title="Processing",
+            url_path="processing", default=True,
+        ),
+        "app_settings": st.Page(
+            lambda: view_app_settings(client, state), title="App settings", url_path="app-settings"
+        ),
+        "account_settings": st.Page(
+            lambda: view_account_settings(client), title="Account settings",
+            url_path="account-settings",
+        ),
+    }  # fmt: skip
+    order = ["processing", "app_settings", "account_settings"]
+    if has_data:
+        pages["portfolio"] = st.Page(
+            lambda: view_portfolio(client), title="Portfolio", url_path="portfolio"
+        )
+        order.insert(1, "portfolio")
+    st.session_state["_pages"] = pages
+    return st.navigation([pages[k] for k in order], position="top")
 
+
+def go(name: str) -> None:
+    """Move to a view by name (the buttons on Processing set `goto`)."""
+    st.switch_page(st.session_state["_pages"][name])
+
+
+def view_processing(client: EngineClient, state: dict, has_data: bool) -> None:
+    if target := st.session_state.pop("goto", None):
+        go(target)
+    review.show_message()
+    processing.render(client, state["inbox"], has_data=has_data)
+    review.files_needing_name(client)
+    review.needs_review(client)
+
+
+def view_app_settings(client: EngineClient, state: dict) -> None:
+    setup.contact_settings(client)
+    setup.key_panel(client, state)
+
+
+def view_account_settings(client: EngineClient) -> None:
+    review.show_message()
+    review.account_settings(client)
+
+
+def view_portfolio(client: EngineClient) -> None:
+    review.show_message()
     st.session_state.setdefault("path", [])
     st.session_state.setdefault(
         "nav", 0
@@ -259,7 +305,7 @@ def coverage(client: EngineClient, df) -> None:
         st.error(
             f"{counts['held_snapshots']} snapshot{'' if counts['held_snapshots'] == 1 else 's'} "
             "held after a sharp drop: confirm or "
-            "discard them under Accounts and review."
+            "discard them on the Processing view."
         )
     if counts["by_kind"]:
         st.subheader("Review queue")

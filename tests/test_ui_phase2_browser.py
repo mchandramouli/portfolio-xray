@@ -9,6 +9,7 @@ import sqlite3
 
 import pytest
 
+from browser_helpers import open_portfolio
 from p2world import build_world
 from portfolio_xray.accounts import Accounts, FixedSalt
 from portfolio_xray.config import Config
@@ -37,7 +38,7 @@ def test_top_names_overlap_and_coverage_views(app_url):
     with playwright_sync.sync_playwright() as p:
         b = p.chromium.launch(executable_path=SHELLS[-1])
         page = b.new_page(viewport={"width": 1400, "height": 1000})
-        page.goto(app_url)
+        open_portfolio(page, app_url)
 
         page.get_by_role("tab", name="Top names").click()
         page.get_by_text(re.compile(r"^(Top 25 of [\d,]+ names|Names)$")).wait_for(timeout=30000)

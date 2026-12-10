@@ -233,7 +233,14 @@ def test_app_renders_the_sample_database_without_errors(sample_db, monkeypatch):
     try:
         monkeypatch.setenv("PORTFOLIO_ENGINE_URL", emb.url)
         app = Path(__file__).parent.parent / "src/portfolio_xray/ui/app.py"
-        at = AppTest.from_file(str(app), default_timeout=60).run()
+        from portfolio_xray.engine.client import EngineClient
+
+        EngineClient(emb.url).post(
+            "/settings/contact", {"contact": "Test Person x@example.invalid"}
+        )
+        at = AppTest.from_file(str(app), default_timeout=60)
+        at.session_state["goto"] = "portfolio"  # what "View the portfolio" sets
+        at.run()
         assert not at.exception
         assert any("Unclassified" in w.value for w in at.warning)  # explained, not hidden
         at.session_state["path"] = ["Cash"]
@@ -374,3 +381,29 @@ def test_the_contact_form_joins_name_and_email_and_refuses_a_bad_email():
                         ("N", "a@"), ("N", "a b@c.d")):  # fmt: skip
         contact, problem = join_contact(name, email)
         assert contact == "" and problem
+
+
+# --- task 3.33 (0): the asset-class level is never skipped ----------------------------------
+def test_one_asset_class_still_shows_the_asset_class_level_and_the_breadcrumb_names_it():
+    df = frame(  # a filter left one asset class, as a 401(k) or cash-only account would
+        [dict(asset_class="US Equity", region="US", cap="Large", style="Blend", sector="Tech",
+              underlying_name="Apple", source_holding="VTI", value_cents=600),
+         dict(asset_class="US Equity", region="US", cap="Mid", style="Growth", sector="Energy",
+              underlying_name="Mid Co", source_holding="VO", value_cents=400)]
+    )  # fmt: skip
+    assert q.effective_path(df, []) == []  # opens on the asset-class level
+    assert q.next_level(df, []) == "asset_class"
+    assert len(q.level_children(df, [])) == 1  # a table of one row, as the task says
+    path = q.drill_down(df, [], "US Equity")  # ticking it
+    assert path[0] == "US Equity" and q.next_level(df, path) == "cap"  # region still skipped
+    assert [c[0] for c in q.breadcrumb(df, path)] == ["All", "US Equity"]  # the class is named
+    assert q.drill_up(path, 0) == [] and q.effective_path(df, q.drill_up(path, 0)) == []
+
+
+def test_a_cash_only_frame_opens_on_one_asset_class_and_loses_nothing():
+    df = frame([dict(asset_class="Cash", underlying_name="Sweep", source_holding="SPAXX",
+                     value_cents=250)])  # fmt: skip
+    assert q.effective_path(df, []) == []
+    cash = q.drill_down(df, [], "Cash")
+    assert [c[0] for c in q.breadcrumb(df, cash)] == ["All", "Cash"]
+    assert int(q.apply_path(df, cash)["value_cents"].sum()) == int(df["value_cents"].sum())

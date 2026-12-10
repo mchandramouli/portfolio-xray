@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 import yaml
 
+from browser_helpers import open_portfolio
 from test_ui_browser import RAW, SHELLS, playwright_sync
 
 pytestmark = pytest.mark.skipif(not SHELLS, reason="no Chromium installed for Playwright")
@@ -72,7 +73,7 @@ def test_classify_screen_end_to_end(env):
     with playwright_sync.sync_playwright() as p:
         b = p.chromium.launch(executable_path=SHELLS[-1])
         page = b.new_page(viewport={"width": 1400, "height": 1000})
-        page.goto(url)
+        open_portfolio(page, url)
         page.get_by_role("tab", name="Classify").click()
         box = page.get_by_label("Public fund ticker to classify it as")
         box.wait_for(timeout=30000)

@@ -86,6 +86,13 @@ def engine(tmp_path, monkeypatch):
     emb.stop()
 
 
+def set_contact(emb) -> None:
+    """A placeholder contact through the API, so the page is past Setup."""
+    from portfolio_xray.engine.client import EngineClient
+
+    EngineClient(emb.url).post("/settings/contact", {"contact": "Test Person x@example.invalid"})
+
+
 def run(**state) -> AppTest:
     at = AppTest.from_file(str(APP), default_timeout=60)
     for k, v in state.items():
@@ -100,11 +107,14 @@ def test_the_web_app_starts_with_no_data_folder_and_no_data_path(engine):
     assert not at.exception
     assert at.title[0].value == "Portfolio X-Ray"
     assert any("a contact for the SEC" in w.value for w in at.warning)  # first run, from /state
-    assert any("No portfolio yet" in i.value for i in at.info)
+    assert not at.tabs  # Setup alone: the form only, no file list, no tabs
+    assert [b.label for b in at.button] == ["Save contact"]  # no Start Processing, no menu
+    assert [t.label for t in at.text_input] == ["Name", "Email"]
 
 
 def test_the_page_shows_the_user_s_folder_not_the_engine_s_path(engine, monkeypatch):
     emb, paths = engine
+    set_contact(emb)  # past Setup, onto Processing
     emb.engine.inbox_label = lambda: "/Users/someone/statements/inbox"  # what the container sets
     at = run()
     text = " ".join(m.value for m in at.markdown)
@@ -148,7 +158,8 @@ def test_the_page_draws_the_portfolio_from_api_answers_only(engine):
     drop(paths, WFR)
     emb.engine.job.start()
     emb.engine.job.join(60)
-    at = run()
+    set_contact(emb)
+    at = run(goto="portfolio")  # the Processing view's "View the portfolio" button sets this
     assert not at.exception
     assert len(at.tabs) == 5
     assert at.metric  # "Value here"

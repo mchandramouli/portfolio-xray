@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pytest
 
+from browser_helpers import open_portfolio
+
 playwright_sync = pytest.importorskip("playwright.sync_api")
 
 _PATTERNS = (
@@ -82,7 +84,7 @@ def test_drill_down_by_table_and_up_by_breadcrumb(app_url):
     with playwright_sync.sync_playwright() as p:
         b = p.chromium.launch(executable_path=SHELLS[-1])
         page = b.new_page(viewport={"width": 1400, "height": 1000})
-        page.goto(app_url)
+        open_portfolio(page, app_url)
         page.get_by_text(re.compile(r"Level: ")).first.wait_for(timeout=30000)
         assert level(page) == "Asset class"
         assert "does nothing when clicked" in page.inner_text("body")

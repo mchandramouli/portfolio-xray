@@ -43,9 +43,10 @@ def effective_path(df: pd.DataFrame, path: list[str]) -> list[str]:
     """Skip every level whose rows all share one value, whatever the value, so a drill does not
     step through a one-row table ("US" under US Equity, "Unknown" under bonds). The path stays a
     list of real values and the rows under it are the same rows: nothing is added or dropped.
-    A path can skip several levels in a row."""
+    A path can skip several levels in a row. The asset-class level (the root) is never skipped:
+    a filter that leaves one class still opens on a one-row table of it."""
     path = list(path)
-    while len(path) < len(LEVELS) - 1:
+    while path and len(path) < len(LEVELS) - 1:
         kids = level_children(df, path)
         if len(kids) == 1:
             path.append(kids.iloc[0, 0])
@@ -67,10 +68,11 @@ def drill_up(path: list[str], index: int) -> list[str]:
 
 def chosen_steps(df: pd.DataFrame, path: list[str]) -> list[int]:
     """The 1-based positions in `path` the user chose. A step is skipped, and so not shown in
-    the breadcrumb, when its level had one value to pick (the table had one row)."""
+    the breadcrumb, when its level had one value to pick (the table had one row). Step 1, the
+    asset class, is always chosen: its table is always shown."""
     keep = []
     for i in range(1, len(path) + 1):
-        if len(level_children(df, path[: i - 1])) > 1:
+        if i == 1 or len(level_children(df, path[: i - 1])) > 1:
             keep.append(i)
     return keep
 
