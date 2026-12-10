@@ -487,6 +487,27 @@ Local HTTP, JSON. Default address `127.0.0.1:8502`; `PORTFOLIO_ENGINE_URL` tells
 | `GET /sync` | The running or latest run: `{run_id, status, started_at, files[], stage, activity[], reason, summary}` |
 | `POST /sync` | Starts a run, or returns the running one: `{run_id, started}` |
 
+### Paths (task 3.18: writes)
+Bodies are JSON; unknown fields are refused (422). Errors are `{error: "a plain sentence"}`.
+
+| Path | Body | Does |
+|---|---|---|
+| `POST /settings/contact` | `{contact}` | Saves the SEC contact to `config.yaml` (owner-only); look-through turns on from the next run. Returns `{contact_set: true}`, never the value |
+| `POST /settings/openfigi-key` | `{key}` | Saves the key in the secrets store. Returns `{openfigi_key_set, stored_in}`, never the key |
+| `DELETE /settings/openfigi-key` | | Removes it from the keychain and the file |
+| `POST /accounts/{account_key}/name` | `{name}` | Renames an account |
+| `POST /accounts/{account_key}/type` | `{account_type}` | Sets the type; closes its `unknown_account_type` item |
+| `POST /files/{file_hash}/name` | `{name}` | Records the name for a file with no account number; the next run imports it and closes its `unnamed_account` item |
+| `POST /snapshots/{snapshot_id}/confirm` | | Makes a held statement current |
+| `POST /snapshots/{snapshot_id}/discard` | | Deletes a held statement and forgets its file, so the same file imports again |
+| `POST /review/items/{item_id}/dismiss` | | Dismisses an item |
+| `POST /classify` | `{symbol\|cusip\|description, proxy\|rows, status}` | Saves an override and reclassifies the current snapshots |
+| `POST /backup` | | Writes a database copy to `backups/`, keeps the last three |
+| `POST /rebuild` | | Recomputes every stored snapshot's exposure rows |
+| `POST /sync` | | Starts a run (see reads) |
+
+A write waits its turn behind the in-process write lock: during a run it waits for the file being imported to commit, then succeeds.
+
 Reads use a read-only connection and never wait for a writer. They return committed rows only, so a snapshot still `building` is never in them. The data-frame shaping the page does (drill, top names, overlap, method shares) is done in the web app from `/exposures`, in `ui/frames.py` (task 3.20).
 
 Schema changes in 3c, edited in place: `sync_files` and `sync_activity` are removed; `sync_runs` keeps `run_id`, `started_at`, `finished_at`, `status` and `report` and loses `pid`, `heartbeat_at`, `stage`, `stage_done`, `stage_total` and `eta_seconds`. The journal stays WAL.

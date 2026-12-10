@@ -31,7 +31,11 @@ def _env(monkeypatch):
 
 
 def offline_ctx(paths, repo):
-    return build_context(paths, repo, FixedSalt("s"), RECORDED.get)
+    from engine_helpers import NoNetwork
+
+    return build_context(
+        paths, repo, FixedSalt("s"), RECORDED.get, http=NoNetwork(paths.root / ".n")
+    )
 
 
 def make(tmp_path, **kw):

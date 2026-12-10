@@ -13,10 +13,20 @@ from contextlib import asynccontextmanager
 from typing import Annotated, Any
 
 from fastapi import FastAPI, Query, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from ..paths import DataPaths
 from .core import Engine, NotReady
+from .models import (
+    AccountName,
+    AccountType,
+    ClassifyBody,
+    ContactBody,
+    FileName,
+    KeyBody,
+)
+from .writes import ActionError
 
 CLIENT_HEADER = "X-Portfolio-Client"
 log = logging.getLogger("portfolio_xray.engine")
@@ -80,6 +90,14 @@ def create_app(
     @app.exception_handler(ApiError)
     async def api_error(_: Request, e: ApiError):
         return JSONResponse({"error": e.message}, status_code=e.status)
+
+    @app.exception_handler(ActionError)
+    async def action_error(_: Request, e: ActionError):
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+    @app.exception_handler(RequestValidationError)
+    async def bad_body(_: Request, e: RequestValidationError):
+        return JSONResponse({"error": "That request was not understood."}, status_code=422)
 
     @app.exception_handler(NotReady)
     async def not_ready(_: Request, e: NotReady):
@@ -158,6 +176,67 @@ def create_app(
     @app.get("/unclassified")
     def unclassified() -> list[dict]:
         return q.unclassified_holdings(eng.read())
+
+    # --- writes -----------------------------------------------------------------------
+    # The contact and the key are write-only: saved here, never returned, never logged.
+    @app.post("/settings/contact")
+    def save_contact(body: ContactBody) -> dict:
+        eng.writes.save_contact(body.contact)
+        return {"contact_set": True}
+
+    @app.post("/settings/openfigi-key")
+    def save_key(body: KeyBody) -> dict:
+        return {"openfigi_key_set": True, "stored_in": eng.writes.save_key(body.key)}
+
+    @app.delete("/settings/openfigi-key")
+    def clear_key() -> dict:
+        eng.writes.clear_key()
+        return {"openfigi_key_set": False}
+
+    @app.post("/accounts/{account_key}/name")
+    def name_account(account_key: str, body: AccountName) -> dict:
+        eng.writes.name_account(account_key, body.name)
+        return {"ok": True}
+
+    @app.post("/accounts/{account_key}/type")
+    def set_type(account_key: str, body: AccountType) -> dict:
+        eng.writes.set_account_type(account_key, body.account_type)
+        return {"ok": True}
+
+    @app.post("/files/{file_hash}/name")
+    def name_file(file_hash: str, body: FileName) -> dict:
+        eng.writes.name_waiting_file(file_hash, body.name)
+        return {"ok": True}
+
+    @app.post("/snapshots/{snapshot_id}/confirm")
+    def confirm(snapshot_id: int) -> dict:
+        eng.writes.confirm_held(snapshot_id)
+        return {"ok": True}
+
+    @app.post("/snapshots/{snapshot_id}/discard")
+    def discard(snapshot_id: int) -> dict:
+        eng.writes.discard_held(snapshot_id)
+        return {"ok": True}
+
+    @app.post("/review/items/{item_id}/dismiss")
+    def dismiss(item_id: int) -> dict:
+        eng.writes.dismiss_item(item_id)
+        return {"ok": True}
+
+    @app.post("/classify")
+    def classify(body: ClassifyBody) -> dict:
+        return eng.writes.classify(
+            body.symbol, body.cusip, body.description,
+            proxy=body.proxy, rows=body.rows, status=body.status,
+        )  # fmt: skip
+
+    @app.post("/backup")
+    def backup() -> dict:
+        return {"name": eng.writes.backup()}
+
+    @app.post("/rebuild")
+    def rebuild() -> dict:
+        return eng.writes.rebuild()
 
     @app.post("/sync")
     def start_sync() -> dict:

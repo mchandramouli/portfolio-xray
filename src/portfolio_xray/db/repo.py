@@ -207,19 +207,51 @@ class Repo:
         return out
 
     def new_security_ids(self, snapshot_ids: list[int]) -> list[tuple[str, str | None]]:
-        """(security_id, name) in these snapshots' exposure rows and in no other snapshot's."""
+        """(security_id, name) of the securities these snapshots hold *directly* (a position of
+        its own, not a stock seen through a fund) and that no other snapshot holds directly.
+
+        Look-through exposure rows name thousands of underlying stocks the user never bought;
+        counting them said "8,010 new securities" for a portfolio of 320 positions."""
         if not snapshot_ids:
             return []
         marks = ",".join("?" * len(snapshot_ids))
+        direct = (  # an exposure row that is its own position: the position's symbol is its source
+            "FROM exposures e JOIN positions p ON p.position_id = e.position_id "
+            "JOIN securities s ON s.security_id = e.security_id "
+            "WHERE e.security_id IS NOT NULL AND e.method NOT IN ('lookthrough', 'proxy') "
+            "AND e.snapshot_id"
+        )
         rows = self.conn.execute(
-            f"SELECT DISTINCT e.security_id, s.name FROM exposures e "  # noqa: S608 - placeholders
-            f"JOIN securities s ON s.security_id = e.security_id "
-            f"WHERE e.snapshot_id IN ({marks}) AND e.security_id NOT IN "
-            f"(SELECT security_id FROM exposures WHERE security_id IS NOT NULL "
-            f"AND snapshot_id NOT IN ({marks})) ORDER BY s.name",
+            f"SELECT DISTINCT e.security_id, s.name {direct} IN ({marks}) "  # noqa: S608
+            f"AND e.security_id NOT IN (SELECT e.security_id {direct} NOT IN ({marks})) "
+            f"ORDER BY s.name",
             [*snapshot_ids, *snapshot_ids],
         ).fetchall()
         return [(r[0], r[1]) for r in rows]
+
+    def forget_import_if_unused(self, file_hash: str) -> bool:
+        """Remove a file's import record when no snapshot is left that came from it, so the
+        same file can be imported again."""
+        left = self.conn.execute(
+            "SELECT 1 FROM snapshots WHERE file_hash = ? LIMIT 1", (file_hash,)
+        ).fetchone()
+        if left:
+            return False
+        self.conn.execute("DELETE FROM import_files WHERE file_hash = ?", (file_hash,))
+        self.conn.commit()
+        return True
+
+    def close_unnamed_items_for(self, institution: str, source: str) -> int:
+        """Close the open `unnamed_account` items of this institution and source: the file
+        that raised them has been named and imported."""
+        cur = self.conn.execute(
+            "UPDATE review_items SET status = 'resolved', resolved_at = ? "
+            "WHERE kind = 'unnamed_account' AND status = 'open' "
+            "AND json_extract(ref, '$.institution') = ? AND json_extract(ref, '$.source') = ?",
+            (now(), institution, source),
+        )
+        self.conn.commit()
+        return cur.rowcount
 
     def mark_filing_checked(self, filing_id: int) -> None:
         """Stamp a stored filing as just checked. The filing itself is never rewritten."""

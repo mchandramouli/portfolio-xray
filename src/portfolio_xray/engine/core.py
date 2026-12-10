@@ -26,8 +26,10 @@ class Engine:
         self.ctx = None
         self.ready = False
         self.recovered: dict[str, int] = {}
+        self.pending_context = False
         self._mu = threading.Lock()
         self.job = None
+        self.writes = None
 
     # --- lifecycle -------------------------------------------------------------------
     def start(self) -> None:
@@ -42,6 +44,9 @@ class Engine:
         from .job import SyncJob
 
         self.job = SyncJob(self)
+        from .writes import Writes
+
+        self.writes = Writes(self)
         self.ready = True
 
     def build_ctx(self):
@@ -50,6 +55,14 @@ class Engine:
         if self._make_ctx is not None:
             return self._make_ctx(self.paths, self.db.repo)
         return build_context(self.paths, self.db.repo)
+
+    def rebuild_context(self) -> None:
+        """Rebuild the classifier after a setting changed (the SEC contact turns look-through
+        on; an OpenFIGI key speeds it up). Not while a run is using the old one."""
+        if self.job is not None and self.job.running:
+            self.pending_context = True  # picked up when the run ends
+            return
+        self.ctx = self.build_ctx()
 
     def stop(self, grace: float = 15.0) -> bool:
         """End a run at its next position, then close the database. True when it ended inside

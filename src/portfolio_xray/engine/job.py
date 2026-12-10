@@ -85,6 +85,9 @@ class SyncJob:
             except Exception:  # a failed copy never fails the run
                 sink.activity("The backup copy could not be written.")
             eng.paths.tighten()
+            if eng.pending_context:
+                eng.pending_context = False
+                eng.ctx = eng.build_ctx()
             del report
         except StopRequested:
             sink.fail(STOPPED_REASON)
