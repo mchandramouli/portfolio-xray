@@ -770,7 +770,27 @@ class Repo:
             "other_derivatives_weight, fetched_at) VALUES (?,?,?,?,?)",
             (series_id, period_date, accession_no, other_weight, now()),
         )
+        self.clear_no_filing(series_id)  # a stored filing, by any route, ends the mark
         return int(cur.lastrowid)
+
+    # --- "SEC has no filing for this fund" marks --------------------------------------------
+    def no_filing_mark(self, series_id: str) -> str | None:
+        r = self.conn.execute(
+            "SELECT checked_at FROM fund_no_filing WHERE series_id = ?", (series_id,)
+        ).fetchone()
+        return r[0] if r else None
+
+    def mark_no_filing(self, series_id: str) -> None:
+        """Remember that SEC answered, and had no usable filing, for this series."""
+        self.conn.execute(
+            "INSERT INTO fund_no_filing (series_id, checked_at) VALUES (?, ?) "
+            "ON CONFLICT(series_id) DO UPDATE SET checked_at = excluded.checked_at",
+            (series_id, now()),
+        )
+        self.conn.commit()
+
+    def clear_no_filing(self, series_id: str) -> None:
+        self.conn.execute("DELETE FROM fund_no_filing WHERE series_id = ?", (series_id,))
 
     def insert_holdings(self, filing_id: int, rows: list[dict]) -> None:
         cols = ("line_no", "security_id", "name", "cusip", "isin", "value_cents", "bucket",

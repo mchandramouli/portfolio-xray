@@ -333,7 +333,7 @@ def _refresh_stale(ctx, sink: SyncSink) -> dict[str, int]:
         for series, cik in repo.funds_without_filing(tickers):
             if fresh.host_down(nport.SEC):
                 break
-            if series in nport.no_filing:  # SEC already said none, earlier in this run
+            if series in nport.no_filing or nport._marked(series):  # SEC said none, recently
                 continue
             sink.activity(f"Looking for holdings of fund series {series}...")
             try:

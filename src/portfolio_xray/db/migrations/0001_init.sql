@@ -143,6 +143,11 @@ CREATE TABLE fund_filings (                   -- one row per period; never overw
   UNIQUE (series_id, period_date)
 );
 
+CREATE TABLE fund_no_filing (                 -- SEC said "no filing" for this series, at checked_at
+  series_id  TEXT PRIMARY KEY,                -- not a column on funds: that table is replaced on refresh
+  checked_at TEXT NOT NULL                    -- not a bundle table: never seeded, never exported
+);
+
 CREATE TABLE fund_holdings (
   filing_id      INTEGER NOT NULL REFERENCES fund_filings(filing_id) ON DELETE CASCADE,
   line_no        INTEGER NOT NULL,
