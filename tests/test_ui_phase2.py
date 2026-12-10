@@ -66,35 +66,6 @@ def test_overlap_with_one_fund_is_a_single_cell():
     assert q.overlap_matrix(df).shape == (1, 1)
 
 
-def test_share_by_method_group_and_filing_dates():
-    df = frame(
-        [
-            ("A", "a", "F", "US Equity", "lookthrough", 600, "2026-07-31"),
-            ("B", "b", "F", "US Equity", "proxy", 100, "2026-09-30"),
-            (None, "c", "G", "US Equity", "manual", 100, None),
-            (None, "d", "H", "Unclassified", "unclassified", 200, None),
-        ]
-    )
-    s = q.share_by_method_group(df)
-    assert s["resolved"] == pytest.approx(80.0) and s["unclassified"] == pytest.approx(20.0)
-    d = q.dollars_by_filing_date(df)
-    assert list(d["data_as_of"]) == ["2026-07-31", "2026-09-30"]
-    assert q.share_by_method_group(frame([])) == {"resolved": 0.0, "unclassified": 0.0}
-
-
-def test_lookthrough_table_flags_a_fund_over_ten_percent_other():
-    cov = pd.DataFrame(
-        {
-            "fund": ["VOO", "PCRIX"], "oldest": ["2026-09-30", "2026-09-30"],
-            "newest": ["2026-09-30", "2026-09-30"], "value_cents": [1000, 1000],
-            "tail_cents": [40, 0], "other_cents": [-1, -169],
-        }
-    )  # fmt: skip
-    t = q.lookthrough_table(cov)
-    assert list(t["flag"]) == ["", "OTHER OVER 10%"]
-    assert t.iloc[0]["tail_share"] == 4.0 and t.iloc[1]["other_share"] == -16.9
-
-
 def test_real_import_feeds_top_names_overlap_and_coverage():
     repo, clf, _ = build_world()
     import_file(repo, Accounts(repo, FixedSalt("t"), Config()), clf, WF)
@@ -106,6 +77,3 @@ def test_real_import_feeds_top_names_overlap_and_coverage():
     m = q.overlap_matrix(df)
     assert {"VTI", "VXUS"} <= set(m.index)
     assert m.loc["VTI", "VXUS"] < 15.0  # US total market vs total international: little overlap
-    cov = q.lookthrough_table(q.lookthrough_coverage(conn))
-    assert {"VTI", "VXUS"} <= set(cov["fund"])
-    assert q.dollars_by_filing_date(df)["data_as_of"].nunique() >= 2

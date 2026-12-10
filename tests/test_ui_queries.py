@@ -242,7 +242,7 @@ def test_app_renders_the_sample_database_without_errors(sample_db, monkeypatch):
         at.session_state["goto"] = "portfolio"  # what "View the portfolio" sets
         at.run()
         assert not at.exception
-        assert any("Unclassified" in w.value for w in at.warning)  # explained, not hidden
+        assert not [w for w in at.warning if "Unclassified:" in w.value]  # 3.36 (e): removed
         at.session_state["path"] = ["Cash"]
         at.run()
         assert not at.exception

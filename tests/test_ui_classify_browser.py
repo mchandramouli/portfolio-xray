@@ -80,7 +80,7 @@ def test_classify_screen_end_to_end(env):
         box.fill("VTI")
         box.press("Enter")  # commit the text before the click
         page.get_by_role("button", name="Save", exact=True).click()
-        page.get_by_text("Saved Mystery Fund. Classified.").wait_for(timeout=30000)
+        page.get_by_text("Classified: Mystery Fund.").wait_for(timeout=30000)
         page.get_by_role("tab", name="Classify").click()
         page.get_by_text("Nothing is Unclassified.").wait_for(timeout=10000)
         b.close()

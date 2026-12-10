@@ -145,7 +145,7 @@ def view_portfolio(client: EngineClient) -> None:
     with overlap_tab:
         overlap(df)
     with coverage_tab:
-        coverage(client, df)
+        coverage(df)
     with classify_tab:
         classify(client)
 
@@ -169,7 +169,7 @@ def drill(df) -> None:
     st.caption(
         f"Level: **{fr.LEVEL_LABELS.get(level, 'Holdings')}**. "
         "The chart is a picture of this level and does nothing when clicked. "
-        "To go deeper, tick a row in the table; to go back, click a part of the path above."
+        "To go deeper, click a row in the table; to go back, click a part of the path above."
     )
     c1, c2 = st.columns(2)
     c1.metric("Value here", fr.fmt_money(here))
@@ -198,12 +198,12 @@ def drill(df) -> None:
     with right:
         shown = fr.drill_table(kids, level, here)
         event = st.dataframe(
-            shown, hide_index=True, on_select="rerun", selection_mode="single-row",
+            shown, hide_index=True, on_select="rerun", selection_mode="single-cell",
             key=f"tbl{st.session_state['nav']}", width="stretch",
         )  # fmt: skip
-        rows = event.selection.rows if event else []
-        if rows:
-            st.session_state["path"] = fr.drill_down(df, path, str(kids.iloc[rows[0]][level]))
+        cells = event.selection.cells if event else []
+        if cells:  # a click on any cell of a row: the row's position in the data, sorted or not
+            st.session_state["path"] = fr.drill_down(df, path, str(kids.iloc[cells[0][0]][level]))
             st.session_state["nav"] += 1
             st.rerun()
 
@@ -227,6 +227,12 @@ def drill(df) -> None:
 def sectors(df) -> None:
     stocks, total = fr.stock_dollars(df), int(df["value_cents"].sum())
     st.subheader("Sectors")
+    st.caption(
+        "Stocks are the US Equity and Intl Equity dollars, funds looked through included. Bonds, "
+        "cash, alternatives and Unclassified holdings are not included. A holding you classify "
+        "as a stock on the Classify tab is included from then on, under No sector if you gave "
+        "it no sector. Click a sector's row to list its holdings."
+    )
     if not stocks:
         st.info("There are no stocks under the current filters.")
         return
@@ -239,13 +245,32 @@ def sectors(df) -> None:
         config=fr.CHART_CONFIG,
         key="sector_chart",
     )
-    st.dataframe(fr.sector_table(df), hide_index=True, width="stretch", key="sector_table")
-    st.caption(
-        "Stocks are the US Equity and Intl Equity dollars, funds looked through included. Bonds, "
-        "cash, alternatives and Unclassified holdings are not included. A holding you classify "
-        "as a stock on the Classify tab is included from then on, under No sector if you gave "
-        "it no sector."
-    )
+    table = fr.sector_table(df)
+    event = st.dataframe(
+        table, hide_index=True, width="stretch", height="content", on_select="rerun",
+        selection_mode="single-cell", key=f"sector_table{st.session_state['nav']}",
+    )  # fmt: skip
+    cells = event.selection.cells if event else []
+    if not cells:
+        return
+    sector = str(table.iloc[cells[0][0]]["Sector"])
+    if sector == "Total":
+        return
+    top, count, not_shown = fr.sector_holdings(df, sector)
+    st.subheader(fr.sector_holdings_title(sector, count))
+    top["Value"] = top["value_cents"].map(fr.fmt_money)
+    st.dataframe(
+        top[["underlying_name", "Value", "Share"]].rename(
+            columns={"underlying_name": f"Sector: {sector}"}
+        ),
+        hide_index=True, width="stretch",
+    )  # fmt: skip
+    if count > len(top):
+        st.caption(
+            f"The other {count - len(top):,} holdings add up to {fr.fmt_money(not_shown)}. "
+            f"Shown plus not shown is {fr.fmt_money(int(top['value_cents'].sum()) + not_shown)}, "
+            f"the {sector} bar."
+        )
 
 
 def top_names(df) -> None:
@@ -294,93 +319,21 @@ def overlap(df) -> None:
     st.plotly_chart(fig, key="overlap_chart")
 
 
-def coverage(client: EngineClient, df) -> None:
-    total = int(df["value_cents"].sum())
+def coverage(df) -> None:
     st.subheader("How each dollar was classified")
-    st.caption(
-        "Every dollar is counted once, by the first of these that could identify it. The "
-        "total is the portfolio total under the current filters."
+    st.markdown(
+        "This table shows how each dollar of your portfolio was classified. The legend under it "
+        "explains each method. After you classify a holding on the Classify tab, come back here "
+        "to see the Unclassified share fall."
     )
     table = fr.method_table(df)
-    for method, text in zip(table["Method"], table["What it means"], strict=True):
-        if text:  # one plain line per method that appears, then the numbers
-            st.markdown(f"- **{method}**: {text}")
     st.dataframe(
         table[["Method", "Value", "Share"]], hide_index=True, width="stretch",
         key="method_table",
     )  # fmt: skip
-    est, _ = fr.estimate_share(df)
-    if est:
-        st.info(
-            f"Estimates: {fr.fmt_money(est)} ({fr.pct(est, total)}) is classified from override "
-            "entries marked `estimate`, judged from a fund's name. Check the plan's fact sheet."
-        )
-    unc = int(df.loc[df["method"] == "unclassified", "value_cents"].sum())
-    if unc:
-        st.warning(
-            f"Unclassified: {fr.fmt_money(unc)} ({fr.pct(unc, total)}). Funds with no category "
-            "and plan funds with no proxy stay here until an override is saved on the Classify tab."
-        )
-        why = pd.DataFrame(client.get("/coverage/unclassified"))
-        why["value"] = why["value_cents"].map(fr.fmt_money)
-        st.dataframe(why[["account", "holding", "reason", "value"]], hide_index=True)
-
-    for w in client.get("/warnings"):
-        st.warning(w)
-    counts = client.get("/review/counts")
-    if counts["held_snapshots"]:
-        st.error(
-            f"{counts['held_snapshots']} snapshot{'' if counts['held_snapshots'] == 1 else 's'} "
-            "held after a sharp drop: confirm or "
-            "discard them on the Processing view."
-        )
-    if counts["by_kind"]:
-        st.subheader("Review queue")
-        st.write({k: v for k, v in sorted(counts["by_kind"].items())})
-
-    with st.expander("Details", expanded=False):
-        share = fr.share_by_method_group(df)
-        st.metric(
-            "Dollars classified by look-through, proxy or manual entry",
-            f"{share['resolved']:.1f}%",
-        )
-        known, stock_total = fr.market_type_coverage(df)
-        if stock_total:
-            st.metric(
-                "Look-through stock dollars with a developed/emerging value (US counts as US)",
-                fr.pct(known, stock_total),
-            )
-        cov = pd.DataFrame(
-            client.get("/coverage/lookthrough"),
-            columns=["fund", "oldest", "newest", "value_cents", "tail_cents", "other_cents"],
-        )
-        lt = fr.lookthrough_table(cov)
-        if len(lt):
-            st.subheader("Look-through by fund")
-            st.caption(
-                "Filing dates are per fund and can differ between funds. 'Tail' is the share "
-                "left in 'Other (N names)' rows; 'Other' is the netted derivatives and short "
-                "positions."
-            )
-            st.dataframe(lt, hide_index=True)
-            for f in lt.loc[lt["flag"] != "", "fund"]:
-                st.warning(
-                    f"{f}: Other/Derivatives is over 10% of the fund; its look-through is thin."
-                )
-            dates = fr.dollars_by_filing_date(df)
-            dates["value"] = dates["value_cents"].map(fr.fmt_money)
-            st.subheader("Dollars by filing date")
-            st.dataframe(dates[["data_as_of", "value"]], hide_index=True)
-
-        st.subheader("Accounts")
-        a = pd.DataFrame(client.get("/coverage/accounts"))
-        a["value"] = a["value_cents"].map(fr.fmt_money)
-        a["cash_included"] = a["cash_included"].map({1: "yes", 0: "NOT INCLUDED"})
-        st.dataframe(
-            a[["account", "institution", "account_type", "statement_date", "status",
-               "cash_included", "value"]],
-            hide_index=True,
-        )  # fmt: skip
+    for method, text in zip(table["Method"], table["What it means"], strict=True):
+        if text:  # the legend: one line per method shown
+            st.markdown(f"- **{method}**: {text}")
 
 
 ROW_FIELDS = [
@@ -405,32 +358,38 @@ def rows_from_editor(frame) -> list[dict]:
 
 def classify(client: EngineClient) -> None:
     """Classify Unclassified holdings. Saving is a call to the engine, which writes the
-    overrides file and reclassifies the current snapshots."""
+    overrides file and reclassifies the current snapshots. Every widget key carries a counter
+    that a save bumps, so after a save nothing is selected and the form is at its defaults."""
     if msg := st.session_state.pop("classify_msg", None):
         st.success(msg)
     held = pd.DataFrame(client.get("/unclassified"))
     if held.empty:
         st.info("Nothing is Unclassified.")
         return
+    n = st.session_state.get("cl_n", 0)
+    k = {name: f"{name}{n}" for name in ("cl_table", "cl_pick", "cl_mode", "cl_status",
+                                         "cl_proxy", "cl_rows", "cl_last")}  # fmt: skip
     held = fr.held_frame(held)
     names = [fr.holding_label(r) for r in held.to_dict("records")]
-    st.caption("Tick a row to choose that holding below, or pick one from the list.")
+    st.caption("Click a row to choose that holding below, or pick one from the list.")
     event = st.dataframe(
         held[["symbol", "cusip", "description", "value", "reason"]], hide_index=True,
-        on_select="rerun", selection_mode="single-row", key="cl_table", width="stretch",
+        on_select="rerun", selection_mode="single-cell", key=k["cl_table"], width="stretch",
     )  # fmt: skip
-    rows = event.selection.rows if event else []
-    if rows and st.session_state.get("cl_last_row") != rows[0]:
-        st.session_state["cl_pick"] = rows[0]  # the table chose; the dropdown shows it
-    st.session_state["cl_last_row"] = rows[0] if rows else None
-    if st.session_state.get("cl_pick", 0) >= len(names):
-        st.session_state["cl_pick"] = 0  # the list got shorter after a save
-    pick = st.selectbox("Holding", range(len(names)), format_func=names.__getitem__, key="cl_pick")
-    mode = st.radio("Classify by", ["Proxy ticker", "Rows"], horizontal=True, key="cl_mode")
-    status = st.selectbox("Status", ["confirmed", "estimate"], key="cl_status")
+    cells = event.selection.cells if event else []
+    row = cells[0][0] if cells else None
+    if row is not None and st.session_state.get(k["cl_last"]) != cells[0]:
+        st.session_state[k["cl_pick"]] = row  # the table chose; the dropdown shows it
+    st.session_state[k["cl_last"]] = cells[0] if cells else None
+    if st.session_state.get(k["cl_pick"], 0) >= len(names):
+        st.session_state[k["cl_pick"]] = 0
+    pick = st.selectbox("Holding", range(len(names)), format_func=names.__getitem__,
+                        key=k["cl_pick"])  # fmt: skip
+    mode = st.radio("Classify by", ["Proxy ticker", "Rows"], horizontal=True, key=k["cl_mode"])
+    status = st.selectbox("Status", ["confirmed", "estimate"], key=k["cl_status"])
     proxy, rows = None, None
     if mode == "Proxy ticker":
-        proxy = st.text_input("Public fund ticker to classify it as", key="cl_proxy").strip()
+        proxy = st.text_input("Public fund ticker to classify it as", key=k["cl_proxy"]).strip()
     else:
         st.caption("Asset classes: " + ", ".join(ASSET_CLASSES))
         rows = rows_from_editor(
@@ -438,7 +397,7 @@ def classify(client: EngineClient) -> None:
                 pd.DataFrame([{f: None for f in ROW_FIELDS} | {"weight": 1.0}]),
                 num_rows="dynamic",
                 hide_index=True,
-                key="cl_rows",
+                key=k["cl_rows"],
             )  # fmt: skip
         )
     if st.button("Save", key="cl_save"):
@@ -456,9 +415,10 @@ def classify(client: EngineClient) -> None:
         except EngineUnreachable:
             st.error("Not saved: the engine is not answering.")
             return
-        st.session_state["classify_msg"] = f"Saved {res['saved']}. " + (
-            f"Still Unclassified: {res['reason']}" if res["still_unclassified"] else "Classified."
+        st.session_state["classify_msg"] = fr.classify_message(
+            r["description"], res["still_unclassified"], res.get("reason")
         )
+        st.session_state["cl_n"] = n + 1
         st.session_state["path"] = []
         st.session_state["nav"] += 1
         st.rerun()

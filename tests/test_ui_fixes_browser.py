@@ -70,7 +70,7 @@ def test_a_holding_with_no_symbol_can_be_classified_from_the_page(samples):
         box.fill("VOO")
         box.press("Enter")
         page.get_by_role("button", name="Save", exact=True).click()
-        page.get_by_text(re.compile(r"^Saved .*Classified\.$")).wait_for(
+        page.get_by_text("Classified: VANG 500 INDEX TRUST.", exact=True).wait_for(
             timeout=40000
         )  # saved by its CUSIP (no symbol)
         assert "Out of range" not in page.inner_text("body")
@@ -89,10 +89,9 @@ def canvas_click(page, testid_index: int, x: int, row: int) -> None:
     page.mouse.click(box["x"] + x, box["y"] + 35 + 35 * row + 17)
 
 
-def test_the_classify_screen_has_no_nan_and_a_row_click_chooses_the_holding(samples):
+def test_the_classify_screen_has_no_nan(samples):
     st = samples
     held = st.client.get("/unclassified")
-    third = held[2]
     with playwright_sync.sync_playwright() as p:
         b = p.chromium.launch(executable_path=SHELLS[-1])
         page = b.new_page(viewport={"width": 1400, "height": 1200})
@@ -103,20 +102,7 @@ def test_the_classify_screen_has_no_nan_and_a_row_click_chooses_the_holding(samp
         options = [o.text_content() for o in page.get_by_role("option").all()]
         assert len(options) == len(held) and not any("nan" in o.lower() for o in options)
         page.keyboard.press("Escape")
-        assert "tick a row" in page.inner_text("body").lower()
-        canvas_click(page, 0, 15, 2)  # the checkbox column, third row
-        from portfolio_xray.ui import frames as fr
-
-        label = fr.holding_label(third)  # computed from the engine's row, whatever its identifier
-        box = page.get_by_label("Holding")
-        page.wait_for_function(
-            "t => [...document.querySelectorAll('input[aria-label=Holding]')]"
-            ".some(i => i.value.includes(t))",
-            arg=label,
-            timeout=20000,
-        )
-        assert third["description"] in box.input_value()  # the form shows the third holding
-        assert box.count() == 1  # the dropdown is still there and still works on its own
+        assert "click a row" in page.inner_text("body").lower()
         b.close()
 
 
@@ -131,7 +117,6 @@ def exposures(st, **filters):
 
 def drill_state(page):
     """(level named in the caption, the breadcrumb buttons' labels)."""
-    import re
 
     txt = page.get_by_text(re.compile(r"Level: ")).first.inner_text()
     level = re.search(r"Level: (.+?)\.", txt).group(1)
@@ -164,7 +149,7 @@ def test_drill_skips_one_value_levels_and_the_breadcrumb_reads_as_a_path(samples
         page.get_by_text("Level: ").first.wait_for(timeout=40000)
         level, crumbs = drill_state(page)
         assert level == "Asset class" and crumbs == ["All"]
-        # first row of the table is the largest asset class; click its checkbox
+        # first row of the table is the largest asset class; click a cell of the row
         names = fr.level_children(df, [])["asset_class"].tolist()
         canvas_click(page, 0, 15, names.index("US Equity"))
         page.wait_for_function(
@@ -225,7 +210,6 @@ def money(c: int) -> str:
 
 
 def test_contributors_under_us_equity_say_what_is_not_shown(samples):
-    import re
 
     from portfolio_xray.ui import frames as fr
 
@@ -253,7 +237,6 @@ def test_contributors_under_us_equity_say_what_is_not_shown(samples):
 
 
 def test_top_names_three_amounts_add_to_the_total_with_and_without_a_filter(samples):
-    import re
 
     from portfolio_xray.ui import frames as fr
 
@@ -301,13 +284,7 @@ def test_coverage_opens_with_each_method_explained_and_a_total_row(samples):
         body = page.inner_text("body")
         for method in set(df["method"]):  # every method in the table has its explanation shown
             assert fr.METHOD_EXPLANATIONS[method] in " ".join(body.split()), method
-        assert page.get_by_text("Details", exact=True).count() >= 1
-        # the metrics and per-fund tables sit under the closed Details expander
-        assert (
-            page.get_by_text("Look-through by fund").count() == 0
-            or not page.get_by_text("Look-through by fund").first.is_visible()
-        )
-        assert page.get_by_text("Unclassified:", exact=False).count() >= 1  # the warning stays
+        assert page.get_by_text("Details", exact=True).count() == 0  # 3.36 (e): nothing after
         b.close()
 
 

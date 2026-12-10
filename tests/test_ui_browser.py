@@ -107,6 +107,5 @@ def test_drill_down_by_table_and_up_by_breadcrumb(app_url):
 
         page.get_by_role("tab", name="Coverage").click()
         page.get_by_text("How each dollar was classified").wait_for(timeout=10000)
-        page.get_by_text("Details", exact=True).click()  # the accounts table is under Details
-        page.get_by_test_id("stTabs").get_by_text("Accounts", exact=True).wait_for(timeout=10000)
+        assert page.get_by_text("Details", exact=True).count() == 0
         b.close()

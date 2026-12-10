@@ -53,9 +53,4 @@ def test_top_names_overlap_and_coverage_views(app_url):
 
         page.get_by_role("tab", name="Coverage").click()
         page.get_by_text("How each dollar was classified").wait_for(timeout=30000)
-        page.get_by_text("Details", exact=True).click()  # the rest of the coverage is under it
-        page.get_by_text("Look-through by fund").wait_for(timeout=10000)
-        page.get_by_text("Dollars classified by look-through, proxy or manual entry").wait_for(
-            timeout=10000
-        )
         b.close()
