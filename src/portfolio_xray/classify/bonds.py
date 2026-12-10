@@ -125,3 +125,42 @@ def direct_bond_part(p: Position, as_of: date, cd_short_as_cash: bool) -> Part |
         bond_type=btype or UNKNOWN, maturity_bucket=bucket,
         note="bond identified from its description",
     )  # fmt: skip
+
+
+# --- bonds held inside funds (N-PORT) -----------------------------------------------------
+DEBT_CATEGORIES = {"DBT", "ABS-MBS", "ABS-CBDO", "ABS-O", "ABS-APCP", "LON", "SN"}
+_AGENCY_ISSUERS = {"USGSE", "USGA"}
+
+
+def nport_bond_type(issuer_category: str | None, asset_category: str | None) -> str:
+    """Design table: issuer category and asset category -> bond type."""
+    issuer, asset = (issuer_category or "").upper(), (asset_category or "").upper()
+    if issuer == "UST":
+        return "Treasury"
+    if issuer in _AGENCY_ISSUERS:
+        return "Agency MBS" if asset.startswith("ABS-MBS") else "Agency"
+    if issuer == "MUN":
+        return "Muni"
+    if issuer == "NUSS":
+        return "Foreign Government"
+    if issuer == "CORP":
+        return "Securitized" if asset.startswith("ABS") else "Corporate"
+    return UNKNOWN
+
+
+def nport_maturity_bucket(asset_category: str | None, maturity: str | None, as_of: date) -> str:
+    """Mortgage pools are labelled Mortgage: their 30-year contractual maturity overstates Long."""
+    if (asset_category or "").upper().startswith("ABS-MBS"):
+        return "Mortgage"
+    if not maturity:
+        return UNKNOWN
+    try:
+        return maturity_bucket(date.fromisoformat(maturity[:10]), as_of)
+    except ValueError:
+        return UNKNOWN
+
+
+def nport_bond_region(country: str | None) -> str:
+    if not country:
+        return UNKNOWN
+    return "US" if country.upper() == "US" else "International"
