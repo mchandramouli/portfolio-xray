@@ -16,13 +16,14 @@ Start here after a break. Check `git log` and the ticks in [tasks.md](tasks.md) 
 | What the app is now | One engine process owns the database and does all the work; the web app and the CLI call its local API; one container runs both; the data is a host folder. The page has five views under a top menu (Setup, Processing, Portfolio, App settings, Account settings); Portfolio has six tabs |
 | Published | The user squashed the early commits and pushed `main` to a remote on 2026-12-03. A local branch `backup` still holds the old history with the contact email: never push it |
 | Manual tests | Two passes by the user on the sample files (2026-12-03, 2026-12-04). Notes 1 to 19, the decisions on each and two reviewer spikes are in `portfolio-xray-recordings/clean-test-notes.md`, outside the repo on purpose |
-| With the builder | 3.37 is built and reviewed (passed, 875 tests); uncommitted at the review. The 3.38 prompt was given to the user on 2026-12-05; 3.38 carries (h), (i) and (j) from the 3.37 review |
-| Next for the reviewer | Review 3.38 at its review point (checklist below, plus: the toolbar test fails without the flag; the local date in a browser set to another timezone; any other test the rename dropped; the engine's three sentences) |
+| With the builder | 3.38 is built and reviewed (two sidebar faults, the rest passed; 918 tests); uncommitted at the review. Task 3.38b (the two faults and the tests that would have caught them) was written and its prompt given to the user on 2026-12-06 |
+| Next for the reviewer | Review 3.38b at its review point: the second save and the delete by hand, the odd names, no error block on any view, and what the builder found for other widget keys written after they are drawn. Then Phase 3e is complete |
 | After that | The user's clean test with real statements (findings as structure and totals only, kept outside the repo), then alpha testers |
 | Then | Phase 4, not broken into tasks: targets and drift, account-type view, history, MCP source adapter |
 
 Waiting on the user:
-- Nothing blocks. The column menu stays as it is unless the user says otherwise (not yet answered).
+- The builder's question: `portfolio sync` prints "sync run N: M file(s) waiting" on stderr. Reviewer's recommendation: leave it, it names the command the user typed.
+- The column menu stays as it is unless the user says otherwise (not yet answered).
 
 How the manual tests are run (user's way of working):
 - The user sends messages prefixed "note:". Each is appended as given to the notes file with the reviewer's questions, and nothing is acted on until the user says it is review time.
@@ -531,6 +532,28 @@ After the review (user, 2026-12-05: go with the reviewer's recommendations): fin
 - Reviewer's recommendation: leave the menu for alpha. Hiding it trades a visible, working menu for a dead click and a stuck page.
 
 Not verified: the unit tests in `tests/test_ui_sort.py` beyond their names; that Allocation's sort resets on a filter change (the builder says it does; the task asked only for a level change); the guide text beyond the one changed line; the tabs by eye beyond two screenshots.
+
+## Task 3.38 review (2026-12-05): two faults in the saved-filters sidebar; the rest passed
+Uncommitted at the review (head `03073c8`). Run by the reviewer: 918 passed, none failed or skipped; lint and format pass (15 minutes, with the reviewer's probes running beside it).
+
+Checked by the reviewer (four samples, no overrides, one stack; expected values from plain SQL and the files):
+- Saved classifications, through the API: listed with holding and value; a second save leaves one entry and the exposures follow (proxy GBIL: the whole $266,074.21 became US Bonds); remove returns the holding to Unclassified at the same value and empties the file; a second remove and a bad key are refused with a sentence; an entry keyed by description; an entry for nothing held is listed with no holding and 0, and removable in another case with a trailing space; ten saves and removals leave a valid file with no duplicate; a removal is still in force after the next run; a save and a remove sent during a run both succeed and the run finishes. The portfolio total never moved.
+- Classify tab: the saved table shows Holding, Classified as, Status, Value; a click loads the entry (ticker and status filled); a change leaves one entry with the new ticker; Remove is disabled until the tick, then the entry is gone and the holding is Unclassified again.
+- `filters.yaml`: account keys, types and institutions only; no label, number, amount or contact; mode 0600. A label, a number, an unknown type, an empty, slashed or 61-character name are refused and nothing is written. A name that exists is replaced. A purge with "also delete my classifications" leaves it byte for byte.
+- Sidebar: after a reload the filters are clear; Apply gives the engine's total for the filter ($1,164,341.83 for one institution); a filter with one closed account applies to the other with no message; a hand-edited bad file does not break the page, and a save onto it says "The saved filters file could not be read." and leaves it alone.
+- Local date: "Imported" is right in Pago Pago and Chicago (2026-12-05, a day behind UTC), Kiritimati, Kolkata (a half-hour zone) and UTC (2026-12-06), from the same timestamp.
+
+Faults:
+1. **Saving a filter when one is already saved, and deleting any filter, end on an error page.** The engine does the save or the delete, then the page stops with Streamlit's `StreamlitWidgetAlreadyInstantiatedError` (`st.session_state["saved_pick"]` is set after the "Saved filters" list is drawn; `app.py` lines 233 and 251). A reload recovers. Seen 3 of 3. The builder's browser test saves only the first filter, when the list is not yet drawn, and never deletes from the page.
+2. **A filter whose name holds `?` or `#` can be saved and not deleted from the page.** "50% bonds?" and "a#b": Delete answers "There is no saved filter with that name." The name goes into the address unencoded, so the engine sees a cut name. Names with `&`, `%` and spaces reach the engine whole.
+
+Smaller:
+3. A saved classification whose proxy the provider does not know stays listed ("as BND", with the value) while the holding is still Unclassified, and the "still Unclassified" line is drawn in the green success box (the box is from 3.36). Seen with BND, which the offline recording lacks.
+4. The builder's report of a lost "Start importing" click while the page redraws (first-run test, about one run in three alone before its fix) was not looked at by the reviewer. A user would press again.
+
+The user said yes on 2026-12-06 and 3.38b is in tasks.md. As first proposed: **3.38b**, page and client only. (a) Set the chosen saved filter without touching the widget's key after it is drawn (a callback, or a counter in the key as the selectors use), for Save and Delete. (b) The client encodes the name in the address; the test covers `?`, `#`, `%`, `&` and a space. (c) A browser test: save a second filter while one exists, delete one, and after each no error block is on the page and the list is right. (d) Every browser test helper that opens a view asserts no `stException` block is on the page.
+
+Not verified: `portfolio classify saved` and `remove` on the command line; the toolbar test failing without the flag (the builder's claim; not rerun, the suite was running); the three sentences on a failed and a stopped run (the builder's browser tests; code read); the guide; a long filter name in the sidebar by eye; an account-type filter saved from the page.
 
 ## Task 3.34 review, finished (2026-12-05): passed
 Commit `47c6472`, checked on the tree as it stands after 3.37. The exit check was run by the reviewer against plain SQL on the database (no app code in the expected values), samples with no overrides:
