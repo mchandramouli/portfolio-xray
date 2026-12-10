@@ -23,6 +23,7 @@ Handoff between review sessions. The reviewer reads this first, then updates it 
 | 2026-11-30 | Phase 3 written in two halves, at the user's request, for a checkpoint halfway. Next: review of 3a after task 3.7, then 3b after task 3.14 |
 | 2026-12-01 | Phase 3a built and reviewed. Passed with fixes. 606 tests. The fixes are tasks 3.7b to 3.7d, placed at the start of 3b. Next: review of 3b after task 3.14 |
 | 2026-12-01 | Phase 3b built and reviewed. Passed. 665 tests. The named-volume deviation is replaced by Phase 3c, an engine service, at the user's decision. Next: review of 3c-1 after task 3.19, then 3c-2 after task 3.24 |
+| 2026-12-01 | Phase 3c-1 (engine and API) built and reviewed. Passed with fixes. 713 tests, 2 skipped. The fixes are task 3.19b at the start of 3c-2. Next: review of 3c-2 after task 3.24 |
 
 ## Decisions so far
 - **Treasury-bill and ultrashort funds are US Bonds**, not Cash. A bond fund's reported cash is counted as bonds. Only money market funds and bank sweeps are Cash.
@@ -103,6 +104,36 @@ Handoff between review sessions. The reviewer reads this first, then updates it 
 - Aged bundle: seed a database, move every `fetched_at` back 40 days, run the samples with a replay-only HTTP client that counts what it is asked for.
 - Lock test: a script that takes a lock and starts a second process to try the same lock, run in the image against a bind mount, a volume and tmpfs.
 
+## Decisions in the Phase 3c-1 review (2026-12-01)
+- **Shape for 3c-2:** the API has reads, writes and progress for everything the page does today, as far as the endpoint list shows. Task 3.20 is the proof; fix the design at the 3c-2 review if the page needed something the API lacks.
+- **Deviations:** all Phase 3c-1 entries accepted, three tightened in 3.19b.
+- **One container (user):** unchanged.
+
+### What the 3c-1 review found
+| # | Finding | Fixed in |
+|---|---|---|
+| 1 | A classification saved through the API is forgotten by the next sync until the engine restarts. The run's classifier keeps the overrides loaded at engine start; only the save path's classifier reloads them. Shown by classifying a 401(k) fund, importing a later statement (Unclassified again), restarting, importing another (correct) | 3.19b |
+| 2 | A stop is checked only after each position. On a 30,000-row file, a stop sent once all positions were counted took 15.2 s and left the run `running` with a `building` snapshot. The next start cleared it and the view was never wrong | 3.19b |
+| 3 | `POST /backup` during a run waits for the file in progress | 3.19b |
+| 4 | `testserver` is accepted as a `Host` in production code | 3.19b |
+| 5 | `unnamed_account` items close by institution and source, not by file (builder's own note) | 3.19b |
+| 6 | Two deviation rows disagreed on socket address reuse | Done in this review |
+
+### What the 3c-1 review confirmed
+- A second engine on the same port exits with code 3 before creating its data folder. The engine is not reachable on the LAN address.
+- No client header, a foreign `Host` and a cross-origin preflight all get 403.
+- 315 KB of responses from every read endpoint, with a contact and key saved: no contact, no key, none of the eight clear account numbers in the fixtures.
+- **Several writers at once (not covered by the spikes):** 150 saves from six threads during a run all succeeded, slowest 548 ms; integrity, foreign keys, reconciliation and the final total exact.
+- SIGTERM mid-file: run interrupted in 0.2 s, view unchanged. SIGKILL then restart: the running row and the `building` snapshot cleared.
+- Two `portfolio sync` commands at once make one run, with an engine running and with none.
+- `portfolio start` plus SIGTERM leaves no process.
+
+### How the 3c-1 review was done (reusable)
+- In process: `tests/engine_helpers.py` gives an offline engine (`engine_client(tmp)`), `drop`, `wait_done`, and `Pace(hold_at=N)` with `pace_context` to hold a run in the middle of a file.
+- Real processes: `python -m portfolio_xray.cli engine --port N --data-dir D` with `PORTFOLIO_PROVIDER_FIXTURE`, `PORTFOLIO_BUNDLE=/nonexistent` and `PORTFOLIO_NO_KEYCHAIN=1`; talk to it with `httpx` and the `X-Portfolio-Client` header; read the database with a `mode=ro` connection only after the engine has stopped, or accept that it is a second reader.
+- A big statement: repeat the Wealthfront fixture's rows with unique symbols (30,000 rows).
+- A later statement of the Fidelity sample: change the day in its "Date downloaded" line.
+
 ## For the user guide (do not lose these)
 - **Optional OpenFIGI key:** tell users that a free key from openfigi.com speeds up the first run, how to get one and where to put it, and that it ties their lookups (which securities, never amounts) to their OpenFIGI account.
 - **First run is slower than later runs:** holdings not in the bundle are looked up once and then cached.
@@ -123,8 +154,10 @@ Handoff between review sessions. The reviewer reads this first, then updates it 
 - **CLI:** with and without a running engine; two at once.
 - **Shape for 3c-2:** does the API give the page everything it shows today, with no database access? Fix the design here if not.
 
-## Phase 3c-2 review checklist (tasks 3.20 to 3.24)
+## Phase 3c-2 review checklist (tasks 3.19b to 3.24)
 - **Tests and lint.**
+- **3.19b:** classify, then sync a later statement with no restart; save a contact, then start a run; stop a 30,000-row run after its last position and time the exit; backup while a run is held; `Host: testserver`; two nameless files from one source.
+- **Read endpoints match the old queries:** not checked by the reviewer in 3c-1. Compare the page's numbers on the four samples with the Phase 3b page (total, top names, coverage).
 - **Web app has no data:** read the import test; check the web app process is started with no data path and that nothing under `ui/` opens the data folder. In one container this rule is kept by code and the test, not by the mount.
 - **Run it yourself on a host data folder:** the full page flow on the four samples; look at the page.
 - **Kill test:** repeat the builder's ten kills with saves running, on Docker Desktop for Mac; integrity, foreign keys, consistent view, final total.
@@ -209,3 +242,4 @@ Handoff between review sessions. The reviewer reads this first, then updates it 
 - Phase 1 and 1b: the keychain salt on first run, live provider calls, and how the UI and the Classify screen look (the browser tests pass, but nobody has looked at them).
 - Phase 3a: a needs-a-name file through sync (no fixture existed); the `reference` label and Top names on the full samples (probes ran with look-through off); a real keychain; Windows; any live call; a value-drop hold end to end.
 - Phase 3b: any live call, so first-run time on a real network; Linux and Windows; the lock warning as rendered on the page; a person following the guide from nothing.
+- Phase 3c-1: that each read endpoint returns what the old query did (the builder's tests only); a save's wait during a very large file; containers; Windows; any live call.
