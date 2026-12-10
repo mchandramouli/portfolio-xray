@@ -141,7 +141,7 @@ def test_bad_config_stops_with_a_message(tmp_path):
     assert r.exit_code == 2 and "config error" in r.output
 
 
-def test_ui_command_passes_the_data_dir(monkeypatch, tmp_path):
+def test_ui_command_gives_the_web_app_no_data_path(monkeypatch, tmp_path):
     seen = {}
 
     class Child:
@@ -155,5 +155,7 @@ def test_ui_command_passes_the_data_dir(monkeypatch, tmp_path):
             seen["terminated"] = True
 
     monkeypatch.setattr(cli.subprocess, "Popen", Child)
-    assert run(tmp_path, "ui", "--port", "8123").exit_code == 0
-    assert "8123" in seen["cmd"] and seen["env"][cli.DATA_DIR_ENV] == str(tmp_path.resolve())
+    monkeypatch.setenv(cli.DATA_DIR_ENV, str(tmp_path))  # even if one is set, the page gets none
+    r = runner.invoke(cli.app, ["ui", "--port", "8123"])
+    assert r.exit_code == 0 and "8123" in seen["cmd"]
+    assert cli.DATA_DIR_ENV not in seen["env"]

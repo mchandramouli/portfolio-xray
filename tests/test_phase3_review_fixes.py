@@ -6,9 +6,9 @@ from decimal import Decimal
 import pandas as pd
 import pytest
 
+import old_queries as q
 from p2world import build_world
 from portfolio_xray.models import Position
-from portfolio_xray.ui import queries as q
 
 ASOF = date(2026, 11, 29)
 

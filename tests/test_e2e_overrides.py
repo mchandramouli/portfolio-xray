@@ -5,11 +5,11 @@ from pathlib import Path
 
 import pytest
 
+import old_queries as q
 from portfolio_xray import cli
 from portfolio_xray.accounts import FixedSalt
 from portfolio_xray.config import load_overrides
 from portfolio_xray.importer import import_file
-from portfolio_xray.ui import queries as q
 
 ROOT = Path(__file__).parent
 B = ROOT / "fixtures/brokers"

@@ -1,72 +1,86 @@
-"""Streamlit app. Run with `portfolio ui`. Reads only; the CLI imports files."""
+"""Streamlit app. Run with `portfolio ui`.
+
+The page has no database and no data folder: everything it shows or changes goes through the
+engine's local API (`engine/client.py`). If the engine is not reachable it says so and tries
+again; nothing else in the page can fail that way.
+"""
 
 from __future__ import annotations
 
 import os
-from datetime import date
-from pathlib import Path
 
+import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from portfolio_xray.config import load_config
-from portfolio_xray.ui import queries as q
+from portfolio_xray.engine.client import EngineClient, EngineError, EngineUnreachable
+from portfolio_xray.ui import frames as fr
+from portfolio_xray.ui.views import processing, review, setup
 
-DATA_DIR = Path(os.environ.get("PORTFOLIO_DATA_DIR", "data"))
 st.set_page_config(page_title="Portfolio X-Ray", layout="wide")
+RETRY_SECONDS = 3
 
 
 def main() -> None:
-    os.umask(0o077)  # what the web app creates is owner-only, whatever the container's umask
-    from portfolio_xray.db.repo import Repo
-    from portfolio_xray.paths import DataPaths
-    from portfolio_xray.ui.views import processing, review, setup
-
-    paths = DataPaths.for_root(DATA_DIR)
-    paths.ensure()
-    db = paths.db
-    if not db.exists():
-        from portfolio_xray.bundle import seed_if_empty
-
-        repo = Repo.open(db)  # first start: an empty database, seeded, so the page opens at once
-        seed_if_empty(repo)
-        repo.close()
-        paths.tighten()
+    os.umask(0o077)
     st.title("Portfolio X-Ray")
-    setup.contact_panel(paths)
-    from portfolio_xray.engine.client import EngineClient
+    client = EngineClient()
+    try:
+        state = client.state()
+    except (EngineUnreachable, EngineError):
+        engine_down()
+        return
+    render(client, state)
 
-    processing.render(paths, EngineClient())
-    conn = q.connect_readonly(db)
+
+def engine_down() -> None:
+    """The engine is not answering (starting, stopping or stopped): say so and try again."""
+
+    @st.fragment(run_every=RETRY_SECONDS)
+    def retry() -> None:
+        st.warning(
+            "The engine is not answering. It may be starting or restarting. "
+            "This page tries again every few seconds."
+        )
+        if EngineClient().is_up():
+            st.rerun(scope="app")
+
+    retry()
+
+
+def render(client: EngineClient, state: dict) -> None:
+    setup.contact_panel(client, state)
+    processing.render(client, state["inbox"])
     if msg := st.session_state.get("review_msg"):  # stays until the next action replaces it
         st.success(msg)  # outside the panel, which closes itself when nothing needs review
-    with st.expander("Accounts and review", expanded=bool(q.review_count(conn))):
-        review.render(paths, conn)
-        setup.key_panel(paths)
-    if not q.current_snapshot_count(conn):
+    counts = client.get("/review/counts")
+    with st.expander("Accounts and review", expanded=bool(counts["by_kind"])):
+        review.render(client)
+        setup.key_panel(client, state)
+    if not state["counts"]["current_snapshots"]:
         st.info("No portfolio yet. Put statements in the inbox and press Start Processing.")
         return
-    cfg = load_config(DATA_DIR / "config" / "config.yaml")
 
     st.session_state.setdefault("path", [])
     st.session_state.setdefault(
         "nav", 0
     )  # bumps on every move so the table never keeps a stale selection
 
-    opts = q.account_options(conn)
+    opts = pd.DataFrame(client.get("/filters"))
     with st.sidebar:
         st.header("Filters")
         labels = dict(zip(opts["account_key"], opts["label"], strict=True))
         sel_acc = st.multiselect("Account", list(labels), format_func=labels.get)
         sel_type = st.multiselect("Account type", sorted(opts["account_type"].unique()))
         sel_inst = st.multiselect("Institution", sorted(opts["institution"].unique()))
-    filters = q.Filters(tuple(sel_acc), tuple(sel_type), tuple(sel_inst))
-    sig = (filters.accounts, filters.account_types, filters.institutions)
+    sig = (tuple(sel_acc), tuple(sel_type), tuple(sel_inst))
     if st.session_state.get("filters") != sig:  # a filter change resets the drill
         st.session_state["filters"] = sig
         st.session_state["path"] = []
         st.session_state["nav"] += 1
-    df = q.load_exposures(conn, filters)
+    df = fr.exposures_frame(
+        client.get("/exposures", account=sel_acc, account_type=sel_type, institution=sel_inst)
+    )
 
     if df.empty:
         st.info("Nothing matches these filters.")
@@ -82,34 +96,34 @@ def main() -> None:
     with overlap_tab:
         overlap(df)
     with coverage_tab:
-        coverage(conn, df, cfg)
+        coverage(client, df)
     with classify_tab:
-        classify(conn)
+        classify(client)
 
 
 def drill(df) -> None:
-    path = q.effective_path(df, st.session_state["path"])
+    path = fr.effective_path(df, st.session_state["path"])
     total = int(df["value_cents"].sum())
 
-    crumbs = q.breadcrumb(path)
+    crumbs = fr.breadcrumb(path)
     cols = st.columns(len(crumbs) + 1)
     for i, (label, keep) in enumerate(crumbs):
         if cols[i].button(label, key=f"crumb{i}", disabled=(i == len(crumbs) - 1)):
-            st.session_state["path"] = q.drill_up(path, keep)
+            st.session_state["path"] = fr.drill_up(path, keep)
             st.session_state["nav"] += 1
             st.rerun()
 
-    level = q.next_level(df, path)
-    sub = q.apply_path(df, path)
+    level = fr.next_level(df, path)
+    sub = fr.apply_path(df, path)
     here = int(sub["value_cents"].sum())
     st.caption(
-        f"Level: **{q.LEVEL_LABELS.get(level, 'Holdings')}**. "
+        f"Level: **{fr.LEVEL_LABELS.get(level, 'Holdings')}**. "
         "The chart is a picture of this level and is not clickable. "
         "Click a table row to go deeper, or a breadcrumb to go back."
     )
     c1, c2 = st.columns(2)
-    c1.metric("Value here", q.fmt_money(here))
-    c2.metric("Share of portfolio", q.pct(here, total))
+    c1.metric("Value here", fr.fmt_money(here))
+    c2.metric("Share of portfolio", fr.pct(here, total))
 
     if level is None:
         st.info("Last level reached: these are the source holdings.")
@@ -118,7 +132,7 @@ def drill(df) -> None:
         )
         return
 
-    kids = q.level_children(df, path, level)
+    kids = fr.level_children(df, path, level)
     left, right = st.columns([3, 2])
     with left:
         plot = kids[kids["value_cents"] > 0]  # a treemap cannot draw negative areas
@@ -132,8 +146,8 @@ def drill(df) -> None:
             st.caption("Negative values (shorts, margin debt) are in the table, not the chart.")
     with right:
         shown = kids.assign(
-            value=kids["value_cents"].map(q.fmt_money),
-            share=kids["value_cents"].map(lambda v: q.pct(int(v), here)),
+            value=kids["value_cents"].map(fr.fmt_money),
+            share=kids["value_cents"].map(lambda v: fr.pct(int(v), here)),
         )[[level, "value", "share"]]
         event = st.dataframe(
             shown, hide_index=True, on_select="rerun", selection_mode="single-row",
@@ -141,7 +155,7 @@ def drill(df) -> None:
         )  # fmt: skip
         rows = event.selection.rows if event else []
         if rows:
-            st.session_state["path"] = q.drill_down(df, path, str(kids.iloc[rows[0]][level]))
+            st.session_state["path"] = fr.drill_down(df, path, str(kids.iloc[rows[0]][level]))
             st.session_state["nav"] += 1
             st.rerun()
 
@@ -152,7 +166,7 @@ def drill(df) -> None:
         .sort_values("value_cents", ascending=False)
         .head(25)
     )
-    contrib["value"] = contrib["value_cents"].map(q.fmt_money)
+    contrib["value"] = contrib["value_cents"].map(fr.fmt_money)
     st.dataframe(
         contrib[["underlying_name", "source_holding", "method", "value"]], hide_index=True,
         use_container_width=True,
@@ -166,11 +180,11 @@ def top_names(df) -> None:
         "looked through, bond groups, cash and long-tail names are not single names and are "
         "left out."
     )
-    t = q.top_names(df, 25)
+    t = fr.top_names(df, 25)
     if t.empty:
         st.info("No look-through data yet. Import statements with the SEC contact set.")
         return
-    t["value"] = t["value_cents"].map(q.fmt_money)
+    t["value"] = t["value_cents"].map(fr.fmt_money)
     st.dataframe(
         t[["name", "value", "share", "held_through", "funds"]].rename(
             columns={"held_through": "held via", "funds": "through"}
@@ -186,7 +200,7 @@ def overlap(df) -> None:
         "Share of the smaller fund's stock dollars that sit in names the other also holds "
         "(100 on the diagonal). Only funds that were looked through appear."
     )
-    m = q.overlap_matrix(df)
+    m = fr.overlap_matrix(df)
     if len(m) < 2:
         st.info("Overlap needs at least two funds that were looked through.")
         return
@@ -197,39 +211,43 @@ def overlap(df) -> None:
     st.plotly_chart(fig, key="overlap_chart")
 
 
-def coverage(conn, df, cfg) -> None:
+def coverage(client: EngineClient, df) -> None:
     total = int(df["value_cents"].sum())
     st.subheader("Dollars by method")
-    m = q.method_share(df)
-    m["value"] = m["value_cents"].map(q.fmt_money)
+    m = fr.method_share(df)
+    m["value"] = m["value_cents"].map(fr.fmt_money)
     st.dataframe(m[["method", "value", "share"]], hide_index=True)
-    est, _ = q.estimate_share(df)
+    est, _ = fr.estimate_share(df)
     if est:
         st.info(
-            f"Estimates: {q.fmt_money(est)} ({q.pct(est, total)}) is classified from override "
+            f"Estimates: {fr.fmt_money(est)} ({fr.pct(est, total)}) is classified from override "
             "entries marked `estimate`, judged from a fund's name. Check the plan's fact sheet."
         )
     unc = int(df.loc[df["method"] == "unclassified", "value_cents"].sum())
     if unc:
         st.warning(
-            f"Unclassified: {q.fmt_money(unc)} ({q.pct(unc, total)}). Funds with no category "
+            f"Unclassified: {fr.fmt_money(unc)} ({fr.pct(unc, total)}). Funds with no category "
             "and plan funds with no proxy stay here until an override is saved on the Classify tab."
         )
-        why = q.unclassified_reasons(conn)
-        why["value"] = why["value_cents"].map(q.fmt_money)
+        why = pd.DataFrame(client.get("/coverage/unclassified"))
+        why["value"] = why["value_cents"].map(fr.fmt_money)
         st.dataframe(why[["account", "holding", "reason", "value"]], hide_index=True)
 
-    share = q.share_by_method_group(df)
+    share = fr.share_by_method_group(df)
     st.metric(
         "Dollars classified by look-through, proxy or manual entry", f"{share['resolved']:.1f}%"
     )
-    known, stock_total = q.market_type_coverage(df)
+    known, stock_total = fr.market_type_coverage(df)
     if stock_total:
         st.metric(
             "Look-through stock dollars with a developed/emerging value (US counts as US)",
-            q.pct(known, stock_total),
+            fr.pct(known, stock_total),
         )
-    lt = q.lookthrough_table(q.lookthrough_coverage(conn))
+    cov = pd.DataFrame(
+        client.get("/coverage/lookthrough"),
+        columns=["fund", "oldest", "newest", "value_cents", "tail_cents", "other_cents"],
+    )
+    lt = fr.lookthrough_table(cov)
     if len(lt):
         st.subheader("Look-through by fund")
         st.caption(
@@ -239,34 +257,40 @@ def coverage(conn, df, cfg) -> None:
         st.dataframe(lt, hide_index=True)
         for f in lt.loc[lt["flag"] != "", "fund"]:
             st.warning(f"{f}: Other/Derivatives is over 10% of the fund; its look-through is thin.")
-        dates = q.dollars_by_filing_date(df)
-        dates["value"] = dates["value_cents"].map(q.fmt_money)
+        dates = fr.dollars_by_filing_date(df)
+        dates["value"] = dates["value_cents"].map(fr.fmt_money)
         st.dataframe(dates[["data_as_of", "value"]], hide_index=True)
 
     st.subheader("Accounts")
-    a = q.account_table(conn)
-    a["value"] = a["value_cents"].map(q.fmt_money)
+    a = pd.DataFrame(client.get("/coverage/accounts"))
+    a["value"] = a["value_cents"].map(fr.fmt_money)
     a["cash_included"] = a["cash_included"].map({1: "yes", 0: "NOT INCLUDED"})
     st.dataframe(
         a[["account", "institution", "account_type", "statement_date", "status",
            "cash_included", "value"]],
         hide_index=True,
     )  # fmt: skip
-    for w in q.warnings(conn, date.today(), cfg.stale_account_days, cfg.mixed_dates_days):
+    for w in client.get("/warnings"):
         st.warning(w)
-    held = q.held_snapshots(conn)
-    if held:
-        st.error(f"{held} snapshot(s) held after a sharp drop: portfolio review list")
-    counts = q.review_count(conn)
-    if counts:
+    counts = client.get("/review/counts")
+    if counts["held_snapshots"]:
+        st.error(
+            f"{counts['held_snapshots']} snapshot(s) held after a sharp drop: confirm or "
+            "discard them under Accounts and review."
+        )
+    if counts["by_kind"]:
         st.subheader("Review queue")
-        st.write({k: v for k, v in sorted(counts.items())})
+        st.write({k: v for k, v in sorted(counts["by_kind"].items())})
 
 
 ROW_FIELDS = [
     "asset_class", "weight", "region", "market_type", "cap", "style", "sector", "bond_type",
     "maturity_bucket", "alt_type",
 ]  # fmt: skip
+ASSET_CLASSES = (
+    "US Equity", "Intl Equity", "US Bonds", "Intl Bonds", "Cash", "Alternatives",
+    "Private Equity", "Other",
+)  # fmt: skip
 
 
 def rows_from_editor(frame) -> list[dict]:
@@ -279,25 +303,20 @@ def rows_from_editor(frame) -> list[dict]:
     return out
 
 
-def classify(conn) -> None:
-    """Classify Unclassified holdings. The one place the UI writes: it saves an entry to
-    overrides.yaml and reclassifies current snapshots through `classifying.py`."""
-    import pandas as pd
-
-    from portfolio_xray.classifying import holding_key
-    from portfolio_xray.models import AssetClass
-
+def classify(client: EngineClient) -> None:
+    """Classify Unclassified holdings. Saving is a call to the engine, which writes the
+    overrides file and reclassifies the current snapshots."""
     if msg := st.session_state.pop("classify_msg", None):
         st.success(msg)
-    held = q.unclassified_holdings(conn)
+    held = pd.DataFrame(client.get("/unclassified"))
     if held.empty:
         st.info("Nothing is Unclassified.")
         return
-    held["value"] = held["value_cents"].map(q.fmt_money)
+    held["value"] = held["value_cents"].map(fr.fmt_money)
     st.dataframe(held[["symbol", "cusip", "description", "value", "reason"]], hide_index=True)
 
     names = [
-        f"{r.symbol or r.cusip or '-'} | {r.description} | {q.fmt_money(int(r.value_cents))}"
+        f"{r.symbol or r.cusip or '-'} | {r.description} | {fr.fmt_money(int(r.value_cents))}"
         for r in held.itertuples()
     ]
     pick = st.selectbox("Holding", range(len(names)), format_func=names.__getitem__, key="cl_pick")
@@ -307,9 +326,7 @@ def classify(conn) -> None:
     if mode == "Proxy ticker":
         proxy = st.text_input("Public fund ticker to classify it as", key="cl_proxy").strip()
     else:
-        st.caption(
-            "Asset classes: " + ", ".join(a.value for a in AssetClass if a.value != "Unclassified")
-        )
+        st.caption("Asset classes: " + ", ".join(ASSET_CLASSES))
         rows = rows_from_editor(
             st.data_editor(
                 pd.DataFrame([{f: None for f in ROW_FIELDS} | {"weight": 1.0}]),
@@ -320,25 +337,24 @@ def classify(conn) -> None:
         )
     if st.button("Save", key="cl_save"):
         r = held.iloc[pick]
-        key, value = holding_key(r["symbol"], r["cusip"], r["description"])
         if mode == "Proxy ticker" and not proxy or mode == "Rows" and not rows:
             st.error("Enter a proxy ticker, or at least one row with an asset class.")
             return
-        from portfolio_xray.engine.client import EngineClient, EngineError, EngineUnreachable
-
+        # the engine decides how a holding is matched: symbol, else CUSIP, else description
+        body = {
+            "symbol": r["symbol"] or None, "cusip": None if r["symbol"] else (r["cusip"] or None),
+            "description": r["description"] if not (r["symbol"] or r["cusip"]) else None,
+            "proxy": proxy or None, "rows": rows or None, "status": status,
+        }  # fmt: skip
         try:
-            res = EngineClient().post(
-                "/classify",
-                {key: value, "proxy": proxy or None, "rows": rows or None, "status": status},
-            )
+            res = client.post("/classify", body)
         except EngineError as e:
             st.error(f"Not saved: {e}")
             return
         except EngineUnreachable:
             st.error("Not saved: the engine is not answering.")
             return
-        value = res["saved"]
-        st.session_state["classify_msg"] = f"Saved {value}. " + (
+        st.session_state["classify_msg"] = f"Saved {res['saved']}. " + (
             f"Still Unclassified: {res['reason']}" if res["still_unclassified"] else "Classified."
         )
         st.session_state["path"] = []

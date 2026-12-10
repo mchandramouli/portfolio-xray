@@ -3,11 +3,11 @@
 import pandas as pd
 import pytest
 
+import old_queries as q
 from p2world import build_world
 from portfolio_xray.accounts import Accounts, FixedSalt
 from portfolio_xray.config import Config
 from portfolio_xray.importer import import_file
-from portfolio_xray.ui import queries as q
 from test_rebuild import WF
 
 

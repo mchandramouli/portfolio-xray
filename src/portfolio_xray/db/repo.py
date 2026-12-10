@@ -1,4 +1,4 @@
-"""All SQL for writing and reading app data lives here (and in ui/queries.py)."""
+"""All SQL for writing app data lives here; the read SQL the page needs is in engine/queries.py."""
 
 from __future__ import annotations
 

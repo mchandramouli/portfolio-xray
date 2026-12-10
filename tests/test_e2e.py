@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
+import old_queries as q
 from portfolio_xray import cli
 from portfolio_xray.accounts import FixedSalt
 from portfolio_xray.importer import import_file
-from portfolio_xray.ui import queries as q
 
 B = Path(__file__).parent / "fixtures/brokers"
 RECORDED = json.loads((Path(__file__).parent / "fixtures/yfinance/holdings.json").read_text())

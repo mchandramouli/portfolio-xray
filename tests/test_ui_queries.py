@@ -5,7 +5,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from portfolio_xray.ui import queries as q
+import old_queries as q
 
 B = Path(__file__).parent / "fixtures/brokers"
 RECORDED = json.loads((Path(__file__).parent / "fixtures/yfinance/holdings.json").read_text())
@@ -188,15 +188,26 @@ def test_full_drill_on_real_sample_reaches_the_leaves_and_sums(sample_db):
 
 
 def test_app_renders_the_sample_database_without_errors(sample_db, monkeypatch):
+    """The page, against an engine that owns the sample data. It has no data path."""
     from streamlit.testing.v1 import AppTest
 
-    monkeypatch.setenv("PORTFOLIO_DATA_DIR", str(sample_db.parent))
-    app = Path(__file__).parent.parent / "src/portfolio_xray/ui/app.py"
-    at = AppTest.from_file(str(app), default_timeout=60).run()
-    assert not at.exception
-    assert any("Unclassified" in w.value for w in at.warning)  # explained, not hidden
-    at.session_state["path"] = ["Cash"]
-    at.run()
-    assert not at.exception
-    labels = [b.label for b in at.button if b.key and b.key.startswith("crumb")]
-    assert labels[0] == "All" and labels[1] == "Cash"
+    from engine_helpers import free_port, offline_ctx
+    from portfolio_xray.engine.server import EmbeddedEngine
+    from portfolio_xray.paths import DataPaths
+
+    monkeypatch.delenv("PORTFOLIO_DATA_DIR", raising=False)
+    port = free_port()
+    emb = EmbeddedEngine(DataPaths.for_root(sample_db.parent), offline_ctx, port=port).start()
+    try:
+        monkeypatch.setenv("PORTFOLIO_ENGINE_URL", emb.url)
+        app = Path(__file__).parent.parent / "src/portfolio_xray/ui/app.py"
+        at = AppTest.from_file(str(app), default_timeout=60).run()
+        assert not at.exception
+        assert any("Unclassified" in w.value for w in at.warning)  # explained, not hidden
+        at.session_state["path"] = ["Cash"]
+        at.run()
+        assert not at.exception
+        labels = [b.label for b in at.button if b.key and b.key.startswith("crumb")]
+        assert labels[0] == "All" and labels[1] == "Cash"
+    finally:
+        emb.stop()

@@ -114,9 +114,9 @@ class Supervisor:
             self.engine = self._spawn(list(self.plan.engine), env=env)
             if not self._wait_healthy():
                 return self._finish(self.code or 1)
-            # Task 3.20 takes the data path away from the web app (it will use the API only);
-            # until the page is rewritten it still reads the folder, so `plan.ui_env` decides.
-            self.ui = self._spawn(list(self.plan.ui), env={**env, **self.plan.ui_env})
+            # The web app gets no data path: it reaches everything through the engine's API.
+            ui_env = {k: v for k, v in env.items() if k != "PORTFOLIO_DATA_DIR"}
+            self.ui = self._spawn(list(self.plan.ui), env={**ui_env, **self.plan.ui_env})
             return self._watch()
         finally:
             self._shutdown()
