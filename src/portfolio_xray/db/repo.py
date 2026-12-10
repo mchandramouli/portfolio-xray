@@ -93,6 +93,17 @@ class Repo:
         self.conn.commit()
         return int(cur.lastrowid)
 
+    def recover_on_start(self) -> dict[str, int]:
+        """What a stop or a kill left behind, cleared once when the engine starts: every run
+        still recorded as running becomes interrupted, and every snapshot still being built is
+        deleted. This is the only recovery."""
+        dead = [int(r["run_id"]) for r in self.running_sync_runs()]
+        for rid in dead:
+            self._interrupt_run(rid, "interrupted")
+        building = self._discard_unfinished_imports()
+        self.conn.commit()
+        return {"runs": len(dead), "building": building}
+
     def abort_run(
         self, run_id: int, status: str = "interrupted", reason: str | None = None
     ) -> None:
