@@ -32,6 +32,7 @@ class CachedProvider:
         self.max_age = timedelta(days=max_age_days)
         self.provider_name = provider_name
         self.errors: list[str] = []
+        self.activity = None  # callable(text), set by sync
 
     def _fresh(self, fetched_at: str | None) -> bool:
         if not fetched_at:
@@ -46,6 +47,8 @@ class CachedProvider:
         row = self.repo.get_security(sid)
         if row and self._fresh(row["fetched_at"]):
             return None if row["security_type"] == UNKNOWN else _security_from_row(row)
+        if self.activity:
+            self.activity(f"Looking up ticker {ticker}...")
         try:
             info = self.inner.security(ticker)
         except ProviderError as e:
@@ -73,6 +76,8 @@ class CachedProvider:
         row = self.repo.get_fund_profile(key)
         if row and self._fresh(row["fetched_at"]):
             return _fund_from_row(row)
+        if self.activity:
+            self.activity(f"Looking up fund {ticker}...")
         try:
             info = self.inner.fund(ticker)
         except ProviderError as e:

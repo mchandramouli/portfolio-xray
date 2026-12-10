@@ -400,10 +400,12 @@ def rebuild_cmd(data_dir: Path = DataDir):
 @app.command("sync")
 def sync_cmd(data_dir: Path = DataDir):
     """Process every file in the inbox, refresh stale lookups, write a run report."""
+    from .progress import DbSink, EchoSink, TeeSink
     from .sync import run_sync
 
     ctx = _ctx(data_dir)
-    report = run_sync(ctx)
+    sink = TeeSink(DbSink(ctx.paths.db), EchoSink(lambda s: typer.echo(s, err=True)))
+    report = run_sync(ctx, sink=sink)
     for f in report["files"]:
         typer.echo(f"{f['name']}: {f['status']}" + (f" ({f['detail']})" if f["detail"] else ""))
     for a in report["accounts"]:

@@ -26,8 +26,38 @@ CREATE TABLE sync_runs (
   status      TEXT NOT NULL DEFAULT 'running',   -- running | done | failed | interrupted
   pid         INTEGER,
   heartbeat_at TEXT,                             -- a running sync touches this; a stale one is dead
+  stage       TEXT,                              -- the slow step now running: identifiers only
+  stage_done  INTEGER,
+  stage_total INTEGER,
+  eta_seconds INTEGER,                           -- NULL until a rate is known
   report      TEXT                               -- JSON run report
 );
+
+-- One row per file in a run: what the web app draws as a bar. Never holds an amount.
+CREATE TABLE sync_files (
+  run_id      INTEGER NOT NULL REFERENCES sync_runs(run_id) ON DELETE CASCADE,
+  position    INTEGER NOT NULL,                  -- order in the run
+  file_hash   TEXT NOT NULL,
+  name        TEXT NOT NULL,                     -- display name; long digit runs masked
+  size_bytes  INTEGER,
+  source_id   TEXT,                              -- detected brokerage, NULL when none matched
+  status      TEXT NOT NULL,                     -- waiting | working | done | held | failed
+  step        TEXT,                              -- reading | classifying | looking up | NULL
+  done        INTEGER NOT NULL DEFAULT 0,
+  total       INTEGER NOT NULL DEFAULT 0,
+  detail      TEXT,                              -- why a file is held or failed
+  updated_at  TEXT NOT NULL,
+  PRIMARY KEY (run_id, position)
+);
+
+-- What the app is doing now, in plain text: tickers and identifiers only.
+CREATE TABLE sync_activity (
+  activity_id INTEGER PRIMARY KEY,
+  run_id      INTEGER NOT NULL REFERENCES sync_runs(run_id) ON DELETE CASCADE,
+  at          TEXT NOT NULL,
+  text        TEXT NOT NULL
+);
+CREATE INDEX idx_sync_activity_run ON sync_activity(run_id, activity_id);
 
 CREATE TABLE snapshots (
   snapshot_id    INTEGER PRIMARY KEY,

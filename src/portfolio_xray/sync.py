@@ -107,10 +107,18 @@ def apply_keep_processed(paths: DataPaths, keep: str, now: datetime | None = Non
 
 # --- per-file events for the importer --------------------------------------------------------
 class FileEvents:
-    """Turns the importer's callbacks into counts on the sink."""
+    """Turns the importer's callbacks into counts on the sink.
 
-    def __init__(self, sink: SyncSink, name: str):
-        self.sink, self.name, self.done, self.total = sink, name, 0, 0
+    The import keeps one write transaction open while it builds a snapshot, and the progress
+    sink writes through its own connection, so its writes would wait on that lock and be
+    skipped: the bar would stay at 0 and jump to full. Committing every few positions (each
+    call comes after a position's rows are complete, so the cent check still holds for what is
+    committed) lets the counts through. An interrupted file is imported again from scratch."""
+
+    COMMIT_EVERY = 10
+
+    def __init__(self, sink: SyncSink, name: str, repo=None):
+        self.sink, self.name, self.repo, self.done, self.total = sink, name, repo, 0, 0
 
     def parsed(self, positions: int) -> None:
         self.total, self.done = positions, 0
@@ -119,6 +127,10 @@ class FileEvents:
 
     def position(self) -> None:
         self.done += 1
+        if self.repo is not None and (
+            self.done % self.COMMIT_EVERY == 0 or self.done == self.total
+        ):
+            self.repo.commit()
         self.sink.file_counts(self.name, self.done, self.total)
 
 
@@ -189,6 +201,8 @@ def _attach(clf, sink: SyncSink) -> None:
         clf.lookthrough.activity = sink.activity
     if hasattr(clf.provider, "activity"):
         clf.provider.activity = sink.activity
+    if clf.figi is not None:
+        clf.figi.activity = sink.activity
 
 
 def _detach(clf) -> None:
@@ -197,12 +211,16 @@ def _detach(clf) -> None:
         clf.lookthrough.progress = clf.lookthrough.activity = None
     if hasattr(clf.provider, "activity"):
         clf.provider.activity = None
+    if clf.figi is not None:
+        clf.figi.activity = None
+    if clf.lookthrough is not None:
+        clf.lookthrough.nport.activity = None
 
 
 def _process_file(ctx, f: InboxFile, sink: SyncSink, run_id: int) -> FileOutcome:
     repo, paths = ctx.repo, ctx.paths
     sink.file_status(f.name, "working", "reading")
-    events = FileEvents(sink, f.name)
+    events = FileEvents(sink, f.name, repo)
     try:
         rep = import_file(repo, ctx.accounts, ctx.classifier, f.path, run_id=run_id, events=events)
         status, detail = _outcome(rep)

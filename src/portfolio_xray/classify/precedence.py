@@ -57,6 +57,7 @@ class Classifier:
         self.reference_builder = None  # set by cli.wire_lookthrough
         self._reference_checked = False
         self.progress = None  # callable(stage, done, total) for slow steps, set by the caller
+        self.activity = None  # callable(text): what is being done now (tickers and ids only)
         self.lookthrough_notes: list[str] = []  # warnings from the last look-through
         self.flagged: set[str] = set()  # tickers whose Other/Derivatives share is over 10%
 
