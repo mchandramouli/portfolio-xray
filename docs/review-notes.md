@@ -12,10 +12,10 @@ Start here after a break. Check `git log` and the ticks in [tasks.md](tasks.md) 
 
 | Item | State |
 |---|---|
-| Built and reviewed | Phases 0, 1, 1b, 2, 3a, 3b, 3c-1, 3c-2, 3d and tasks 3.27, 3.28 and 3.29. 789 tests at the end of 3.29 |
+| Built and reviewed | Phases 0, 1, 1b, 2, 3a, 3b, 3c-1, 3c-2, 3d and tasks 3.27 to 3.30. 799 tests at the end of 3.30 |
 | What the app is now | One engine process owns the database and does all the work; the web app and the CLI call its local API; one container runs both; the data is a host folder |
-| With the builder | Task 3.30, the live cold run fixes (user said yes, 2026-12-02). Docs not yet committed by the user when this was written; the prompt was given the same day |
-| Next for the reviewer | Review 3.30 with the "Task 3.30 review checklist" below. Then release step 2, fix the docs |
+| With the builder | A short live rerun for the real request counts (user said yes, 2026-12-02; pasting the prompt is the go-ahead). Task 3.30 is commit `57131f5`, reviewed 2026-12-02 |
+| Next for the reviewer | Review the "Live rerun after 3.30" section in spike-findings.md. Then release step 2, fix the docs (guide, README, the pitch's alpha-status paragraph), with the Deploy button |
 | After that | "Release steps before testers" in tasks.md: live cold run, fix docs, squash to a new root commit and push (user), the user's own clean test, then testers |
 | Then | Phase 4, not broken into tasks: targets and drift, account-type view, history, MCP source adapter |
 
@@ -297,6 +297,25 @@ Passed. 789 tests, ruff clean. Deviations accepted, including the changed 3.28 a
 | 3 | Note | The mark for the money-market fund inside GSIMX (S000009242) is only rechecked when a look-through reaches it, not by an empty-inbox run | Accepted |
 
 Not verified: a marked held fund becoming looked through when a filing arrives, on the samples (all five are never looked through; the builder's test does it with a made-up holding). One reviewer probe result (QLERX) was thrown out: the probe reused an accession number.
+
+## Task 3.30 review (2026-12-02)
+Passed. 799 tests, ruff clean. Deviations accepted, including the changed 3.29 test helper and the CLI wording left alone.
+
+### What the 3.30 review confirmed
+- **No outside call:** the reviewer started the web app on 0.0.0.0, headless, with Streamlit's `get_external_ip` replaced by a marker. Without `--browser.serverAddress`: called, and an address line printed. With it: not called, one plain `URL:` line. Container built and started under another project name with a dead proxy: healthy, page 200, log has one `URL: http://127.0.0.1:8501` line and no "External URL", "Network URL" or checkip line; only 127.0.0.1 published. The page, driven in Chromium through a run, made no request to any other origin.
+- **Funds never looked through:** stub SEC offering a new filing for ARCIX, ECSWX, QDSRX, QLERX and WMPXX: run 1 made 1 feed request (the money-market fund inside GSIMX), no download, nothing stored for the five; all 37,996 rows equal an offline fresh run. A stale stored filing of ARCIX was not refreshed while VOO's was. With ARCIX's profile missing and the provider failing, SEC was still asked for it (class not known yet).
+- **Request counts:** run 1 report equals the stub's own count (sec.gov 1, the others 0); run 2 with an empty inbox all zero; a 503 and a timeout each landed in its own column (129 sent, 1 failed); the block holds integers only.
+- **Page, looked at:** "1 position", "Last run" above the bars, "9 items need review", the account-type line under Accounts.
+- Zero occurrences of the SEC contact in the diff, commit message and tracked files.
+
+### What the 3.30 review found
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| 1 | Low | The page shows Streamlit's "Deploy" button and menu at the top right. Deploy offers to publish the app to Streamlit's cloud; it should not be on a local, private app. `client.toolbarMode` hides it | Open; for the doc-fix step or a small task |
+| 2 | Low | The command line still prints "1 positions" and "snapshot(s)"; tests pin that wording | Open |
+| 3 | Note | The provider's failure columns are sorted by error names guessed from the library, and a provider 5xx counts as other | Accepted; see in a live run |
+
+Not verified: the real request counts and that run 2 asks SEC nothing on the real network (the report can now show both; no live run since 3.30); a fund held in two accounts where only one position is kept whole; Linux and Windows.
 
 ## Task 3.30 review checklist
 - **Tests and lint.**
