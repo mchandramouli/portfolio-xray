@@ -130,11 +130,15 @@ class FileEvents:
         self.sink.file_status(self.name, "working", "classifying")
         self.sink.file_counts(self.name, 0, positions)
 
+    def check(self) -> None:
+        """Raise `StopRequested` when a stop was asked for. Called between a file's steps."""
+        if self.should_stop is not None and self.should_stop():
+            raise StopRequested
+
     def position(self) -> None:
         self.done += 1
         self.sink.file_counts(self.name, self.done, self.total)
-        if self.should_stop is not None and self.should_stop():
-            raise StopRequested
+        self.check()
 
 
 @dataclass
@@ -181,8 +185,12 @@ def run_sync(
             if should_stop is not None and should_stop():
                 raise StopRequested
             outcomes.append(_process_file(ctx, f, sink, run_id, should_stop))
+        if should_stop is not None and should_stop():
+            raise StopRequested
         refreshed = _refresh_stale(ctx, sink)
         removed = apply_keep_processed(paths, ctx.accounts.config.keep_processed)
+        if should_stop is not None and should_stop():
+            raise StopRequested  # a stop before the report
         report = _report(ctx, run_id, started, outcomes, refreshed, removed, review_mark)
         status = "done"
     except BaseException as e:
@@ -244,6 +252,7 @@ def _process_file(ctx, f: InboxFile, sink: SyncSink, run_id: int, should_stop=No
     out = FileOutcome(
         f.name, status, detail, [s["snapshot_id"] for s in rep.snapshots if "snapshot_id" in s], rep
     )
+    events.check()  # a stop before the file is moved: it stays in the inbox, waiting
     if status == "failed":
         _place(f.path, paths.failed, f.file_hash)
     elif status == "done":
@@ -351,14 +360,19 @@ def _write_report(paths: DataPaths, run_id: int, started: datetime, report: dict
 KEEP_BACKUPS = 3
 
 
-def backup_database(ctx, keep: int | None = None) -> Path:
+def backup_database(ctx, keep: int | None = None, source=None) -> Path:
     """A dated copy of the database in backups/. A second one the same day is kept too. With
     `keep`, older copies beyond the newest `keep` are removed."""
     paths = ctx.paths
     paths.backups.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(UTC)
     dest = paths.backups / f"portfolio-{stamp:%Y-%m-%d-%H%M%S-%f}.db"
-    ctx.repo.backup_to(dest)
+    if source is not None:  # a read connection: the last committed state, no waiting
+        from .db.repo import backup_connection
+
+        backup_connection(source, dest)
+    else:
+        ctx.repo.backup_to(dest)
     dest.chmod(0o600)
     if keep:
         copies = sorted(paths.backups.glob("portfolio-*.db"), key=lambda p: p.name)

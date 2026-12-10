@@ -144,8 +144,7 @@ def test_a_stop_leaves_the_run_interrupted_no_building_snapshot_and_the_views_un
         lines = WFR.read_text().splitlines()  # a later statement, held part-way, then a stop
         lines[0] = lines[0].replace("11/27/2026", "12/04/2026")
         (c.paths.inbox / "later.csv").write_text("\n".join(lines))
-        pace.count, pace.hold_at = 0, 7
-        pace.reached.clear()
+        pace.hold(7)
         c.post("/sync")
         assert pace.reached.wait(20)
         eng = c.app.state.engine

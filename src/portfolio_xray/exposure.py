@@ -127,6 +127,7 @@ def build_snapshot(
     classifier: Classifier,
     statement_date: date,
     on_position=None,
+    check=None,
 ) -> BuildResult:
     """Replace the snapshot's exposure rows. A position that fails to reconcile is rolled
     back to a single Unclassified row at full value, so no value is ever lost."""
@@ -156,6 +157,8 @@ def build_snapshot(
             total_rows += 1
         if on_position:
             on_position()
+    if check:
+        check()  # a stop before the snapshot is reconciled
     repo.commit()
     bad = repo.reconciliation_failures(snapshot_id)
     if bad:
