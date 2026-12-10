@@ -55,6 +55,24 @@ Expect a large "Unclassified" share at the end of Phase 1: mutual funds with no 
 | [x] 1.15 | `ui/`: drill-down with breadcrumb, contributors table, coverage panel, filters. Table key changes on every move (stale-selection bug from the spike); levels with only "Unknown" are skipped; caption says the chart is not clickable. Move `streamlit`, `plotly` and `pandas` to the main dependencies. Delete `spike/` and `tests/test_spike_*.py` | Logic covered by unit tests on pure functions; one browser smoke test drills down by table clicks and back up by breadcrumb against a fixture database; the test suite passes without the `spike` dependency group |
 | [x] 1.16 | End-to-end test: all sample files → snapshots → exposures → queries | Totals equal the sample totals; **Review point** |
 
+## Phase 1b — Review fixes and manual classification
+Purpose: fix what the Phase 1 review found, and let a user classify a holding without editing a file. Phase 1 was reviewed on 2026-11-30; read "Changes after the Phase 1 review" in design-v2.md first.
+
+| # | Task | Exit check |
+|---|---|---|
+| [ ] 1b.1 | Bond funds and cash: in a bond-category fund, the cash slice is counted as bonds with the fund's bond type and maturity. Equity funds and money market funds are unchanged | `SGOV`, `GBIL` and `FTSM` are 100% US Bonds, maturity Short; `VTEB` is 100% Muni; an equity fund's cash slice is still Cash; `WMPXX` is still Cash |
+| [ ] 1b.2 | Review items follow their snapshot: replacing a snapshot (same-date import) or discarding a held one closes its open review items | After a same-date re-import, no open review item points at a snapshot or position that no longer exists |
+| [ ] 1b.3 | Raw rows: every plugin stores every field of the original row (Wealthfront: the list of lots). Mask the account number; leave out the account or plan name | Per plugin: the stored row has every source column except the account name; no clear account number; the Fidelity plan name is not in the database |
+| [ ] 1b.4 | Override status: `status: confirmed \| estimate` on each entry (default confirmed). Add `exposures.estimate` to `0001_init.sql`. Coverage panel shows dollars classified by estimate | An estimate entry marks its rows; the panel total matches |
+| [ ] 1b.5 | Record the proxies `VONV`, `PTTRX` and `LINIX` in the provider fixture (tickers only). End-to-end test with `config/overrides.401k.example.yaml` on the Fidelity sample | Eight of nine plan funds classify; only the target-date fund (`LINIX` proxy, mixed region) stays Unclassified, with that reason shown; totals still reconcile |
+| [ ] 1b.6 | Manual classification: a Classify screen and `portfolio classify list \| set`. Lists Unclassified holdings with value and reason; the user picks a proxy or fills in rows and a status; saving writes `overrides.yaml` (atomic, other entries kept) and reclassifies current snapshots without a re-import | Browser test: classify a holding, it leaves Unclassified at once and stays classified after a later statement is imported; a hand-written entry in the file survives the save |
+| [ ] 1b.7 | End-to-end over all sample files with the example overrides. Append a "Phase 1b summary" to `spike-findings.md` | Unclassified share per file recorded; **Review point** |
+
+Notes for the builder:
+- No database upgrades before beta: change the schema by editing `0001_init.sql` in place. An existing database is deleted and re-imported.
+- Saving overrides from the UI does not keep YAML comments. Say so in the file's first line.
+- The UI stays read-only on the database except through `importer.py`, `review.py` and the overrides file.
+
 ## Phase 2 — Look-through
 Purpose: funds resolve to their underlying stocks and bond groups. Starts after the Phase 1 review.
 
@@ -62,7 +80,7 @@ Purpose: funds resolve to their underlying stocks and bond groups. Starts after 
 |---|---|---|
 | [ ] 2.1 | International check (spike-style, results appended to `spike-findings.md`): parse the latest filings for `VXUS` and `AVDE`; resolve their equity rows by ISIN through OpenFIGI; look up a sample of 200 in the data provider. Re-run the 29 VOO names by ISIN and save the responses as a fixture. Try SEC's per-series filing lookup | Recorded: share of dollars resolved to a share-class FIGI, share with a usable provider ticker, which exchange suffixes are needed. **Review point** if under 80% of dollars resolve |
 | [ ] 2.2 | `http.py`: per-host headers and rate limits, record/replay, SEC contact from config | A request to a non-SEC host never carries the SEC contact; no request to SEC is made when the contact is unset; tests run offline |
-| [ ] 2.3 | Migration `0002`: Phase 2 tables from `build-spec.md` | Migrates a Phase 1 database; running it twice is a no-op |
+| [ ] 2.3 | Add the Phase 2 tables from `build-spec.md` to `0001_init.sql` | A fresh database has them; running migrate twice is a no-op |
 | [ ] 2.4 | `sec/tickers.py`: ticker → CIK, series, class, cached and keyed on series | VOO, VTI and VB (one CIK) resolve to three series; `IAU` and `SPY` return none |
 | [ ] 2.5 | `sec/nport.py`: find the filing (scan and cache, or the direct lookup if 2.1 proved it), parse into `fund_filings` and `fund_holdings` | The three recorded filings parse to 518, 7 and 16,291 rows; each period is kept, not overwritten |
 | [ ] 2.6 | `figi.py`: equity rows only; CUSIP then ISIN; US listing preferred; share-class FIGI as the ID; 10 per request; misses cached; optional key | 503 of 503 VOO names resolve from recorded responses; a second run makes no requests |
@@ -75,4 +93,4 @@ Purpose: funds resolve to their underlying stocks and bond groups. Starts after 
 | [ ] 2.13 | End-to-end on all sample files | At least 90% of dollars are `lookthrough`, `proxy` or `manual`, not counting 401(k) plan funds without a proxy; **Review point** |
 
 ## Phases 3–5
-Not broken down yet.
+Not broken down yet. Phase 3 now includes the container image, file-based secrets and first-run setup (design-v2.md, "Running as a container").

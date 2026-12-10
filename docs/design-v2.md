@@ -50,12 +50,31 @@ Evidence is in [spike-findings.md](spike-findings.md). Reviewed 2026-11-29.
 
 Not yet tested, and scheduled first in Phase 2: international funds (foreign listings), lending-collateral exclusion, a derivatives-heavy fund, and a fund with no filing.
 
+### Changes after the Phase 1 review
+Reviewed 2026-11-30. The 12 build deviations in [deviations.md](deviations.md) are accepted and are now the design.
+
+| Area | Change |
+|---|---|
+| Parsed data | A file plugin returns one `Statement` per account. Account fields sit on the statement, not on each position |
+| Row flags | A position carries a flag when it has no value, is not an ordinary holding, or is not in USD |
+| Raw rows | The whole original row is stored, with the account number masked and the account name removed |
+| Bond funds | The cash a bond fund reports holding is counted as bonds. Treasury-bill funds are US Bonds, not Cash |
+| Mixed-region funds | Target-date, allocation and world funds are Unclassified until look-through |
+| Overrides | Each entry has a status (confirmed or estimate). Estimates are shown as such |
+| Manual classification | Added: a screen for classifying Unclassified holdings, saved for future imports |
+| Distribution | Added: the app ships as a container that anyone can run against their own statements folder. No OS keychain is required |
+| Review queue | Items for a replaced snapshot are closed with it |
+
+Product direction, stated by the user on 2026-11-30: anyone can download the app and run it locally as a container pointed at the folder where they drop new statements; brokerages are added over time; it later becomes an interactive agent.
+
 ## Goal
 Upload or pull holdings from all brokerage accounts and view the whole portfolio's allocation in an interactive drill-down, looking through funds to the underlying stocks and bonds.
 
 - Drill path: asset class → region → cap → style → sector → underlying security → source holding
 - Concentration: biggest underlying names across all funds (e.g. total Apple exposure)
 - Free data sources only. Built for one user first, with nothing hard-coded to that user, so others can run it.
+- **Distribution:** anyone can download it and run it locally as a container, pointed at the folder where they drop new statements. Their data never leaves their machine.
+- **Growth path:** more brokerages are added over time as file plugins. Later the app becomes an interactive agent.
 
 ## Scope
 | In | Out (for now) |
@@ -65,7 +84,8 @@ Upload or pull holdings from all brokerage accounts and view the whole portfolio
 | Directly held bonds and CDs | Options, futures, crypto |
 | MCP sources (read-only) | Trading or any write action |
 | One-shot `sync`, inbox folder | Always-on watcher or daemon |
-| Local only | Hosting, multiple users |
+| Local only, as a Python install or a container | Hosting, multiple users |
+| Manual classification screen | |
 | Values as of the statement date, USD only | Live repricing, currency conversion |
 
 ## Architecture
@@ -94,30 +114,43 @@ Triggers: CLI · UI button · scheduler · folder trigger · agent
 class HoldingsSource(Protocol):
     id: str
     kind: Literal["file", "mcp", "api"]
-    def fetch(self) -> list[Position]: ...
+    def fetch(self) -> list[Statement]: ...
 ```
+A source returns one `Statement` per account. One file can hold several accounts, and each has its own date, label and type hint.
 
 ### Canonical model
 ```python
 @dataclass(frozen=True)
-class Position:
-    source_id: str            # "fidelity", "mcp:schwab"
+class Statement:              # a full statement of one account
     institution: str          # "fidelity"
-    account_key: str          # salted hash of the account number
-    account_label: str        # "Fidelity …1234"
-    account_type: str | None  # taxable / IRA / Roth / 401k / HSA
+    source_id: str            # "fidelity", "mcp:schwab"
+    account_id: str | None    # as given by the source; hashed on import, never stored
+    label_hint: str | None    # nickname from the source, if any
+    account_type_hint: str | None
+    statement_date: date | None
+    positions: tuple[Position, ...]
+    cash_included: bool
+    stated_total: Decimal | None       # a total the file states for itself
+    incomplete_reasons: tuple[str, ...]  # e.g. a stated total did not reconcile
+
+@dataclass(frozen=True)
+class Position:               # one holding, as stated by the source
+    description: str
+    market_value: Decimal | None  # None only for a row with no usable value
     symbol: str | None
     cusip: str | None
     isin: str | None
-    description: str
-    security_type: str | None # STOCK, ETF, MUTUAL_FUND, BOND, CD, MMF, PRIVATE_EQUITY, OTHER
+    security_type: str | None # STOCK, ETF, MUTUAL_FUND, BOND, CD, MMF, CASH, PRIVATE_EQUITY, OTHER
     quantity: Decimal | None
     price: Decimal | None
-    market_value: Decimal
     currency: str             # default "USD"
     cost_basis: Decimal | None
-    as_of: date
+    raw: dict[str, str]       # the original row, account number masked
+    flag: str | None          # no_value | non_ordinary | non_usd; set on import, not by a plugin
 ```
+- A plugin never sees the salt or the database. The account key is derived on import.
+- An account type suggested by the file is only a hint. The account stays "Unknown type" until the user confirms it.
+- **Raw row:** every field of the original row is stored, so a snapshot can be re-read after a parser fix even when the file is gone. The account number is masked and the account or plan name is left out, since it can name an employer.
 
 ### File plugins (CSV and Excel)
 - One file per broker, registered with `@register_source("<id>")` or a Python entry point.
@@ -259,6 +292,9 @@ Each exposure row records the `method` that produced it.
 - Fund-level classification (when look-through is unavailable) maps the fund's Morningstar category through a lookup table, and splits by `sector_weightings` and `asset_classes`.
 - **Fund category source:** the provider's fund overview category, then its info category. ETFs have one; mutual funds often have only the first, and some have neither.
 - **Fund with no category:** it cannot be placed in US or international, so it is "Unclassified" and listed in the review queue until look-through or an override resolves it.
+- **Mixed-region categories** (target-date, allocation, world and global funds) are also "Unclassified" at fund level, for the same reason.
+- **Bond funds and cash:** the cash and cash equivalents a bond fund reports holding are counted as bonds, with the fund's bond type and maturity. A fund is classified by what it is, not by how the provider labels its holdings. Treasury-bill and ultrashort funds are therefore US Bonds with maturity Short. Only money market funds and bank sweeps are Cash.
+- **Equity funds and cash:** the small cash balance an equity fund reports stays Cash.
 - **Why stocks need the US reference set:** the provider reports the headquarters country, which puts US-listed index members such as Chubb, Linde and Medtronic abroad. Until reference sets exist (Phase 2), direct stocks use the provider's country and are marked `heuristic`.
 
 Bond types:
@@ -293,6 +329,15 @@ Bond types:
 - **Manual:** where no public fund fits (e.g. a stable value fund, or a plan's custom "Intl Growth Account"), an `overrides.yaml` entry gives the classification directly, as one row or as weighted rows.
 - **Otherwise:** the holding stays in "Unclassified" and in the review queue. The agent can propose a proxy from the fund's name.
 - **Stable value funds:** classified as Cash by default when entered manually; a setting can count them as US Bonds.
+- **Example mappings:** `config/overrides.401k.example.yaml` maps nine plan funds from the Fidelity sample. Two index funds and the stable value fund are confirmed. The other six are estimates from the fund names.
+
+### Overrides and manual classification
+- **Format:** each entry matches a holding by symbol, CUSIP or description, and gives either a proxy ticker or one or more classification rows with weights.
+- **Status:** each entry is `confirmed` or `estimate`. An estimate is a guess from the fund's name. The UI marks estimated dollars, and the coverage panel totals them, so a guess is never shown as fact.
+- **New holdings will keep appearing:** each new statement can bring a fund the app has not seen. The agent will handle these later. Until then the user needs a way to classify them without editing a file.
+- **Manual classification screen:** lists every Unclassified holding with its value and the reason. For each one the user picks a proxy ticker, or fills in asset class, region, cap, style, bond type and weights. Saving writes the entry to the overrides file and reclassifies the holding at once, with no re-import.
+- **Saved for future reference:** an entry applies to every later import and every account that holds the same security. The overrides file stays readable and editable by hand, and can be shared.
+- **Agent later:** the agent proposes entries into the same screen as estimates. The user confirms or edits them.
 
 ### Alternatives
 - **What it covers:** commodity funds, gold and other precious-metal trusts, crypto trusts, and long-short, market-neutral, managed-futures and multistrategy funds.
@@ -336,7 +381,8 @@ Invariant: rows for a position sum exactly to its market value.
 - **Contributors:** for any node, the underlying securities and the source holdings they come from.
 - **Top names:** largest underlying securities across all funds.
 - **Overlap:** matrix of shared holdings between funds.
-- **Coverage panel:** % of dollars by `method`, data dates, flagged funds, review queue count, each account's statement date, and the stale-account, mixed-date and incomplete-snapshot warnings.
+- **Classify screen:** the manual classification screen described under "Overrides and manual classification".
+- **Coverage panel:** % of dollars by `method`, dollars classified by estimate, data dates, flagged funds, review queue count, each account's statement date, and the stale-account, mixed-date and incomplete-snapshot warnings.
 - **Targets and drift:** target weights in `targets.yaml`; table and bar chart of actual vs. target.
 - **Account-type view:** allocation by taxable / IRA / Roth / 401k.
 - **Filters:** account, account type, institution.
@@ -385,6 +431,25 @@ A file is rejected only when it can't be read at all. An unknown security never 
 | On file drop | OS-level folder trigger (launchd `WatchPaths`, systemd path unit) that starts `sync` on demand |
 | Agent | An agent session or skill that calls `sync` and handles the review queue |
 
+### Running as a container
+The app is distributed as a container image so that anyone can run it without installing Python.
+
+| Item | Rule |
+|---|---|
+| Statements folder | The user mounts one folder. New statements go in its `inbox/`. Processed and failed files are moved to sibling folders |
+| Data folder | The database, config and overrides live in a second mounted folder, so they survive a new image version |
+| Start | One command starts the web app on a local port. A Sync button and `portfolio sync` both process the inbox. Nothing watches the folder |
+| Network | The app listens on the local machine only. Outbound calls go to the data sources, with tickers and security identifiers only |
+| Secrets | A container has no OS keychain. The account salt and any API key are stored in a file in the data folder, readable only by the owner. On a desktop install the OS keychain is still used when present |
+| Losing the salt | Backing up the data folder backs up the salt with it. Without the salt, new files stop matching existing accounts |
+| SEC contact | Asked for on first run and saved in the data folder's config. Look-through stays off until it is set |
+| First run | The app creates the folders and config on first start, and shows what to do next when the inbox is empty |
+| File ownership | Files the app writes are owned by the user who started the container |
+| Updates | Before beta there are no database upgrades: after a schema change the database is deleted and the statements are re-imported. From beta on, the database upgrades itself when a newer image starts |
+
+- The Python install and the container run the same code. The container only sets the folder paths.
+- The agent, when added, runs inside the same container and is off by default.
+
 ### Agent layer (later phase, optional)
 The pipeline stays deterministic. The agent only handles what the pipeline can't, and proposes rather than applies.
 
@@ -408,7 +473,9 @@ Guardrails:
 - **Processed-file retention:** `keep_processed: none | 90d | all`, default `90d`. Files are kept only so a snapshot can be re-parsed after a parser fix. With `none`, the file is deleted after a successful import.
 - The database is the only record once files are deleted, so it needs backing up. `portfolio backup` writes a dated copy.
 - Account numbers are stored only as salted hashes plus a last-four label.
-- Secrets are in the OS keychain.
+- Account and plan names from a file are not stored. A plan name can identify an employer.
+- Secrets are in the OS keychain when one exists, and otherwise in an owner-only file in the data folder (see "Running as a container").
+- **Review items follow their snapshot:** when a snapshot is replaced or discarded, its open review items are closed with it.
 - Outbound calls carry only tickers, CUSIPs and ISINs — never account data or values.
 - **SEC contact address:** SEC requires a contact in the User-Agent. It is read from `sec_user_agent` in the user's config, sent to SEC hosts only, and never written into code, fixtures, logs or commits. Every other service gets a generic client name.
 
@@ -436,11 +503,14 @@ Python, pandas, SQLite, yfinance, `mcp`, `keyring`, Streamlit, Plotly, pytest
 | Phase | Content | Exit check |
 |---|---|---|
 | 0. Spike (done) | One fund end-to-end: ticker → N-PORT → OpenFIGI → classified rows. Streamlit drill prototype | VOO resolves to ~500 classified names; drill works |
-| 1. Core | `Position`, CSV plugins, account snapshots, fact table, fund-level classification, drill-down UI | Real exports load and reconcile |
+| 1. Core (done) | `Position`, CSV plugins, account snapshots, fact table, fund-level classification, drill-down UI | Real exports load and reconcile |
+| 1b. Fixes and manual classification | Phase 1 review fixes, override status, the manual classification screen | A new Unclassified holding can be classified in the UI and stays classified |
 | 2. Look-through | N-PORT pipeline, normalization, reference-set cap/style, bonds and CDs, top names, overlap, coverage panel | ≥ 90% of dollars at `lookthrough` or `manual` |
-| 3. Sync and sources | `sync` command, inbox folder, run report, triggers, MCP adapter | Drop a file, run `sync`, see the update |
+| 3. Sync, container and sources | `sync` command, inbox folder, run report, triggers, container image, file-based secrets, first-run setup, MCP adapter | A new user starts the container, drops a file in the inbox, presses Sync and sees the update |
 | 4. Insights | Targets and drift, account-type view, history | — |
-| 5. Agent | Review queue, agent tasks above | — |
+| 5. Agent | Review queue, agent tasks above, interactive use inside the app | — |
+
+Adding a brokerage is not a phase: it is one plugin file, a scrubbed sample and the shared contract tests, and can happen at any time.
 
 ## Open items
 - Samples for Fidelity (401k), Wealthscape, Wealthfront and Wells Fargo Advisors are done. The Wells Fargo sample has only cash and ETF sections. A Fidelity brokerage-account export (tickers, `SPAXX**`, several accounts) has not been seen yet.

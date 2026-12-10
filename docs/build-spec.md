@@ -22,6 +22,7 @@ portfolio-xray/
     config.example.yaml
     sources.example.yaml
     overrides.example.yaml
+    overrides.401k.example.yaml   # nine plan funds from the Fidelity sample
     targets.example.yaml
   data/                        # git-ignored
     portfolio.db
@@ -64,6 +65,8 @@ portfolio-xray/
       reference_sets.py        # cap and style from reference ETFs  (Phase 2)
     exposure.py                # allocation, largest-remainder rounding, reconciliation
     review.py                  # review queue
+    importer.py                # the one import path: detect, parse, snapshot, classify, build
+    secrets.py                 # salt and API keys: OS keychain, else an owner-only file (Phase 3)
     sync.py                    # one-shot orchestration, run report (Phase 3)
     cli.py
     ui/
@@ -77,11 +80,12 @@ portfolio-xray/
 ```
 
 ## Dependency rules
-- `sources/` depends only on `models.py`. A plugin never touches the database or the network (except `mcp.py`).
+- `sources/` depends only on `models.py`. A plugin never touches the database, the salt or the network (except `mcp.py`). It returns `Statement`s; `accounts.py` derives the account key.
 - Only `http.py`, `providers/`, `sec/`, `figi.py` and `sources/mcp.py` reach the network.
 - `classify/` and `lookthrough.py` read cached data through `db/repo.py`; they do not fetch.
 - `ui/` reads through `ui/queries.py` only and never writes, except to trigger an import/sync and resolve review items.
-- All SQL is in `db/repo.py` and `ui/queries.py`.
+- All SQL is in `db/repo.py` and `ui/queries.py`. The migration runner (`db/migrate.py`) is the one exception.
+- The UI opens the database read-only. Its only writes go through `importer.py`, `review.py` and the overrides file.
 
 ## Network rules
 | Host | Headers | Limit |
@@ -103,7 +107,7 @@ portfolio-xray/
 - **Quantities and prices:** decimal strings (`TEXT`).
 - **Dates:** ISO `TEXT` (`YYYY-MM-DD`); timestamps ISO UTC.
 - **Weights:** `REAL`. Dollar amounts are allocated from weights with largest-remainder rounding, so stored cents always reconcile.
-- **Account salt:** generated on first run and kept in the OS keychain. If it is lost, files no longer match existing accounts and must be re-linked by hand.
+- **Account salt:** generated on first run. It is kept in the OS keychain when one exists, and otherwise in `data/secrets/salt`, readable only by the owner (a container has no keychain). If it is lost, files no longer match existing accounts and must be re-linked by hand.
 
 ## Schema
 
@@ -117,7 +121,8 @@ CREATE TABLE accounts (
   authoritative_source TEXT NOT NULL,
   status             TEXT NOT NULL DEFAULT 'open',   -- open | closed | ignored_duplicate
   closed_on          TEXT,
-  duplicate_of       TEXT REFERENCES accounts(account_key)
+  duplicate_of       TEXT REFERENCES accounts(account_key),
+  number_hash        TEXT                     -- salted hash of the bare number, to spot one account at two institutions
 );
 
 CREATE TABLE import_files (
@@ -153,10 +158,11 @@ CREATE TABLE positions (
   security_type     TEXT,
   quantity          TEXT,
   price             TEXT,
-  market_value_cents INTEGER,                 -- NULL only for rows held in review
+  market_value_cents INTEGER,                 -- NULL for a row with no value, and for a non-USD row (kept out of totals)
   currency          TEXT NOT NULL DEFAULT 'USD',
   cost_basis_cents  INTEGER,
-  raw_row           TEXT NOT NULL             -- original row as JSON, account number masked
+  flag              TEXT,                     -- no_value | non_ordinary | non_usd
+  raw_row           TEXT NOT NULL             -- every field of the original row as JSON; account number masked, account name left out
 );
 
 CREATE TABLE securities (
@@ -195,7 +201,9 @@ CREATE TABLE exposures (
   alt_type TEXT,                              -- only for asset class 'Alternatives'
   method          TEXT NOT NULL,              -- manual | proxy | lookthrough | fund_level | heuristic | unclassified
   value_cents     INTEGER NOT NULL,
-  data_as_of      TEXT
+  data_as_of      TEXT,
+  note            TEXT,                       -- e.g. the proxy used, or the override matched
+  estimate        INTEGER NOT NULL DEFAULT 0  -- 1 when the override behind this row has status estimate
 );
 
 CREATE TABLE review_items (
@@ -265,6 +273,11 @@ CREATE TABLE reference_sets (                 -- rebuilt when a reference ETF fi
 
 - **Current view:** a SQL view `v_current_exposures` joins `exposures` to the snapshot with the latest `statement_date` per open account, where status is `active` or `incomplete`. It carries `account_key`, `account_type`, `institution` and `statement_date`.
 - **Invariant:** for every position with a market value, `SUM(exposures.value_cents) = positions.market_value_cents`. Checked after every build; a mismatch fails that position.
+
+- **Helper view:** `v_current_snapshots` gives the current snapshot per open account; `v_current_exposures` is built on it.
+- **Review items follow their snapshot:** replacing or discarding a snapshot closes its open review items.
+- **Schema changes before beta:** edit `0001_init.sql` in place. There is one schema file and no upgrade path: after a schema change the database is deleted and the statements are re-imported. Upgrade migrations start at beta, when other people have databases worth keeping. The runner already applies numbered files in order, so nothing needs building until then.
+- **Phase 2 tables** are added to `0001_init.sql` when Phase 2 starts.
 
 ### Review item kinds
 `failed_file`, `unnamed_account`, `unknown_account_type`, `duplicate_account`, `drop_guard`, `row_no_value`, `non_ordinary_row`, `non_usd`, `unclassified`, `agent_proposal`
@@ -380,8 +393,40 @@ Brokers and data providers write some symbols differently (`BRKB` at Wealthscape
 |---|---|
 | `config.yaml` | `keep_processed`, `stale_account_days`, `mixed_dates_days`, `drop_guard_pct`, `cd_short_as_cash`, `stable_value_as`, `sec_user_agent` (contact for SEC requests; no default), `llm_enabled`. The optional OpenFIGI key is in the keychain, not here |
 | `sources.yaml` | MCP and API sources, tool allowlists, mappings |
-| `overrides.yaml` | Manual classifications keyed by symbol, CUSIP or description |
+| `overrides.yaml` | Manual classifications and symbol aliases. Format below. Written by the classify screen as well as by hand |
 | `targets.yaml` | Target allocation weights |
+
+### `overrides.yaml` format
+```yaml
+overrides:
+  - match: {description: "VANG 500 INDEX TRUST"}   # exactly one of symbol, cusip, description
+    proxy: VOO                                      # either a proxy ticker ...
+    status: confirmed                               # confirmed (default) | estimate
+  - match: {cusip: "09261F630"}
+    rows:                                           # ... or classification rows with weights
+      - {asset_class: US Equity, region: US, cap: Mid, style: Growth, weight: 0.5}
+      - {asset_class: US Equity, region: US, cap: Small, style: Growth, weight: 0.5}
+    status: estimate
+aliases:
+  BRKB: BRK-B                                       # broker symbol -> provider symbol
+```
+- Match order: symbol, then CUSIP, then description; case-insensitive.
+- Row fields: `asset_class`, `weight`, and optionally `region`, `market_type`, `cap`, `style`, `sector`, `bond_type`, `maturity_bucket`, `alt_type`.
+- The classify screen rewrites this file. It must keep entries it did not touch and write atomically (temp file, then rename).
+- A proxy ticker must be known to the provider. In tests it must be in the recorded fixture.
+
+## Data folders
+All paths hang off one data folder: `./data` by default, `--data-dir` or `PORTFOLIO_DATA_DIR` to change it.
+
+| Path | Content |
+|---|---|
+| `portfolio.db` | The database |
+| `config/` | `config.yaml`, `overrides.yaml`, later `sources.yaml` and `targets.yaml` |
+| `secrets/` | Salt and API keys when no OS keychain exists; owner-only |
+| `inbox/`, `processed/`, `failed/` | Statement files (Phase 3). `PORTFOLIO_INBOX_DIR` can point the inbox at a separate folder |
+| `reports/`, `backups/` | Run reports and database copies |
+
+In the container the data folder and the statements folder are two mounted volumes. Nothing else in the container holds state.
 
 ## CLI
 | Command | Phase | Purpose |
@@ -390,6 +435,7 @@ Brokers and data providers write some symbols differently (`BRKB` at Wealthscape
 | `portfolio accounts list \| name \| set-type \| close` | 1 | Manage accounts |
 | `portfolio review list \| resolve \| dismiss` | 1 | Work the review queue |
 | `portfolio ui` | 1 | Start the Streamlit app |
+| `portfolio classify list \| set` | 1b | List Unclassified holdings; save an override from the command line |
 | `portfolio rebuild` | 2 | Recompute exposures for stored snapshots |
 | `portfolio sync` | 3 | Inbox scan + MCP pull + import + refresh + run report |
 | `portfolio sources test <id>` | 3 | Preview a source |

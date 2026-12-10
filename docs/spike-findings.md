@@ -238,7 +238,7 @@ Built 2026-11-29, tasks 1.1 to 1.16 (including 1.7a), one commit each. **Review 
 
 ## Results
 - **Tests:** 323 pass, `ruff check` clean. They include one real-browser smoke test (4 drills down by table click, back up by breadcrumb) and an end-to-end test over all four samples. All offline.
-- **Totals reproduced:** Fidelity $1,164,341.83 (9); Wealthscape $9,454,828.05 (206, 8 accounts); Wealthfront $134,965.02 (193 lots → 99, cash not included); Wells Fargo $228,493.13 (6, section and portfolio totals reconcile). Grand total $10,982,629.03; exposure rows sum to it, and every position reconciles to the cent.
+- **Totals reproduced:** Fidelity $1,164,341.83 (9); Wealthscape $9,454,828.05 (206, 8 accounts); Wealthfront $134,965.02 (193 lots → 99, cash not included); Wells Fargo $228,493.13 (6, section and portfolio totals reconcile). Grand total $10,982,628.03; exposure rows sum to it, and every position reconciles to the cent.
 - **Unclassified share (of each file's dollars):**
 
 | File | Unclassified | Why |
