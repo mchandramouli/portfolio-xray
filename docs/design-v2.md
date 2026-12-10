@@ -144,7 +144,7 @@ The user ran the four sample files from a fresh clone on 2026-12-03 and noted wh
 | Account types | A filter, and it takes several values at once: IRA, Roth and 401k together show all retirement money. There is no grouped view yet (Phase 4) |
 | Settings | App settings holds the SEC contact and the OpenFIGI key. Account settings holds each account's name and type. Classifying a holding stays on the Portfolio view |
 | SEC contact | Entered as a name and an email, stored as one value as before |
-| Drill-down | A level where every row has the same value is skipped, whatever the value. The breadcrumb reads `All > US Equity > Large`. The chart is a picture: clicking it changes nothing |
+| Drill-down | A level where every row has the same value is skipped, whatever the value, except the asset-class level, which always shows (3.32 review). The breadcrumb reads `All > US Equity > Large`. The chart is a picture: clicking it changes nothing |
 | Tables that show the top rows | Say so ("Top 25 of N") and give the amount not shown, so the user can add the parts to the total |
 | Coverage | Opens by explaining each method in a sentence, then one table with a total. The rest is under "Details" |
 

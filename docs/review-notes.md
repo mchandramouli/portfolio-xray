@@ -16,12 +16,12 @@ Start here after a break. Check `git log` and the ticks in [tasks.md](tasks.md) 
 | What the app is now | One engine process owns the database and does all the work; the web app and the CLI call its local API; one container runs both; the data is a host folder |
 | With the builder | Nothing. Release steps 1 to 4 are complete: the user squashed 0.1 to 1.15 into one commit and pushed `main` to a remote on 2026-12-03 (74 commits; the reviewer found no contact email in any commit before the push). Commit ids quoted in these notes from before the squash no longer resolve |
 | Clean test, first pass | The user ran the four sample files from a fresh clone on 2026-12-03 (no 401(k) overrides, so Unclassified 10.6%). Eight notes; they became Phase 3e, tasks 3.32 and 3.33. The notes are kept outside the repo in `portfolio-xray-recordings/clean-test-notes.md` |
-| Next for the reviewer | Review 3.32 at its review point (checklist below), then 3.33. A local branch `backup` still holds the old history with the email: never push it |
+| Next for the reviewer | 3.32 was reviewed 2026-12-03 and passed (816 tests; see "Task 3.32 review"). Review 3.33 at its review point. A local branch `backup` still holds the old history with the email: never push it |
 | After that | The user's clean test with real statements, then testers |
 | Then | Phase 4, not broken into tasks: targets and drift, account-type view, history, MCP source adapter |
 
 Waiting on the user:
-- Nothing. The user commits the docs, then gives 3.32 to the builder.
+- Nothing. Decided 2026-12-03: the asset-class level is never skipped (added to task 3.33 as item 0); the Top names totals stay as text under the table. The user commits the docs, then gives 3.33 to the builder.
 
 Settled, do not reopen without a reason:
 - One container for now; revisit the layout when the agent is added.
@@ -447,6 +447,23 @@ Found before the tasks were written (samples, shipped bundle, no overrides): 9 o
 - The 3.30 no-outside-call test and the 3.31 no-Deploy test on every view.
 - Look at each view at a narrow window width.
 - Guide followed from nothing against the new pages.
+
+## Task 3.32 review (2026-12-03): passed
+Commit `890bde4`. 816 tests and lint pass (run by the reviewer).
+
+Checked by the reviewer with own probes (samples, shipped bundle, no overrides):
+- All 15 Unclassified rows saved the way the page builds the request: none failed (6 by description, 6 by symbol, 3 by CUSIP), Unclassified went to zero, the total did not change, and the next run kept every one.
+- Drill: rows and totals under the skipped path equal those under the chosen path on every walk tried, with and without an account filter.
+- Top names: 8,004 names; top 25 + other single names + not single names equals the total, also under an account filter. Contributors under US Equity: 25 of 10,166, shown plus not shown equals the level. Coverage total row equals the total; every method listed has a sentence.
+- Sorted table: sorting the drill table by name and ticking the first row drilled into the row shown (Alternatives), so the builder's worry did not show. One case only.
+- Looked at each tab in a browser: no "nan", static chart with name and percent on the tiles, Details closed.
+
+Findings:
+- **A filter that leaves one asset class opens below it.** 2 of the 11 sample accounts (the 401(k), all Unclassified without overrides; a cash-only account) open at "Holding" with the breadcrumb "All", so the page never names the asset class. Proposed: the asset-class level is never skipped.
+- **Top names totals are text under the table,** not rows in it as the user's note asked. The builder's reason: the table stays sortable.
+- Small, not asked for: method names are shown raw (`fund_level`); Top names columns "Held via" (a count) and "Through" are unclear; the CUSIP column is cut off on Classify; ticking a row at the last level does nothing.
+
+Not verified: row click being impossible in Streamlit (the builder's finding, not rechecked); the account-type filter on the three sums; the chart by clicking it myself (the builder's test does); the breadcrumb by eye.
 
 ## Phase 3c-1 review checklist (tasks 3.15 to 3.19)
 - **Tests and lint:** run them; do not trust the builder's report.
