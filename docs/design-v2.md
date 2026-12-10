@@ -295,6 +295,8 @@ Each exposure row records the `method` that produced it.
 - **Mixed-region categories** (target-date, allocation, world and global funds) are also "Unclassified" at fund level, for the same reason.
 - **Bond funds and cash:** the cash and cash equivalents a bond fund reports holding are counted as bonds, with the fund's bond type and maturity. A fund is classified by what it is, not by how the provider labels its holdings. Treasury-bill and ultrashort funds are therefore US Bonds with maturity Short. Only money market funds and bank sweeps are Cash.
 - **Equity funds and cash:** the small cash balance an equity fund reports stays Cash.
+- **Reporting noise:** a stock slice under 1% in a bond fund is folded into bonds.
+- **Known limits at fund level,** both fixed by look-through: Treasury-bill funds have bond type "Unknown", because the provider's category says only "Ultrashort Bond"; and a leveraged bond fund shows a small "Other" slice, because the provider reports its borrowing as negative cash.
 - **Why stocks need the US reference set:** the provider reports the headquarters country, which puts US-listed index members such as Chubb, Linde and Medtronic abroad. Until reference sets exist (Phase 2), direct stocks use the provider's country and are marked `heuristic`.
 
 Bond types:
