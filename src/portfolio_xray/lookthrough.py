@@ -171,7 +171,11 @@ class LookThrough:
         todo = [r for r in pick if not r["security_id"]]
         if not todo:
             return
-        cb = (lambda i, n: self.progress(series_id, i, n)) if self.progress else None
+        cb = (
+            (lambda i, n: self.progress(f"{series_id} identifiers", i, n))
+            if self.progress
+            else None
+        )
         found = self.figi.resolve_rows(todo, cb)
         hits = {k: v for k, v in found.items() if v}
         self.repo.set_holding_securities(filing_id, hits)

@@ -56,7 +56,8 @@ def load_exposures(conn: sqlite3.Connection, f: Filters | None = None) -> pd.Dat
     where, args = _where(f or Filters())
     df = pd.read_sql_query(
         "SELECT asset_class, region, market_type, cap, style, sector, underlying_name, "
-        "source_holding, method, estimate, value_cents, note, data_as_of, account_key, "
+        "source_holding, security_id, method, estimate, value_cents, note, data_as_of, "
+        "account_key, "
         f"account_type, institution, label, statement_date FROM v_current_exposures{where}",
         conn,
         params=args,
@@ -226,3 +227,105 @@ def warnings(conn: sqlite3.Connection, today: date, stale_days: int, mixed_days:
 
 def held_snapshots(conn: sqlite3.Connection) -> int:
     return conn.execute("SELECT COUNT(*) FROM snapshots WHERE status = 'held'").fetchone()[0]
+
+
+# --- Phase 2: top names, overlap, look-through coverage ---------------------------------------
+def top_names(df: pd.DataFrame, n: int = 25) -> pd.DataFrame:
+    """Largest underlying securities across all funds and direct holdings.
+
+    Rows with a security ID are grouped by it, so the same company held directly and through
+    three funds is one line. Look-through tails, bond groups, cash and Other are left out:
+    they are not single names.
+    """
+    named = df[df["security_id"].notna() & ~df["asset_class"].isin(["Cash", "Unclassified"])]
+    if named.empty:
+        return pd.DataFrame(columns=["name", "value_cents", "share", "held_through", "funds"])
+    total = int(df["value_cents"].sum())
+    g = (
+        named.groupby("security_id")
+        .agg(
+            name=("underlying_name", "first"),
+            value_cents=("value_cents", "sum"),
+            funds=("source_holding", lambda s: sorted(set(s))),
+        )
+        .reset_index()
+    )
+    g["held_through"] = g["funds"].map(len)
+    g["funds"] = g["funds"].map(", ".join)
+    g["share"] = g["value_cents"].map(lambda v: pct(int(v), total))
+    return (
+        g.sort_values("value_cents", ascending=False)
+        .head(n)
+        .reset_index(drop=True)[["name", "value_cents", "share", "held_through", "funds"]]
+    )
+
+
+def overlap_matrix(df: pd.DataFrame, min_value_cents: int = 0) -> pd.DataFrame:
+    """Overlap between funds: the share of the smaller fund's look-through dollars that sit in
+    securities the other also holds. Symmetric in the pair; the diagonal is 100.
+
+    Funds with no named underlying securities (fund-level rows only) do not appear.
+    """
+    named = df[df["security_id"].notna() & (df["method"].isin(["lookthrough", "proxy"]))]
+    named = named[named["asset_class"].isin(["US Equity", "Intl Equity"])]
+    by_fund = named.groupby(["source_holding", "security_id"])["value_cents"].sum().reset_index()
+    totals = by_fund.groupby("source_holding")["value_cents"].sum()
+    funds = [f for f in totals.sort_values(ascending=False).index if totals[f] > min_value_cents]
+    weights = {
+        f: (g.set_index("security_id")["value_cents"] / totals[f]).to_dict()
+        for f, g in by_fund.groupby("source_holding")
+        if f in funds
+    }
+    m = pd.DataFrame(index=funds, columns=funds, dtype=float)
+    for a in funds:
+        for b in funds:
+            wa, wb = weights[a], weights[b]
+            m.loc[a, b] = 100.0 * sum(min(wa[k], wb[k]) for k in wa.keys() & wb.keys())
+    return m
+
+
+def lookthrough_coverage(conn: sqlite3.Connection) -> pd.DataFrame:
+    """One row per fund expanded by look-through: filing dates used, the share left in tails,
+    and the netted Other/Derivatives share, as a percent of the fund's current dollars."""
+    return pd.read_sql_query(
+        "SELECT e.source_holding AS fund, MIN(e.data_as_of) AS oldest, "
+        "MAX(e.data_as_of) AS newest, "
+        "SUM(e.value_cents) AS value_cents, "
+        "SUM(CASE WHEN e.underlying_name LIKE 'Other (%names)' THEN e.value_cents ELSE 0 END) "
+        "  AS tail_cents, "
+        "SUM(CASE WHEN e.asset_class = 'Other' THEN e.value_cents ELSE 0 END) AS other_cents "
+        "FROM v_current_exposures e WHERE e.method IN ('lookthrough', 'proxy') "
+        "GROUP BY e.source_holding ORDER BY value_cents DESC",
+        conn,
+    )
+
+
+def lookthrough_table(cov: pd.DataFrame) -> pd.DataFrame:
+    """Display columns and the 10% flag for `lookthrough_coverage`."""
+    out = cov.copy()
+    tot = out["value_cents"].where(out["value_cents"] != 0, 1)
+    out["tail_share"] = (100.0 * out["tail_cents"] / tot).round(1)
+    out["other_share"] = (100.0 * out["other_cents"] / tot).round(1)
+    out["flag"] = out["other_share"].abs().gt(10.0).map({True: "OTHER OVER 10%", False: ""})
+    out["filings"] = out.apply(
+        lambda r: r["oldest"] if r["oldest"] == r["newest"] else f"{r['oldest']} to {r['newest']}",
+        axis=1,
+    )
+    return out[["fund", "filings", "tail_share", "other_share", "flag"]]
+
+
+def dollars_by_filing_date(df: pd.DataFrame) -> pd.DataFrame:
+    """Look-through dollars by the date of the filing they came from."""
+    lt = df[df["method"].isin(["lookthrough", "proxy"])]
+    g = lt.groupby("data_as_of", as_index=False)["value_cents"].sum()
+    return g.sort_values("data_as_of").reset_index(drop=True)
+
+
+def share_by_method_group(df: pd.DataFrame) -> dict[str, float]:
+    """Percent of dollars that are `lookthrough`, `proxy` or `manual` (the Phase 2 target)."""
+    total = int(df["value_cents"].sum())
+    if not total:
+        return {"resolved": 0.0, "unclassified": 0.0}
+    resolved = int(df[df["method"].isin(["lookthrough", "proxy", "manual"])]["value_cents"].sum())
+    unc = int(df[df["method"] == "unclassified"]["value_cents"].sum())
+    return {"resolved": 100.0 * resolved / total, "unclassified": 100.0 * unc / total}

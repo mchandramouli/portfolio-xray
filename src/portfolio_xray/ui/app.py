@@ -50,9 +50,15 @@ def main() -> None:
         st.info("Nothing matches these filters.")
         return
 
-    drill_tab, coverage_tab, classify_tab = st.tabs(["Allocation", "Coverage", "Classify"])
+    drill_tab, names_tab, overlap_tab, coverage_tab, classify_tab = st.tabs(
+        ["Allocation", "Top names", "Overlap", "Coverage", "Classify"]
+    )
     with drill_tab:
         drill(df)
+    with names_tab:
+        top_names(df)
+    with overlap_tab:
+        overlap(df)
     with coverage_tab:
         coverage(conn, df, cfg)
     with classify_tab:
@@ -131,6 +137,44 @@ def drill(df) -> None:
     )  # fmt: skip
 
 
+def top_names(df) -> None:
+    st.subheader("Largest underlying names")
+    st.caption(
+        "One line per company across every fund and direct holding. Funds that could not be "
+        "looked through, bond groups, cash and long-tail names are not single names and are "
+        "left out."
+    )
+    t = q.top_names(df, 25)
+    if t.empty:
+        st.info("No look-through data yet. Import statements with the SEC contact set.")
+        return
+    t["value"] = t["value_cents"].map(q.fmt_money)
+    st.dataframe(
+        t[["name", "value", "share", "held_through", "funds"]].rename(
+            columns={"held_through": "held via", "funds": "through"}
+        ),
+        hide_index=True,
+        key="top_names_table",
+    )
+
+
+def overlap(df) -> None:
+    st.subheader("Fund overlap")
+    st.caption(
+        "Share of the smaller fund's stock dollars that sit in names the other also holds "
+        "(100 on the diagonal). Only funds that were looked through appear."
+    )
+    m = q.overlap_matrix(df)
+    if len(m) < 2:
+        st.info("Overlap needs at least two funds that were looked through.")
+        return
+    fig = px.imshow(
+        m.astype(float).round(0), text_auto=".0f", color_continuous_scale="Blues",
+        zmin=0, zmax=100, aspect="auto",
+    )  # fmt: skip
+    st.plotly_chart(fig, key="overlap_chart")
+
+
 def coverage(conn, df, cfg) -> None:
     total = int(df["value_cents"].sum())
     st.subheader("Dollars by method")
@@ -146,13 +190,30 @@ def coverage(conn, df, cfg) -> None:
     unc = int(df.loc[df["method"] == "unclassified", "value_cents"].sum())
     if unc:
         st.warning(
-            f"Unclassified: {q.fmt_money(unc)} ({q.pct(unc, total)}). Expected in Phase 1: funds "
-            "with no provider category and plan funds stay here until look-through (Phase 2) or an "
-            "override in overrides.yaml."
+            f"Unclassified: {q.fmt_money(unc)} ({q.pct(unc, total)}). Funds with no category "
+            "and plan funds with no proxy stay here until an override is saved on the Classify tab."
         )
         why = q.unclassified_reasons(conn)
         why["value"] = why["value_cents"].map(q.fmt_money)
         st.dataframe(why[["account", "holding", "reason", "value"]], hide_index=True)
+
+    share = q.share_by_method_group(df)
+    st.metric(
+        "Dollars classified by look-through, proxy or manual entry", f"{share['resolved']:.1f}%"
+    )
+    lt = q.lookthrough_table(q.lookthrough_coverage(conn))
+    if len(lt):
+        st.subheader("Look-through by fund")
+        st.caption(
+            "Filing dates are per fund and can differ between funds. 'Tail' is the share left in "
+            "'Other (N names)' rows; 'Other' is the netted derivatives and short positions."
+        )
+        st.dataframe(lt, hide_index=True)
+        for f in lt.loc[lt["flag"] != "", "fund"]:
+            st.warning(f"{f}: Other/Derivatives is over 10% of the fund; its look-through is thin.")
+        dates = q.dollars_by_filing_date(df)
+        dates["value"] = dates["value_cents"].map(q.fmt_money)
+        st.dataframe(dates[["data_as_of", "value"]], hide_index=True)
 
     st.subheader("Accounts")
     a = q.account_table(conn)

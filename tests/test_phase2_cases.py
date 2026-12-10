@@ -141,3 +141,23 @@ def test_a_fund_in_the_sec_file_but_with_no_stored_filing_falls_back_too(world):
 def test_every_recorded_filing_is_loaded_by_the_shared_world():
     names = {p.name.split("_")[1] for p in FIX.glob("*") if p.name.split("_")[1][:1] == "S"}
     assert names <= set(filings())
+
+
+def test_cold_start_reports_progress_for_identifier_lookups(tmp_path):
+    """Progress callbacks fire while a first import resolves names through OpenFIGI."""
+    from p2world import build_world as bw
+
+    repo, clf, _ = bw(reference=True)
+    # forget the VXUS names so the lookup has to run again
+    repo.conn.execute("DELETE FROM identifier_map")
+    repo.conn.execute("UPDATE fund_holdings SET security_id = NULL")
+    repo.conn.commit()
+    clf.lookthrough._memo.clear()
+    seen = []
+    clf.lookthrough.progress = lambda stage, i, n: seen.append((stage, i, n))
+    clf.progress = lambda stage, i, n: seen.append((stage, i, n))
+    clf.classify_position(pos("VXUS"), ASOF)
+    stages = {s for s, _, _ in seen}
+    assert any("identifiers" in s for s in stages)
+    done = [(i, n) for s, i, n in seen if "identifiers" in s]
+    assert done and done[-1][0] == done[-1][1]  # ends at 100%
