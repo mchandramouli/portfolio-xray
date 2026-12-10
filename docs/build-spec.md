@@ -463,7 +463,7 @@ Local HTTP, JSON. Default address `127.0.0.1:8502`; `PORTFOLIO_ENGINE_URL` tells
 | Group | Endpoints |
 |---|---|
 | Health and state | `GET /health`; `GET /state` (contact set, key set, counts, the inbox folder as the user knows it) |
-| Processing | `GET /inbox`; `POST /sync` (returns `run_id`, `started`); `GET /sync` (the running or latest run: status, files, stage, estimate, activity, reason, summary) |
+| Sync | `GET /inbox`; `POST /sync` (returns `run_id`, `started`); `GET /sync` (the running or latest run: status, files, stage, estimate, activity, reason, summary) |
 | Portfolio reads | Exposure rows with filters, filter choices, coverage, look-through coverage, overlap inputs, warnings. One endpoint per data set the page needs |
 | Review reads | Accounts for editing, files that need a name, open review items, unclassified holdings |
 | Writes | SEC contact, OpenFIGI key (save, clear), account name and type, name a waiting file, confirm or discard a held statement, dismiss an item, save a classification |
@@ -473,7 +473,7 @@ Local HTTP, JSON. Default address `127.0.0.1:8502`; `PORTFOLIO_ENGINE_URL` tells
 | Path | Returns |
 |---|---|
 | `GET /health` | `{ok, ready}` |
-| `GET /state` | `{contact_set, openfigi_key_set, counts{accounts, current_snapshots, open_review_items}, inbox, recovered}` |
+| `GET /state` | `{contact_set, openfigi_key_set, counts{accounts, current_snapshots, current_positions, open_review_items}, inbox, recovered}` |
 | `GET /inbox` | The files waiting: `[{name, size_bytes, source_id}]`. `name` has long digit runs masked; no path |
 | `GET /exposures?account=&account_type=&institution=` | `{columns, rows}` of current exposure rows. Each filter may repeat. A missing dimension reads `Unknown`, a missing account type `Unknown type` |
 | `GET /filters` | `[{account_key, label, institution, account_type}]` for the sidebar |
@@ -482,7 +482,7 @@ Local HTTP, JSON. Default address `127.0.0.1:8502`; `PORTFOLIO_ENGINE_URL` tells
 | `GET /coverage/unclassified` | Why each Unclassified holding is: holding, reason, value, account label |
 | `GET /warnings` | Plain sentences (stale, mixed dates, incomplete, cash not included) |
 | `GET /review/counts` | `{by_kind, held_snapshots}` |
-| `GET /review/accounts` | Open accounts for naming and typing |
+| `GET /review/accounts` | Open accounts for naming and typing, with `statement_date` (the holdings' date) and `imported_on` (the day the app read that statement); both null with no visible snapshot |
 | `GET /review/files` | Files that need an account name, with the name given so far |
 | `GET /review/items` | Open items that have no screen of their own: `{item_id, kind, ref}` |
 | `GET /unclassified` | Current Unclassified holdings, one row per security, biggest first |

@@ -490,7 +490,7 @@ def ui_cmd(
     address: str = typer.Option("127.0.0.1", "--address", help="0.0.0.0 only inside a container"),
 ):
     """Start the web app. It has no data folder: it talks to the engine (`$PORTFOLIO_ENGINE_URL`,
-    default 127.0.0.1:8502). Nothing is processed until Start Processing is pressed."""
+    default 127.0.0.1:8502). Nothing is processed until Start importing is pressed."""
     app_py = Path(__file__).parent / "ui" / "app.py"
     env = {k: v for k, v in os.environ.items() if k != DATA_DIR_ENV}  # no data path, ever
     cmd = [

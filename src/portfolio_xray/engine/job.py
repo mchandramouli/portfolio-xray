@@ -15,10 +15,10 @@ from typing import Any
 from ..progress import MemorySink
 from ..sync import KEEP_BACKUPS, StopRequested, backup_database, run_sync
 
-FAIL_REASON = "The sync stopped because of an error. Press Start Processing to try again."
+FAIL_REASON = "The sync stopped because of an error. Press Start importing to try again."
 STOPPED_REASON = (
     "The sync was stopped before it finished. The unfinished files are waiting; "
-    "press Start Processing to continue."
+    "press Start importing to continue."
 )
 
 

@@ -304,6 +304,14 @@ def sector_holdings(df: pd.DataFrame, sector: str, n: int = 25) -> tuple[pd.Data
     return top, len(g), whole - int(top["value_cents"].sum())
 
 
+def kept_sector(chosen: str | None, clicked: str | None, df: pd.DataFrame) -> str | None:
+    """The sector whose holdings stay open: the one just clicked (a row click, never Total), else
+    the one chosen before. It closes when the current rows leave it no dollars, so a filter
+    change that drops it closes it."""
+    pick = clicked if clicked and clicked != "Total" else chosen
+    return pick if pick in set(sector_totals(df)["sector"]) else None
+
+
 def sector_holdings_title(sector: str, count: int, n: int = 25) -> str:
     return f"Top {n} of {count:,} holdings in {sector}" if count > n else f"Holdings in {sector}"
 

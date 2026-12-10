@@ -72,6 +72,7 @@ class Resolved:
     label: str
     created: bool
     ignored: bool = False  # an ignored duplicate: callers skip its snapshot
+    closed: bool = False  # a closed account: callers skip its snapshot and say so
 
 
 class Accounts:
@@ -99,6 +100,8 @@ class Accounts:
         key = account_key(self.salt, inst, ident)
         row = self.repo.get_account(key)
         if row:
+            if row["status"] == "closed":  # ignored before the source check: nothing is written
+                return Resolved(key, row["label"], False, closed=True)
             if row["authoritative_source"] != st.source_id:
                 raise SourceConflict(
                     f"{row['label']} is fed by {row['authoritative_source']!r}; "

@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from browser_helpers import stack
+from browser_helpers import open_last_import, stack
 from test_ui_browser import SHELLS, playwright_sync
 
 pytestmark = pytest.mark.skipif(not SHELLS, reason="no Chromium installed for Playwright")
@@ -23,8 +23,8 @@ FAKE_CONTACT = "Test Person person@example.invalid"
 
 
 def press_and_wait(page):
-    page.get_by_role("button", name="Start Processing", exact=True).click()
-    page.wait_for_function("() => document.body.innerText.includes('What changed')", timeout=90000)
+    page.get_by_role("button", name="Start importing", exact=True).click()
+    open_last_import(page, timeout=90000)
     time.sleep(3)  # the end of a run refreshes the whole page once; let it finish
 
 
@@ -46,10 +46,10 @@ def test_first_run_to_a_confirmed_held_snapshot_without_the_command_line(tmp_pat
             body = page.inner_text("body")
             assert "only to sec.gov" in body and "look-through" in body
             assert st.client.state()["contact_set"] is False
-            # Setup alone: the form only. No menu, no file list, no tabs, no Start Processing.
-            assert page.get_by_role("link", name="Processing").count() == 0
+            # Setup alone: the form only. No menu, no file list, no tabs, no Start importing.
+            assert page.get_by_role("link", name="Import").count() == 0
             assert page.get_by_role("link", name="App settings").count() == 0
-            assert page.get_by_role("button", name="Start Processing").count() == 0
+            assert page.get_by_role("button", name="Start importing").count() == 0
             assert page.get_by_role("tab").count() == 0
             name, email = FAKE_CONTACT.split(" ", 2)[:2], FAKE_CONTACT.split(" ")[-1]
             name = " ".join(name)
@@ -64,8 +64,8 @@ def test_first_run_to_a_confirmed_held_snapshot_without_the_command_line(tmp_pat
             page.get_by_label("Email", exact=True).fill(email)
             page.get_by_role("button", name="Save contact").click()
             page.get_by_text("a contact for the SEC").wait_for(state="detached", timeout=20000)
-            page.get_by_role("button", name="Start Processing", exact=True).wait_for(timeout=20000)
-            assert st.client.state()["contact_set"] is True  # saving went to Processing
+            page.get_by_role("button", name="Start importing", exact=True).wait_for(timeout=20000)
+            assert st.client.state()["contact_set"] is True  # saving went to Import
             assert FAKE_CONTACT not in page.inner_text("body")  # never echoed back
             assert (data / "config" / "config.yaml").read_text().count("example.invalid") == 1
 
@@ -96,14 +96,14 @@ def test_first_run_to_a_confirmed_held_snapshot_without_the_command_line(tmp_pat
                     break
             page.get_by_text("Saved.", exact=True).first.wait_for(timeout=20000)
             assert st.client.get("/review/accounts")[0]["account_type"] == "taxable"
-            page.get_by_role("link", name="Processing").click()
+            page.get_by_role("link", name="Import").click()
 
             # a truncated later statement is held; confirm it in the page
             (data / "inbox" / "later.csv").write_text(truncated(WFR))
             page.get_by_role("button", name="Refresh list").first.click()
             page.get_by_text("1 file waiting in the inbox").wait_for(timeout=20000)
-            page.get_by_role("button", name="Start Processing", exact=True).click()
-            page.get_by_text("Held for review").first.wait_for(timeout=90000)
+            page.get_by_role("button", name="Start importing", exact=True).click()
+            page.get_by_text("held for review.", exact=False).first.wait_for(timeout=90000)
             page.get_by_role("button", name="Confirm: the drop is real").wait_for(timeout=30000)
             time.sleep(3)
             assert "A statement is much smaller" in page.inner_text("body")
@@ -123,15 +123,14 @@ def test_a_file_without_an_account_number_is_named_in_the_page_and_imported(tmp_
             b = p.chromium.launch(executable_path=SHELLS[-1])
             page = b.new_page(viewport={"width": 1400, "height": 1600})
             page.goto(st.url)
-            page.get_by_role("button", name="Start Processing", exact=True).wait_for(timeout=60000)
-            page.get_by_role("button", name="Start Processing", exact=True).click()
-            page.get_by_text("Held for review").first.wait_for(timeout=90000)
+            page.get_by_role("button", name="Start importing", exact=True).wait_for(timeout=60000)
+            page.get_by_role("button", name="Start importing", exact=True).click()
             page.get_by_text("Files that need an account name").wait_for(timeout=30000)
             time.sleep(3)
             page.get_by_role("textbox", name="Account name").fill("Joint savings")
             page.get_by_role("button", name="Save name").click()
-            page.get_by_text("Saved. Press Start Processing").wait_for(timeout=20000)
-            page.get_by_role("button", name="Start Processing", exact=True).click()
+            page.get_by_text("Saved. Press Start importing").wait_for(timeout=20000)
+            page.get_by_role("button", name="Start importing", exact=True).click()
             page.get_by_text("Files that need an account name").wait_for(
                 state="detached", timeout=90000
             )

@@ -290,6 +290,36 @@ def click_header(page, table: int, col_frac: float) -> None:
     page.mouse.click(box["x"] + box["width"] * col_frac, box["y"] + 17)
 
 
+def header_row(page, table: int) -> list[str]:
+    """The header texts of the n-th grid as drawn, read from the table element inside its
+    canvas (the arrow is part of the text)."""
+    canvas = page.locator("[data-testid='stDataFrame']:visible canvas").nth(table)
+    return canvas.evaluate("e => [...e.querySelectorAll('th')].map(t => t.textContent.trim())")
+
+
+def click_and_see_sort(page, table: int, col_frac: float, header: str, up: bool | None = None):
+    """Click a header (in its left part: the right end is Streamlit's own menu button) and wait
+    until the grid shows an arrow on that header and on no other. `up` is the expected
+    direction when the test knows it. Fails, with the header row, when the click did not sort.
+    Returns the header row. Waiting for the arrow also means the next click never lands while
+    the grid is being drawn again, which loses it."""
+    click_header(page, table, col_frac)
+    want = None if up is None else fr.ARROWS[up].strip()
+    end = time.monotonic() + 12
+    row = header_row(page, table)
+    while time.monotonic() < end:
+        row = header_row(page, table)
+        arrows = [h for h in row if h.endswith(tuple(a.strip() for a in fr.ARROWS.values()))]
+        if (
+            len(arrows) == 1
+            and arrows[0].startswith(header)
+            and (want is None or arrows[0].endswith(want))
+        ):
+            return row
+        time.sleep(0.25)
+    raise AssertionError(f"a click at {col_frac} on {header!r} did not sort: {row}")
+
+
 @pytest.mark.parametrize("col_frac", [0.15, 0.5, 0.85], ids=["name", "value", "share"])
 def test_one_header_click_on_allocation_sorts_and_does_not_drill(samples, col_frac):
     with playwright_sync.sync_playwright() as p:
@@ -305,6 +335,11 @@ def test_one_header_click_on_allocation_sorts_and_does_not_drill(samples, col_fr
         b.close()
 
 
+CLASSIFY_HEADERS = [  # (header, a click in its left part)
+    ("symbol", 0.03), ("cusip", 0.14), ("description", 0.26), ("value", 0.58), ("reason", 0.70),
+]  # fmt: skip
+
+
 def test_a_header_click_on_classify_does_not_change_the_holding_and_sorting_reorders(samples):
     held = samples.client.get("/unclassified")
     names = [fr.clean_text(r["description"]) for r in held]
@@ -315,10 +350,16 @@ def test_a_header_click_on_classify_does_not_change_the_holding_and_sorting_reor
         box = page.locator("input[aria-label=Holding]")
         before = box.input_value()
         assert names[0] in before
-        for col in (0.06, 0.16, 0.38, 0.55, 0.8):  # symbol, cusip, description, value, reason
-            click_header(page, 0, col)
-            time.sleep(2.5)
-            assert box.input_value() == before, f"a header click at {col} changed the holding"
+        # each of the five headers: a click sorts (an arrow on it and on no other) and the
+        # holding below does not change; a second click on the same header reverses it
+        for header, col in CLASSIFY_HEADERS:
+            first = fr.click_sort(None, header, fr.CLASSIFY_COLUMNS)[
+                1
+            ]  # text A-Z, number big-first
+            click_and_see_sort(page, 0, col, header, up=first)
+            assert box.input_value() == before, f"a click on {header} changed the holding"
+            click_and_see_sort(page, 0, col, header, up=not first)  # the second click reverses it
+            assert box.input_value() == before
         # sort by description (a click, then a second for descending); the first row shown follows
         for hdr_clicks, want in (
             (1, sorted(names, key=str.lower)[0]),
@@ -327,11 +368,10 @@ def test_a_header_click_on_classify_does_not_change_the_holding_and_sorting_reor
             page.reload()
             page.get_by_role("tab", name="Classify").click(timeout=40000)
             page.get_by_text("Public fund ticker to classify it as").wait_for(timeout=40000)
-            for _ in range(hdr_clicks):
-                click_header(page, 0, 0.38)  # the description header, clear of its menu button
-            time.sleep(2.5)
+            for n in range(hdr_clicks):
+                click_and_see_sort(page, 0, 0.26, "description", up=(n == 0))
             assert box.input_value() == before
-            click_cell(page, 0, 0.38, 0)
+            click_cell(page, 0, 0.26, 0)
             page.wait_for_function(
                 "t => [...document.querySelectorAll('input[aria-label=Holding]')]"
                 ".some(i => i.value.includes(t))",
@@ -451,23 +491,26 @@ def test_a_sidebar_filter_set_before_sorting_is_still_set_after(samples):
 
 def test_classify_sort_by_value_then_first_row_shows_that_holding(samples):
     held = samples.client.get("/unclassified")
-    top = max(held, key=lambda r: r["value_cents"])  # a first click on Value is largest first
+    low = min(r["value_cents"] for r in held)
+    high = max(r["value_cents"] for r in held)
+    assert low != high  # the two orders differ, so a table left in its default order fails
+    smallest = [fr.clean_text(r["description"]) for r in held if r["value_cents"] == low]
     with playwright_sync.sync_playwright() as p:
         b = p.chromium.launch(executable_path=SHELLS[-1])
         page = b.new_page(viewport=VIEW)
         open_classify(page, samples)
         box = page.locator("input[aria-label=Holding]")
         before = box.input_value()
-        click_header(page, 0, 0.55)  # the value column
-        time.sleep(2.5)
+        click_and_see_sort(page, 0, 0.58, "value", up=False)  # the first click: largest first
+        click_and_see_sort(page, 0, 0.58, "value", up=True)  # the second: smallest first
         assert box.input_value() == before  # a header click does not change the holding
-        click_cell(page, 0, 0.5, 0)
-        want = fr.clean_text(top["description"])
+        click_cell(page, 0, 0.26, 0)
         page.wait_for_function(
-            "t => [...document.querySelectorAll('input[aria-label=Holding]')]"
-            ".some(i => i.value.includes(t))",
-            arg=want, timeout=20000,
+            "ts => [...document.querySelectorAll('input[aria-label=Holding]')]"
+            ".some(i => ts.some(t => i.value.includes(t)))",
+            arg=smallest, timeout=20000,
         )  # fmt: skip
+        assert not any(t in before for t in smallest) or before in box.input_value()
         b.close()
 
 
@@ -486,4 +529,63 @@ def test_sectors_total_stays_last_under_every_sort_and_a_click_on_it_does_nothin
             click_cell(page, 0, 0.3, last)
             time.sleep(2.5)
             assert page.get_by_text(re.compile(r"holdings in |^Holdings in ")).count() == 0
+        b.close()
+
+
+def sector_title(df, sector: str) -> str:
+    _, count, _ = fr.sector_holdings(df, sector)
+    return fr.sector_holdings_title(sector, count)
+
+
+SECTOR_HEADERS = [("Sector", 0.1), ("Value", 0.45), ("Share", 0.78)]
+
+
+def test_the_open_sector_survives_every_header_click_and_a_click_on_total(samples):
+    df = exposures(samples)
+    names = [x for x in fr.sector_totals(df)["sector"].tolist() if x != fr.NO_SECTOR]
+    sector, other = "Technology", next(x for x in names if x != "Technology")
+    assert sector in names
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEW)
+        sector_view(page, samples)
+        page.locator(".js-plotly-plot:visible").first.wait_for(timeout=30000)
+        click_cell(page, 0, 0.1, fr.sector_totals(df)["sector"].tolist().index(sector))
+        title = sector_title(df, sector)
+        page.get_by_text(title, exact=True).wait_for(timeout=20000)
+        table_before = (
+            page.locator("[data-testid='stDataFrame']:visible canvas")
+            .nth(1)
+            .evaluate("e => e.innerText")
+        )
+        for header, col in SECTOR_HEADERS:
+            first = fr.click_sort(None, header, fr.SECTOR_COLUMNS)[1]
+            for n in range(2):  # each header twice: the first direction, then the reverse
+                click_and_see_sort(page, 0, col, header, up=first if n == 0 else not first)
+                assert page.get_by_text(title, exact=True).count() == 1, (header, n)
+                assert page.get_by_text(f"Sector: {sector}", exact=True).count() >= 1
+        now = (
+            page.locator("[data-testid='stDataFrame']:visible canvas")
+            .nth(1)
+            .evaluate("e => e.innerText")
+        )
+        assert now == table_before  # the same holdings table
+        # a click on Total changes nothing
+        click_cell(page, 0, 0.1, len(fr.sector_totals(df)))
+        time.sleep(3)
+        assert page.get_by_text(title, exact=True).count() == 1
+        # a click on another sector replaces it (the table is sorted by Share now: find the row)
+        shown = header_row(page, 0)
+        assert any(h.startswith("Share") for h in shown)
+        rows = (
+            page.locator("[data-testid='stDataFrame']:visible canvas")
+            .nth(0)
+            .evaluate(
+                "e => [...e.querySelectorAll('tbody tr')]"
+                ".map(r => r.querySelector('td').textContent.trim())"
+            )
+        )
+        click_cell(page, 0, 0.1, rows.index(other))
+        page.get_by_text(sector_title(df, other), exact=True).wait_for(timeout=20000)
+        assert page.get_by_text(title, exact=True).count() == 0
         b.close()

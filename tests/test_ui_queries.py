@@ -239,7 +239,7 @@ def test_app_renders_the_sample_database_without_errors(sample_db, monkeypatch):
             "/settings/contact", {"contact": "Test Person x@example.invalid"}
         )
         at = AppTest.from_file(str(app), default_timeout=60)
-        at.session_state["goto"] = "portfolio"  # what "View the portfolio" sets
+        at.session_state["goto"] = "portfolio"  # what "Go to Portfolio" sets
         at.run()
         assert not at.exception
         assert not [w for w in at.warning if "Unclassified:" in w.value]  # 3.36 (e): removed
@@ -477,3 +477,24 @@ def test_sector_chart_is_a_horizontal_picture_labelled_with_dollars_and_percent(
         f"({q.pct(int(t['value_cents'].iloc[0]), stocks)})"
     )
     assert q.CHART_CONFIG["staticPlot"] is True
+
+
+def test_the_open_sector_stays_until_another_is_clicked_and_total_changes_nothing():
+    from portfolio_xray.ui import frames as fr
+
+    named = fr.sector_totals(DF)["sector"].tolist()
+    a, b = named[0], named[1]
+    assert fr.kept_sector(None, a, DF) == a  # a row click opens it
+    assert fr.kept_sector(a, None, DF) == a  # a redraw (a sort) keeps it
+    assert fr.kept_sector(a, "Total", DF) == a  # a click on Total changes nothing
+    assert fr.kept_sector(None, "Total", DF) is None  # ... and opens nothing
+    assert fr.kept_sector(a, b, DF) == b  # another sector's row replaces it
+
+
+def test_the_open_sector_closes_when_a_filter_leaves_it_no_dollars():
+    from portfolio_xray.ui import frames as fr
+
+    assert "Technology" in fr.sector_totals(DF)["sector"].tolist()
+    no_tech = DF[DF["sector"] != "Technology"]
+    assert fr.kept_sector("Technology", None, no_tech) is None
+    assert fr.kept_sector("Energy", None, no_tech) == "Energy"

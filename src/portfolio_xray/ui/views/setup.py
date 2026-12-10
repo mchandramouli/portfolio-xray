@@ -144,4 +144,4 @@ def purge_panel(client) -> None:
                 "Your data was purged. Statement files were not touched; move them from "
                 "processed back to inbox to read them again."
             )
-            st.switch_page(st.session_state["_pages"]["processing"])
+            st.switch_page(st.session_state["_pages"]["import"])

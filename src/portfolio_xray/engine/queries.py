@@ -186,10 +186,14 @@ def unclassified_holdings(conn: sqlite3.Connection) -> list[dict]:
 
 
 def accounts_for_editing(conn: sqlite3.Connection) -> list[dict]:
+    """Open accounts with the date their current holdings are as of and the date the app read
+    that statement (both None for an account with no visible snapshot)."""
     return _rows(
         conn.execute(
-            "SELECT account_key, institution, label, account_type FROM accounts "
-            "WHERE status = 'open' ORDER BY (account_type IS NOT NULL), label"
+            "SELECT a.account_key, a.institution, a.label, a.account_type, "
+            "cs.statement_date, substr(cs.imported_at, 1, 10) AS imported_on "
+            "FROM accounts a LEFT JOIN v_current_snapshots cs ON cs.account_key = a.account_key "
+            "WHERE a.status = 'open' ORDER BY (a.account_type IS NOT NULL), a.label"
         )
     )
 

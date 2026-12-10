@@ -177,7 +177,12 @@ def test_a_purge_empties_the_user_tables_and_leaves_every_lookup_table_as_it_was
         assert count(eng, t) == 0, t
     assert fingerprint(eng) == before  # row counts and checksums, computed here
     after = eng.get("/state").json()
-    assert after["counts"] == {"accounts": 0, "current_snapshots": 0, "open_review_items": 0}
+    assert after["counts"] == {
+        "accounts": 0,
+        "current_snapshots": 0,
+        "current_positions": 0,
+        "open_review_items": 0,
+    }
 
 
 def test_files_backups_and_reports_go_and_config_secrets_overrides_and_statements_stay(eng):
