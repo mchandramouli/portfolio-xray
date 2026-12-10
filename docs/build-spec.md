@@ -505,6 +505,12 @@ Bodies are JSON; unknown fields are refused (422). Errors are `{error: "a plain 
 | `POST /backup` | | Writes a database copy to `backups/`, keeps the last three |
 | `POST /rebuild` | | Recomputes every stored snapshot's exposure rows |
 | `POST /sync` | | Starts a run (see reads) |
+| `POST /accounts/{account_key}/close` | `{on}` | Closes an account from a date; history is kept |
+| `POST /review/items/{item_id}/resolve` | | Marks an item done. For a held statement this confirms the drop is real |
+| `POST /review/items/{item_id}/dismiss` | | For a held statement this discards it |
+| `POST /import` | `{path, as_of, account_name, force}` | Imports one statement by path (the command line's `import`); refused while a sync runs |
+| `GET /accounts` | | Every account with its status and latest statement (for the command line) |
+| `GET /review/list?status=` | | Review items of every kind (for the command line) |
 
 A write waits its turn behind the in-process write lock: during a run it waits for the file being imported to commit, then succeeds.
 
@@ -513,6 +519,8 @@ Reads use a read-only connection and never wait for a writer. They return commit
 Schema changes in 3c, edited in place: `sync_files` and `sync_activity` are removed; `sync_runs` keeps `run_id`, `started_at`, `finished_at`, `status` and `report` and loses `pid`, `heartbeat_at`, `stage`, `stage_done`, `stage_total` and `eta_seconds`. The journal stays WAL.
 
 Environment: `PORTFOLIO_ENGINE_URL`, `PORTFOLIO_ENGINE_PORT`, `PORTFOLIO_INBOX_LABEL` (the inbox path to show the user; the container sets it to the host folder). `PORTFOLIO_SYNC_COMMAND` is removed.
+
+CLI through the engine (task 3.19): `import`, `sync`, `backup`, `rebuild`, `accounts`, `review` and `classify` call the engine at `$PORTFOLIO_ENGINE_URL` (default `127.0.0.1:8502`). With none running, a command starts one in its own process, taking the port first, and stops it when the command ends. Two commands at once: the one that takes the port is the engine, the other becomes its client (a `sync` that finds a run going waits for it and prints its report).
 
 CLI: `portfolio engine` starts the engine; `portfolio ui` starts the web app; `portfolio start` starts both and is what the container runs: it starts the engine, waits for `/health`, starts the web app, passes a stop signal to the engine and waits for it to finish, and exits if either process ends. Commands that need the data call a running engine, or act as the engine for the length of the command.
 

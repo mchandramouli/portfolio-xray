@@ -493,3 +493,40 @@ Also: the page reruns itself once when a run ends (a click in that instant can b
 - **Provider terms.** Whether Yahoo's per-stock data may be redistributed in the bundle (carried over from Phase 2).
 - **Estimates at scale.** The activity estimate was tested with a stubbed 1,240-item step, not a real one.
 - **Image size.** 1.06 GB was not reduced.
+
+
+# Phase 3c-1 summary (engine and API)
+Built 2026-12-01 in one session, tasks 3.15 to 3.19, one commit each. Stopped at the review point; 3.20 is not started.
+
+## What was built
+- **3.15** `engine/`: `db.py` (one write transaction at a time by a fair in-process lock; read-only connection per thread), `core.py` (start: open, seed, recover; state), `app.py` (FastAPI; the `X-Portfolio-Client` header and `Host` check), `server.py` (binds the port first), `client.py`. `portfolio engine`.
+- **3.16** The sync is a thread (`engine/job.py`) with in-memory progress (`progress.MemorySink`). A stop ends it at the next position, discards the snapshot being built and lets the engine exit. Removed: `background.py`, `synclock.py`, the database progress sink, `sync_files`, `sync_activity`, the extra `sync_runs` columns, `PORTFOLIO_SYNC_COMMAND`. The last three database copies are kept in `backups/`.
+- **3.17** `engine/queries.py` holds the read SQL; every data set the page shows is an endpoint.
+- **3.18** `engine/writes.py` and the write endpoints. Three review fixes: a discarded statement can be imported again; naming a file closes its `unnamed_account` item once imported; the summary counts directly held new securities only.
+- **3.19** The CLI calls the engine, or runs one for its own length. `portfolio start` (supervisor) runs the engine and the web app together.
+
+## Endpoints (33)
+`GET /health`, `/state`, `/inbox`, `/exposures`, `/filters`, `/coverage/accounts`, `/coverage/lookthrough`, `/coverage/unclassified`, `/warnings`, `/review/counts`, `/review/accounts`, `/review/files`, `/review/items`, `/review/list`, `/accounts`, `/unclassified`, `/sync`. `POST /sync`, `/import`, `/classify`, `/backup`, `/rebuild`, `/settings/contact`, `/settings/openfigi-key`, `/accounts/{key}/name|type|close`, `/files/{hash}/name`, `/snapshots/{id}/confirm|discard`, `/review/items/{id}/dismiss|resolve`. `DELETE /settings/openfigi-key`. Details in build-spec.md ("Engine API").
+
+## Results
+- **Tests:** 713 pass, 2 skipped (the first-run browser test, until 3.21); `ruff` clean; all offline. 665 at the end of Phase 3b. The engine tests use the framework's test client; the real-process tests (`portfolio start`, two commands at once) bind loopback ports only.
+- **Reads while a sync runs:** every endpoint answers during a run held mid-file, and none returns a `building` snapshot. Polling `GET /sync` took a few milliseconds throughout (limit asserted: 1 s).
+- **Saves during a sync:** 20 account-type saves during a run of the four samples; the longest took **299 ms**, the median 4 ms; totals at the end $10,982,628.03; integrity and foreign-key checks clean. A save made while a file is held mid-import waits for it and then succeeds.
+- **Stop:** an idle engine stops in well under 2 s. A stop signal during a run ends it as interrupted, deletes the `building` snapshot, leaves the view on the earlier statement and the file in the inbox. `portfolio start` + SIGTERM mid-way through a 30,000-row statement: exit code 0, run `interrupted`, no snapshot, both ports closed, no process left.
+- **Single instance:** a second engine on the same port exits with code 3 and has not created its data folder.
+- **API privacy:** every endpoint was called on the four samples (over 100 KB of responses) and searched for the SEC contact (a placeholder), an OpenFIGI key and every clear account number the fixtures hold (the 4-character ids are the labels themselves): none.
+- **By hand, real processes:** `portfolio sync` with no engine did the run and left no listener; `portfolio start` brought both up; the engine answered 403 without the header and with a foreign `Host`; a second engine refused; two `sync` commands at once made one run (the second printed "already running; waiting for it" and the same report); SIGTERM left nothing running.
+- **New securities in the first-run summary:** 205 (of 320 positions), from 8,010.
+
+## Deviations
+All in `deviations.md` under Phase 3c-1. The ones that matter: the engine's single write connection is wrapped so existing code that commits in many places is ordered without a rewrite (3.15); the importer no longer commits per position, so a save waits for one file's transaction (about 0.1 s for the biggest sample) rather than one position (3.16); `ui/queries.py` is not deleted yet, because the page still imports it and the comparison tests need it (3.17); the listening socket uses `SO_REUSEADDR` (3.19).
+
+## Could not verify
+- **A real stop through Docker.** `docker stop` and a container's signal handling are 3.22's.
+- **A kill of the engine process mid-run on a host folder** (the "ten random kills" exit check of 3.22), and the engine on Docker Desktop's mount. Nothing here ran in a container.
+- **Two writers in one process on a real disk under load.** The write lock was tested with six threads and with saves during a run; the spikes in review-notes did not cover it either.
+- **A first run with the network.** Everything was offline; the SEC contact in `data/config` was never read by a test.
+- **Windows.** `os.killpg` and `start_new_session` are POSIX only; the supervisor would need another way to stop a group there.
+- **A run on a very large statement.** A save waits for the file in progress; a 30,000-row file holds the write lock for its whole import (about 8 s), so a save during it would wait that long. The exit check (2 s) holds for the sample files.
+- **`unnamed_account` closing is by institution and source, not by file** (see the deviation): two nameless files from one source named in one run would both close.
+- **The page.** It still reads the database file directly and still needs `PORTFOLIO_DATA_DIR`; 3.20 removes that. Run alone, `portfolio start` serves a page whose reads work only because it can see the data folder.

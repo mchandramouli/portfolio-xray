@@ -2,23 +2,21 @@
 
 from __future__ import annotations
 
-import json
 import os
+import signal
 import subprocess
 import sys
 import time
+from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 
 import typer
 
-from . import review as review_mod
-from . import snapshots
 from .accounts import ACCOUNT_TYPES, SaltStore
 from .config import ConfigError
 from .db.repo import Repo
 from .engine.context import Context, build_context, lookthrough_on, wire_lookthrough  # noqa: F401
-from .importer import import_file
 from .models import from_cents
 from .paths import DataPaths
 
@@ -78,13 +76,44 @@ def echo_progress(stage: str, done: int, total: int) -> None:
     typer.echo(f"  {stage}: {done}/{total}", err=True)
 
 
-def _ctx(data_dir: Path | None) -> Context:
-    ctx = _factory(data_dir)
-    if ctx.classifier.progress is None:
-        ctx.classifier.progress = echo_progress
-        if ctx.classifier.lookthrough is not None:
-            ctx.classifier.lookthrough.progress = echo_progress
-    return ctx
+ENGINE_NOT_ANSWERING = "the engine is not answering"
+
+
+def _paths(data_dir: Path | None) -> DataPaths:
+    return DataPaths.for_root(data_dir)
+
+
+@contextmanager
+def _engine(data_dir: Path | None):
+    """A client for the engine: a running one, or one this command runs for its own length.
+    A refusal from the engine becomes a plain message and exit code 2; an unreadable settings
+    file stops with the old message."""
+    from .engine.client import EngineError, EngineUnreachable
+    from .engine.server import PortInUse
+    from .engine.session import session
+
+    paths = _paths(data_dir)
+    paths.ensure()
+    maker = _make_ctx  # tests replace this: an offline context
+    try:
+        with session(paths, maker) as (client, _embedded):
+            try:
+                yield client
+            except EngineError as e:
+                typer.echo(str(e), err=True)
+                raise typer.Exit(2) from None
+            except EngineUnreachable:
+                typer.echo(ENGINE_NOT_ANSWERING, err=True)
+                raise typer.Exit(1) from None
+    except ConfigError as e:
+        typer.echo(f"config error: {e}", err=True)
+        raise typer.Exit(2) from e
+    except PortInUse as e:
+        typer.echo(str(e), err=True)
+        raise typer.Exit(1) from None
+
+
+_make_ctx = None  # a function (paths, repo) -> Context; None means the real one
 
 
 @app.command("import")
@@ -101,98 +130,100 @@ def import_cmd(
 ):
     """Parse files, write snapshots, build exposures."""
     try:
-        when = date.fromisoformat(as_of) if as_of else None
+        date.fromisoformat(as_of) if as_of else None
     except ValueError:
         typer.echo("--as-of must be YYYY-MM-DD", err=True)
         raise typer.Exit(2) from None
-    ctx = _ctx(data_dir)
     failed = False
-    for f in files:
-        rep = import_file(
-            ctx.repo,
-            ctx.accounts,
-            ctx.classifier,
-            f,
-            as_of=when,
-            account_name=account_name,
-            force=force,
-        )
-        typer.echo(f"{rep.path}: {rep.status}" + (f" ({rep.detail})" if rep.detail else ""))
-        for s in rep.snapshots:
-            if "total_cents" in s:
-                line = (
-                    f"  {s['account']}: {s['positions']} positions, {_fmt(s['total_cents'])}, "
-                    f"as of {s['date']} ({s['date_source']}), {s['status']}"
-                )
-                typer.echo(line)
-                if not s["cash_included"]:
-                    typer.echo("    cash not included in this export")
-                if s["note"]:
-                    typer.echo(f"    HELD: {s['note']} (review it, then `review resolve`)")
-                for r in s["reasons"]:
-                    typer.echo(f"    incomplete: {r}")
-                if s["unclassified"]:
-                    typer.echo(f"    {s['unclassified']} position(s) unclassified")
-            else:
-                typer.echo(f"  {s['status']}: {s['detail']}")
-        failed |= rep.status == "failed"
-    n = len(ctx.repo.list_review_items("open"))
-    if n:
-        typer.echo(f"{n} open review item(s): portfolio review list")
-    for w in ctx.accounts.warnings():
+    last = {}
+    with _engine(data_dir) as client:
+        for f in files:
+            rep = client.post(
+                "/import",
+                {"path": str(Path(f).resolve()), "as_of": as_of, "account_name": account_name,
+                 "force": force},
+            )  # fmt: skip
+            last = rep
+            typer.echo(
+                f"{rep['path']}: {rep['status']}" + (f" ({rep['detail']})" if rep["detail"] else "")
+            )
+            for s in rep["snapshots"]:
+                if "total_cents" in s:
+                    typer.echo(
+                        f"  {s['account']}: {s['positions']} positions, {_fmt(s['total_cents'])}, "
+                        f"as of {s['date']} ({s['date_source']}), {s['status']}"
+                    )
+                    if not s["cash_included"]:
+                        typer.echo("    cash not included in this export")
+                    if s["note"]:
+                        typer.echo(f"    HELD: {s['note']} (review it, then `review resolve`)")
+                    for r in s["reasons"]:
+                        typer.echo(f"    incomplete: {r}")
+                    if s["unclassified"]:
+                        typer.echo(f"    {s['unclassified']} position(s) unclassified")
+                else:
+                    typer.echo(f"  {s['status']}: {s['detail']}")
+            failed |= rep["status"] == "failed"
+    if last.get("open_review_items"):
+        typer.echo(f"{last['open_review_items']} open review item(s): portfolio review list")
+    for w in last.get("warnings", []):
         typer.echo(f"warning: {w}")
-    errors = getattr(ctx.classifier.provider, "errors", [])
-    if errors:
-        typer.echo(f"warning: {len(errors)} data-provider lookup(s) failed; run import again later")
+    if last.get("provider_errors"):
+        typer.echo(
+            f"warning: {last['provider_errors']} data-provider lookup(s) failed; "
+            "run import again later"
+        )
     raise typer.Exit(1 if failed else 0)
 
 
 # --- accounts ----------------------------------------------------------------------------
 @accounts_app.command("list")
 def accounts_list(data_dir: Path = DataDir):
-    ctx = _ctx(data_dir)
-    rows = ctx.repo.list_accounts()
+    with _engine(data_dir) as client:
+        rows = client.get("/accounts")
     if not rows:
         typer.echo("no accounts")
-    latest = {r["account_key"]: r["statement_date"] for r in ctx.repo.latest_statement_dates()}
     for r in rows:
         typer.echo(
             f"{r['account_key'][:8]}  {r['label']:<28} {r['account_type'] or 'Unknown type':<13} "
-            f"{r['status']:<17} {latest.get(r['account_key'], '-')}"
+            f"{r['status']:<17} {r['latest_statement'] or '-'}"
         )
 
 
-def _find(ctx: Context, text: str) -> str:
-    try:
-        return ctx.accounts.find(text)
-    except LookupError as e:
-        typer.echo(str(e), err=True)
-        raise typer.Exit(2) from None
+def _find(rows: list[dict], text: str) -> str:
+    exact = [r for r in rows if text in (r["account_key"], r["label"])]
+    hits = exact or [
+        r for r in rows if r["account_key"].startswith(text) or text.lower() in r["label"].lower()
+    ]
+    if len(hits) != 1:
+        typer.echo(f"{text!r} matches {len(hits)} accounts", err=True)
+        raise typer.Exit(2)
+    return hits[0]["account_key"]
 
 
 @accounts_app.command("name")
 def accounts_name(account: str, name: str, data_dir: Path = DataDir):
     """Give an account a display name."""
-    ctx = _ctx(data_dir)
-    ctx.accounts.rename(_find(ctx, account), name)
+    with _engine(data_dir) as client:
+        client.post(f"/accounts/{_find(client.get('/accounts'), account)}/name", {"name": name})
     typer.echo("renamed")
 
 
 @accounts_app.command("set-type")
 def accounts_set_type(account: str, account_type: str, data_dir: Path = DataDir):
-    ctx = _ctx(data_dir)
-    try:
-        ctx.accounts.set_type(_find(ctx, account), account_type)
-    except ValueError:
+    if account_type not in ACCOUNT_TYPES:
         typer.echo(f"type must be one of: {', '.join(ACCOUNT_TYPES)}", err=True)
-        raise typer.Exit(2) from None
+        raise typer.Exit(2)
+    with _engine(data_dir) as client:
+        key = _find(client.get("/accounts"), account)
+        client.post(f"/accounts/{key}/type", {"account_type": account_type})
     typer.echo(f"type set to {account_type}")
 
 
 @accounts_app.command("close")
 def accounts_close(account: str, on: str = typer.Option(None, "--on"), data_dir: Path = DataDir):
-    ctx = _ctx(data_dir)
-    ctx.accounts.close(_find(ctx, account), date.fromisoformat(on) if on else None)
+    with _engine(data_dir) as client:
+        client.post(f"/accounts/{_find(client.get('/accounts'), account)}/close", {"on": on})
     typer.echo("closed; history kept")
 
 
@@ -202,50 +233,38 @@ def review_list(
     status: str = typer.Option("open", help="open | resolved | dismissed | all"),
     data_dir: Path = DataDir,
 ):
-    ctx = _ctx(data_dir)
-    items = ctx.repo.list_review_items(None if status == "all" else status)
+    with _engine(data_dir) as client:
+        items = client.get("/review/list", status=status)
     for it in items:
-        typer.echo(review_mod.describe(it))
+        bits = ", ".join(f"{k}={v}" for k, v in it["ref"].items())
+        typer.echo(f"#{it['item_id']} {it['kind']} [{it['status']}] {bits}")
     typer.echo(f"{len(items)} item(s)")
 
 
-def _act(item_id: int, status: str, data_dir: Path | None, confirm_held: bool = False):
-    ctx = _ctx(data_dir)
-    rows = [r for r in ctx.repo.list_review_items(None) if r["item_id"] == item_id]
-    if not rows:
-        typer.echo(f"no review item {item_id}", err=True)
-        raise typer.Exit(2)
-    item = rows[0]
-    if item["kind"] == "drop_guard" and item["status"] == "open":
-        snap = json.loads(item["ref"])["snapshot"]
-        if status == "resolved":
-            snapshots.confirm_held(ctx.repo, snap)
-            typer.echo(f"snapshot {snap} confirmed; it is now current")
-            return
-        snapshots.reject_held(ctx.repo, snap)
-        typer.echo(f"snapshot {snap} discarded")
-        return
-    ctx.repo.set_review_status(item_id, status)
-    typer.echo(f"item {item_id} {status}")
+def _act(item_id: int, verb: str, data_dir: Path | None):
+    with _engine(data_dir) as client:
+        res = client.post(f"/review/items/{item_id}/{verb}")
+    if res["action"] == "confirmed":
+        typer.echo(f"snapshot {res['snapshot']} confirmed; it is now current")
+    elif res["action"] == "discarded":
+        typer.echo(f"snapshot {res['snapshot']} discarded")
+    else:
+        typer.echo(f"item {item_id} {res['action']}")
 
 
 @review_app.command("resolve")
 def review_resolve(item_id: int, data_dir: Path = DataDir):
     """Mark done. For a held snapshot this confirms the drop is real."""
-    _act(item_id, "resolved", data_dir)
+    _act(item_id, "resolve", data_dir)
 
 
 @review_app.command("dismiss")
 def review_dismiss(item_id: int, data_dir: Path = DataDir):
     """Dismiss. For a held snapshot this discards it."""
-    _act(item_id, "dismissed", data_dir)
+    _act(item_id, "dismiss", data_dir)
 
 
 # --- classify ----------------------------------------------------------------------------
-def overrides_path(ctx: Context) -> Path:
-    return ctx.data_dir / "config" / "overrides.yaml"
-
-
 def parse_row(text: str) -> dict:
     """`asset_class=US Equity,region=US,cap=Large,weight=0.5` -> a row dict."""
     row: dict = {}
@@ -265,15 +284,15 @@ def parse_row(text: str) -> dict:
 @classify_app.command("list")
 def classify_list(data_dir: Path = DataDir):
     """List current Unclassified holdings with value and reason."""
-    from .ui import queries as q
-
-    ctx = _ctx(data_dir)
-    df = q.unclassified_holdings(ctx.repo.conn)
-    for r in df.itertuples():
-        ident = r.symbol or r.cusip or "-"
-        typer.echo(f"{ident:<10} {_fmt(int(r.value_cents)):>16}  {r.description}  [{r.reason}]")
-    total = int(df["value_cents"].sum()) if len(df) else 0
-    typer.echo(f"{len(df)} holding(s), {_fmt(total)}")
+    with _engine(data_dir) as client:
+        rows = client.get("/unclassified")
+    for r in rows:
+        ident = r["symbol"] or r["cusip"] or "-"
+        typer.echo(
+            f"{ident:<10} {_fmt(int(r['value_cents'])):>16}  {r['description']}  [{r['reason']}]"
+        )
+    total = sum(int(r["value_cents"]) for r in rows)
+    typer.echo(f"{len(rows)} holding(s), {_fmt(total)}")
 
 
 @classify_app.command("set")
@@ -289,9 +308,6 @@ def classify_set(
     data_dir: Path = DataDir,
 ):
     """Save an override and reclassify current snapshots; no re-import."""
-    from .classifying import save_and_reclassify
-    from .config import ConfigError
-
     given = [
         (k, v) for k, v in (("symbol", symbol), ("cusip", cusip), ("description", description)) if v
     ]
@@ -300,47 +316,57 @@ def classify_set(
             "give exactly one of --symbol/--cusip/--description and one of --proxy/--row", err=True
         )
         raise typer.Exit(2)
-    ctx = _ctx(data_dir)
     key, value = given[0]
-    try:
-        res = save_and_reclassify(
-            ctx.repo, ctx.classifier, overrides_path(ctx), key, value,
-            proxy=proxy, rows=[parse_row(r) for r in row], status=status,
-        )  # fmt: skip
-    except ConfigError as e:
-        typer.echo(f"not saved: {e}", err=True)
-        raise typer.Exit(2) from None
-    typer.echo(f"saved; {res.snapshots} snapshot(s) reclassified")
-    if res.still_unclassified:
-        typer.echo(f"still unclassified: {res.reason}")
+    body = {key: value, "proxy": proxy, "rows": [parse_row(r) for r in row] or None,
+            "status": status}  # fmt: skip
+    with _engine(data_dir) as client:
+        try:
+            res = client.post("/classify", body)
+        except Exception as e:
+            from .engine.client import EngineError
+
+            if isinstance(e, EngineError):
+                typer.echo(f"not saved: {e}", err=True)
+                raise typer.Exit(2) from None
+            raise
+    typer.echo(f"saved; {res['snapshots']} snapshot(s) reclassified")
+    if res["still_unclassified"]:
+        typer.echo(f"still unclassified: {res['reason']}")
 
 
 @app.command("rebuild")
 def rebuild_cmd(data_dir: Path = DataDir):
     """Recompute exposure rows for every stored snapshot, using the filing nearest each date."""
-    from .classifying import rebuild_all
-
-    ctx = _ctx(data_dir)
     start = time.monotonic()
-    res = rebuild_all(
-        ctx.repo, ctx.classifier, progress=lambda i, n: typer.echo(f"  snapshot {i}/{n}")
-    )
+    with _engine(data_dir) as client:
+        res = client.post("/rebuild")
     typer.echo(
         f"rebuilt {res['snapshots']} snapshot(s), {res['rows']} rows, "
         f"{res['unclassified']} unclassified, {time.monotonic() - start:.0f}s"
     )
-    for w in sorted(set(ctx.classifier.lookthrough_notes))[:10]:
-        typer.echo(f"warning: {w}")
 
 
 @app.command("sync")
 def sync_cmd(data_dir: Path = DataDir):
-    """Process every file in the inbox, refresh stale lookups, write a run report."""
-    from .progress import EchoSink
-    from .sync import run_sync
-
-    ctx = _ctx(data_dir)
-    report = run_sync(ctx, sink=EchoSink(lambda s: typer.echo(s, err=True)))
+    """Process every file in the inbox, refresh stale lookups, write a run report. Starts a run
+    in the running engine, or in one this command runs for its own length."""
+    with _engine(data_dir) as client:
+        started = client.post("/sync")
+        if not started["started"]:
+            typer.echo("a sync is already running; waiting for it", err=True)
+        last_line = None
+        while True:
+            snap = client.get("/sync")
+            if snap["activity"] and snap["activity"][-1] != last_line:
+                last_line = snap["activity"][-1]
+                typer.echo(f"  {last_line}", err=True)
+            if snap["status"] != "running":
+                break
+            time.sleep(0.2)
+    if snap["status"] != "done":
+        typer.echo(snap["reason"] or "The sync did not finish.", err=True)
+        raise typer.Exit(1)
+    report = snap["summary"]
     for f in report["files"]:
         typer.echo(f"{f['name']}: {f['status']}" + (f" ({f['detail']})" if f["detail"] else ""))
     for a in report["accounts"]:
@@ -352,6 +378,42 @@ def sync_cmd(data_dir: Path = DataDir):
     )
     typer.echo(f"report: {report['report_file']}")
     raise typer.Exit(1 if any(f["status"] == "failed" for f in report["files"]) else 0)
+
+
+@app.command("backup")
+def backup_cmd(data_dir: Path = DataDir):
+    """Write a dated copy of the database to backups/ (the last three are kept)."""
+    with _engine(data_dir) as client:
+        name = client.post("/backup")["name"]
+    typer.echo(f"backup written: {name}")
+
+
+@app.command("start")
+def start_cmd(
+    ui_port: int = typer.Option(8501, "--port", help="The web app's port"),
+    address: str = typer.Option("127.0.0.1", "--address", help="0.0.0.0 only inside a container"),
+    engine_port: int = typer.Option(None, "--engine-port", help="Default 8502"),
+    data_dir: Path = DataDir,
+):
+    """Run the engine and the web app together. This is what the container runs: engine first,
+    the web app once /health answers, a stop signal passed to the engine and waited for, and
+    exit if either process ends."""
+    from .engine.server import engine_port as default_port
+    from .engine.server import engine_url
+    from .supervisor import Plan, Supervisor, engine_command, ui_command
+
+    port = engine_port or default_port()
+    root = str(Path(data_dir or "data").resolve())
+    plan = Plan(
+        engine=engine_command(root, port),
+        ui=ui_command(ui_port, address),
+        health_url=engine_url(port) + "/health",
+        env={"PORTFOLIO_ENGINE_URL": engine_url(port)},
+        ui_env={DATA_DIR_ENV: root},  # removed in 3.20, when the page stops reading the folder
+    )
+    sup = Supervisor(plan)
+    sup.install_signals()
+    raise typer.Exit(sup.run())
 
 
 @app.command("engine")
@@ -389,14 +451,6 @@ def bundle_export(
     typer.echo(f"bundle written ({res['bytes'] / 1e6:.1f} MB)")
 
 
-@app.command("backup")
-def backup_cmd(data_dir: Path = DataDir):
-    """Write a dated copy of the database to backups/."""
-    from .sync import backup_database
-
-    typer.echo(f"backup written: {backup_database(_ctx(data_dir)).name}")
-
-
 # --- ui ---------------------------------------------------------------------------------
 @app.command("ui")
 def ui_cmd(
@@ -415,7 +469,12 @@ def ui_cmd(
     if os.environ.get("PORTFOLIO_EXEC_UI"):
         # in a container Streamlit becomes the main process, so a stop signal reaches it
         os.execve(cmd[0], cmd, env)  # noqa: S606
-    raise typer.Exit(subprocess.call(cmd, env=env))
+    # a stop signal sent to this command is passed on to the web app, which is a child of it;
+    # without that, stopping `portfolio ui` would leave Streamlit running
+    child = subprocess.Popen(cmd, env=env)  # noqa: S603
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, lambda signum, frame: child.terminate())
+    raise typer.Exit(child.wait())
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from engine_helpers import free_port, offline_ctx
 from p2world import build_world
 from portfolio_xray import cli
 from portfolio_xray.accounts import Accounts, FixedSalt
@@ -163,9 +164,8 @@ def test_cli_rebuild_command(world, tmp_path, monkeypatch):
 
     root = tmp_path / "d"
     ctx = cli.make_context(root, FixedSalt("t"), lambda t: None)
-    monkeypatch.setattr(
-        cli, "_factory", lambda d: cli.make_context(d, FixedSalt("t"), lambda t: None)
-    )
+    monkeypatch.setattr(cli, "_make_ctx", offline_ctx)
+    monkeypatch.setenv("PORTFOLIO_ENGINE_PORT", str(free_port()))
     r = CliRunner().invoke(cli.app, ["rebuild", "--data-dir", str(root)])
     assert r.exit_code == 0, r.output
     assert "rebuilt 0 snapshot(s)" in r.output

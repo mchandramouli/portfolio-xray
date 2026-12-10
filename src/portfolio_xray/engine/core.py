@@ -24,6 +24,7 @@ class Engine:
         self._make_ctx = make_ctx
         self.db: EngineDb | None = None
         self.ctx = None
+        self.write_ctx = None  # the page's saves use their own classifier, not the run's
         self.ready = False
         self.recovered: dict[str, int] = {}
         self.pending_context = False
@@ -41,6 +42,7 @@ class Engine:
             self.recovered = repo.recover_on_start()
         self.paths.tighten()
         self.ctx = self.build_ctx()
+        self.write_ctx = self.build_ctx()
         from .job import SyncJob
 
         self.job = SyncJob(self)
@@ -59,8 +61,9 @@ class Engine:
     def rebuild_context(self) -> None:
         """Rebuild the classifier after a setting changed (the SEC contact turns look-through
         on; an OpenFIGI key speeds it up). Not while a run is using the old one."""
+        self.write_ctx = self.build_ctx()  # saves from the page never share the run's classifier
         if self.job is not None and self.job.running:
-            self.pending_context = True  # picked up when the run ends
+            self.pending_context = True  # the run's own is replaced when it ends
             return
         self.ctx = self.build_ctx()
 

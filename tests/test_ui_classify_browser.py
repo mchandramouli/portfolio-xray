@@ -52,7 +52,20 @@ def env(tmp_path):
     assert import_file(ctx.repo, ctx.accounts, ctx.classifier, first).status == "imported"
     ctx.repo.close()
 
-    port = free_port()
+    eport, port = free_port(), free_port()
+    engine = subprocess.Popen(
+        [sys.executable, "-m", "portfolio_xray.cli", "engine", "--data-dir", str(tmp_path),
+         "--port", str(eport)],
+        env={**__import__("os").environ, "PORTFOLIO_PROVIDER_FIXTURE": str(answers),
+             "PORTFOLIO_NO_KEYCHAIN": "1", "PORTFOLIO_BUNDLE": str(tmp_path / "none.gz")},
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )  # fmt: skip
+    from portfolio_xray.engine.client import EngineClient
+
+    for _ in range(100):
+        if EngineClient(f"http://127.0.0.1:{eport}").is_up():
+            break
+        time.sleep(0.2)
     app = Path(__file__).parent.parent / "src/portfolio_xray/ui/app.py"
     proc = subprocess.Popen(
         [sys.executable, "-m", "streamlit", "run", str(app), "--server.headless", "true",
@@ -61,6 +74,7 @@ def env(tmp_path):
             **__import__("os").environ,
             "PORTFOLIO_DATA_DIR": str(tmp_path),
             "PORTFOLIO_PROVIDER_FIXTURE": str(answers),
+            "PORTFOLIO_ENGINE_URL": f"http://127.0.0.1:{eport}",
         },
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )  # fmt: skip
@@ -77,6 +91,8 @@ def env(tmp_path):
     finally:
         proc.terminate()
         proc.wait(timeout=10)
+        engine.terminate()
+        engine.wait(timeout=30)
 
 
 def unclassified_dollars(data) -> int:
@@ -118,7 +134,7 @@ def test_classify_screen_end_to_end(env):
     from portfolio_xray.accounts import FixedSalt
     from portfolio_xray.importer import import_file
 
-    ctx = cli.make_context(data, FixedSalt("t"), {**RECORDED, **RAW}.get)
+    ctx = cli.make_context(data, FixedSalt("t"), {**RECORDED, **RAW}.get)  # the engine has stopped
     later = write(data / "b.csv", "2026-12-20")
     assert import_file(ctx.repo, ctx.accounts, ctx.classifier, later).status == "imported"
     ctx.repo.close()

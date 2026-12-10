@@ -4,8 +4,8 @@ from pathlib import Path
 import pytest
 from typer.testing import CliRunner
 
+from engine_helpers import free_port, offline_ctx
 from portfolio_xray import cli
-from portfolio_xray.accounts import FixedSalt
 from portfolio_xray.db.repo import Repo
 from portfolio_xray.providers.yfinance_provider import YFinanceProvider  # noqa: F401
 
@@ -19,9 +19,8 @@ runner = CliRunner()
 @pytest.fixture(autouse=True)
 def offline(monkeypatch):
     """Every CLI test: fixed salt, recorded provider answers, no keychain, no network."""
-    monkeypatch.setattr(
-        cli, "_factory", lambda d: cli.make_context(d, FixedSalt("t"), RECORDED.get)
-    )
+    monkeypatch.setattr(cli, "_make_ctx", offline_ctx)
+    monkeypatch.setenv("PORTFOLIO_ENGINE_PORT", str(free_port()))
 
 
 def run(tmp_path, *args):
@@ -144,6 +143,17 @@ def test_bad_config_stops_with_a_message(tmp_path):
 
 def test_ui_command_passes_the_data_dir(monkeypatch, tmp_path):
     seen = {}
-    monkeypatch.setattr(cli.subprocess, "call", lambda cmd, env: seen.update(cmd=cmd, env=env) or 0)
+
+    class Child:
+        def __init__(self, cmd, env):
+            seen.update(cmd=cmd, env=env)
+
+        def wait(self):
+            return 0
+
+        def terminate(self):
+            seen["terminated"] = True
+
+    monkeypatch.setattr(cli.subprocess, "Popen", Child)
     assert run(tmp_path, "ui", "--port", "8123").exit_code == 0
     assert "8123" in seen["cmd"] and seen["env"][cli.DATA_DIR_ENV] == str(tmp_path.resolve())

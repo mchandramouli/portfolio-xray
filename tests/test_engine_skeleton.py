@@ -163,6 +163,27 @@ def test_bind_takes_the_port_and_a_second_bind_fails():
         s.close()
 
 
+def test_a_port_is_free_again_at_once_after_an_engine_that_served_connections_stopped():
+    """Commands start and stop an engine one after another; TIME_WAIT must not block the next."""
+    import socket
+
+    first = server.bind(0)
+    port = first.getsockname()[1]
+    c = socket.create_connection(("127.0.0.1", port))
+    a, _ = first.accept()
+    a.sendall(b"x")
+    a.close()  # the server side closes first: its end of the connection goes to TIME_WAIT
+    c.recv(1)
+    c.close()
+    first.close()
+    again = server.bind(port)  # must succeed immediately
+    try:
+        with pytest.raises(server.PortInUse):
+            server.bind(port)  # and a live listener still refuses a second engine
+    finally:
+        again.close()
+
+
 def test_the_engine_listens_on_loopback_only():
     s = server.bind(0)
     try:

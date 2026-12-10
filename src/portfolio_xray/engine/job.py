@@ -22,6 +22,25 @@ STOPPED_REASON = (
 )
 
 
+class Busy(RuntimeError):
+    """A run (or another long operation) is using the engine."""
+
+
+class _Exclusive:
+    def __init__(self, job):
+        self.job = job
+
+    def __enter__(self):
+        self.job._mu.acquire()
+        if self.job.running:
+            self.job._mu.release()
+            raise Busy("A sync is running. Try again when it finishes.")
+        return self
+
+    def __exit__(self, *exc):
+        self.job._mu.release()
+
+
 @dataclass(frozen=True)
 class Started:
     run_id: int
@@ -57,6 +76,11 @@ class SyncJob:
             )
             self._thread.start()
             return Started(run_id, True)
+
+    def exclusive(self):
+        """Hold the right to start a run while something else (an import, a rebuild) uses the
+        classifier for a long time. Raises `Busy` when a run is going."""
+        return _Exclusive(self)
 
     def stop(self, wait: float = 15.0) -> bool:
         """Ask the run to end at the next position and wait for it. True when it has ended."""

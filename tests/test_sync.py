@@ -256,21 +256,21 @@ def test_the_report_holds_no_account_number_and_no_contact(tmp_path):
     assert "12345" not in text and "@" not in text
 
 
-def test_cli_sync_and_backup(tmp_path):
+def test_cli_sync_and_backup(tmp_path, monkeypatch):
     from typer.testing import CliRunner
 
+    from engine_helpers import free_port, offline_ctx
+
+    monkeypatch.setattr(cli, "_make_ctx", offline_ctx)
+    monkeypatch.setenv("PORTFOLIO_ENGINE_PORT", str(free_port()))
     runner = CliRunner()
-    cli._factory = lambda d: cli.make_context(d, FixedSalt("t"), RECORDED.get)
-    try:
-        ctx = make(tmp_path)
-        drop(ctx, FID)
-        ctx.repo.close()
-        r = runner.invoke(cli.app, ["sync", "--data-dir", str(tmp_path / "data")])
-        assert r.exit_code == 0, r.output
-        assert f"{FID.name}: done" in r.output and "report: sync-" in r.output
-        r = runner.invoke(cli.app, ["sync", "--data-dir", str(tmp_path / "data")])
-        assert r.exit_code == 0 and "0 new security" in r.output
-        r = runner.invoke(cli.app, ["backup", "--data-dir", str(tmp_path / "data")])
-        assert r.exit_code == 0 and "backup written: portfolio-" in r.output
-    finally:
-        cli._factory = cli.make_context
+    ctx = make(tmp_path)
+    drop(ctx, FID)
+    ctx.repo.close()
+    r = runner.invoke(cli.app, ["sync", "--data-dir", str(tmp_path / "data")])
+    assert r.exit_code == 0, r.output
+    assert f"{FID.name}: done" in r.output and "report: sync-" in r.output
+    r = runner.invoke(cli.app, ["sync", "--data-dir", str(tmp_path / "data")])
+    assert r.exit_code == 0 and "0 new security" in r.output
+    r = runner.invoke(cli.app, ["backup", "--data-dir", str(tmp_path / "data")])
+    assert r.exit_code == 0 and "backup written: portfolio-" in r.output

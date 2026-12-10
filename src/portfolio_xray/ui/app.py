@@ -284,9 +284,7 @@ def classify(conn) -> None:
     overrides.yaml and reclassifies current snapshots through `classifying.py`."""
     import pandas as pd
 
-    from portfolio_xray import cli
-    from portfolio_xray.classifying import holding_key, save_and_reclassify
-    from portfolio_xray.config import ConfigError
+    from portfolio_xray.classifying import holding_key
     from portfolio_xray.models import AssetClass
 
     if msg := st.session_state.pop("classify_msg", None):
@@ -326,19 +324,22 @@ def classify(conn) -> None:
         if mode == "Proxy ticker" and not proxy or mode == "Rows" and not rows:
             st.error("Enter a proxy ticker, or at least one row with an asset class.")
             return
-        ctx = cli.make_context(DATA_DIR)
+        from portfolio_xray.engine.client import EngineClient, EngineError, EngineUnreachable
+
         try:
-            res = save_and_reclassify(
-                ctx.repo, ctx.classifier, cli.overrides_path(ctx), key, value,
-                proxy=proxy or None, rows=rows, status=status,
-            )  # fmt: skip
-        except ConfigError as e:
+            res = EngineClient().post(
+                "/classify",
+                {key: value, "proxy": proxy or None, "rows": rows or None, "status": status},
+            )
+        except EngineError as e:
             st.error(f"Not saved: {e}")
             return
-        finally:
-            ctx.repo.close()
+        except EngineUnreachable:
+            st.error("Not saved: the engine is not answering.")
+            return
+        value = res["saved"]
         st.session_state["classify_msg"] = f"Saved {value}. " + (
-            f"Still Unclassified: {res.reason}" if res.still_unclassified else "Classified."
+            f"Still Unclassified: {res['reason']}" if res["still_unclassified"] else "Classified."
         )
         st.session_state["path"] = []
         st.session_state["nav"] += 1

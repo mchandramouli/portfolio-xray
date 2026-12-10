@@ -243,9 +243,12 @@ def test_no_child_process_and_no_progress_tables_remain(tmp_path):
 
     src = Path(__file__).parent.parent / "src/portfolio_xray"
     assert not (src / "background.py").exists() and not (src / "synclock.py").exists()
+    # the sync is a thread: only the two launchers (`portfolio ui` and `portfolio start`) start
+    # processes, and neither opens the database
+    users = sorted(p.name for p in src.rglob("*.py") if "Popen" in p.read_text())
+    assert users == ["cli.py", "supervisor.py"], users
     text = "\n".join(p.read_text() for p in src.rglob("*.py"))
     for gone in (
-        "Popen",
         "PORTFOLIO_SYNC_COMMAND",
         "sync_files",
         "sync_activity",
