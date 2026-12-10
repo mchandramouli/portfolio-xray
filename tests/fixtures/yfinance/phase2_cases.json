@@ -1,0 +1,121 @@
+{
+ "PCRIX": {
+  "info": {
+   "quoteType": "MUTUALFUND",
+   "longName": "PIMCO Commodity and Real Ret Bd Alp Inst",
+   "shortName": "PIMCO CommodityRealReturn Strat",
+   "sector": null,
+   "country": null,
+   "marketCap": null,
+   "category": null
+  },
+  "fund": {
+   "asset_classes": {
+    "cashPosition": -0.6247,
+    "stockPosition": 0.0,
+    "bondPosition": 0.9785,
+    "preferredPosition": 0.00090000004,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.64519995
+   },
+   "sector_weightings": {
+    "realestate": 0.0,
+    "consumer_cyclical": 0.0,
+    "basic_materials": 0.0,
+    "consumer_defensive": 0.0,
+    "technology": 0.0,
+    "communication_services": 0.0,
+    "financial_services": 0.0,
+    "utilities": 0.0,
+    "industrials": 0.0,
+    "energy": 0.0,
+    "healthcare": 0.0
+   },
+   "top_holdings": {},
+   "overview_category": "Commodities Broad Basket"
+  }
+ },
+ "SPY": {
+  "info": {
+   "quoteType": "ETF",
+   "longName": "State Street SPDR S&P 500 ETF Trust",
+   "shortName": "State Street SPDR S&P 500 ETF T",
+   "sector": null,
+   "country": null,
+   "marketCap": null,
+   "category": "Large Blend"
+  },
+  "fund": {
+   "asset_classes": {
+    "cashPosition": 0.00059999997,
+    "stockPosition": 0.9994,
+    "bondPosition": 0.0,
+    "preferredPosition": 0.0,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0
+   },
+   "sector_weightings": {
+    "realestate": 0.018,
+    "consumer_cyclical": 0.0919,
+    "basic_materials": 0.015800001,
+    "consumer_defensive": 0.048800003,
+    "technology": 0.3823,
+    "communication_services": 0.0842,
+    "financial_services": 0.120299995,
+    "utilities": 0.0209,
+    "industrials": 0.0761,
+    "energy": 0.039100002,
+    "healthcare": 0.1025
+   },
+   "top_holdings": {
+    "AAPL": 0.0770069,
+    "NVDA": 0.0758232,
+    "MSFT": 0.0593322,
+    "AMZN": 0.0361188,
+    "GOOGL": 0.0251408,
+    "AVGO": 0.0237518,
+    "META": 0.020762898,
+    "GOOG": 0.020247199,
+    "LLY": 0.0173671,
+    "TSLA": 0.017252099
+   },
+   "overview_category": "Large Blend"
+  }
+ },
+ "DBMF": {
+  "info": {
+   "quoteType": "ETF",
+   "longName": "iMGP DBi Managed Futures Strategy ETF",
+   "shortName": "iMGP DBi Managed Futures Strate",
+   "sector": null,
+   "country": null,
+   "marketCap": null,
+   "category": "Systematic Trend"
+  },
+  "fund": {
+   "asset_classes": {
+    "cashPosition": 0.4483,
+    "stockPosition": 0.1593,
+    "bondPosition": 0.3351,
+    "preferredPosition": 0.0,
+    "convertiblePosition": 0.0,
+    "otherPosition": 0.0573
+   },
+   "sector_weightings": {
+    "realestate": 0.0252,
+    "consumer_cyclical": 0.1101,
+    "basic_materials": 0.0219,
+    "consumer_defensive": 0.061100002,
+    "technology": 0.2981,
+    "communication_services": 0.0858,
+    "financial_services": 0.1252,
+    "utilities": 0.0234,
+    "industrials": 0.0837,
+    "energy": 0.038900003,
+    "healthcare": 0.1267
+   },
+   "top_holdings": {},
+   "overview_category": "Systematic Trend"
+  }
+ }
+}
