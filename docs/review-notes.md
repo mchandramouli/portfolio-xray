@@ -7,6 +7,28 @@ Handoff between review sessions. The reviewer reads this first, then updates it 
 - A reviewer model (Fable) checks the work against [design-v2.md](design-v2.md) and [build-spec.md](build-spec.md), verifies claims independently, and amends the docs. The reviewer does not write product code unless asked.
 - The user approves design changes before they are written.
 
+## Where things stand (updated 2026-12-02, end of session)
+Start here after a break. Check `git log` and the ticks in [tasks.md](tasks.md) before trusting this.
+
+| Item | State |
+|---|---|
+| Built and reviewed | Phases 0, 1, 1b, 2, 3a, 3b, 3c-1, 3c-2. 739 tests at the end of 3c-2 |
+| What the app is now | One engine process owns the database and does all the work; the web app and the CLI call its local API; one container runs both; the data is a host folder |
+| With the builder | Phase 3d, tasks 3.25 and 3.26: one lookup age limit of 90 days, and a failed refresh uses stored data. Docs committed as `9295d16`; the prompt was given to the user on 2026-12-02 |
+| Next for the reviewer | Review Phase 3d with the "Phase 3d review checklist" below |
+| After that | "Release steps before testers" in tasks.md: live cold run, fix docs, squash to a new root commit and push (user), the user's own clean test, then testers |
+| Then | Phase 4, not broken into tasks: targets and drift, account-type view, history, MCP source adapter |
+
+Waiting on the user:
+- **Go-ahead for the live cold run.** It sends the user's SEC contact to the SEC. Ask before running it.
+- **The squash and push are the user's.** The reviewer does not commit, push or rewrite history. The contact email is in commits 0.2 to 0.8, so the squash must be a new root commit.
+
+Settled, do not reopen without a reason:
+- One container for now; revisit the layout when the agent is added.
+- One database. A separate lookup-cache database is a possible later change, with the bundle.
+- A save from the page can wait for the lookup in progress during a run; accepted for alpha, to be timed in the live run.
+- Lookup age 90 days.
+
 ## Product direction (user, 2026-11-30)
 - Anyone can download the app and run it locally as a container pointed at their statements folder.
 - Brokerages are added slowly, one plugin at a time.
