@@ -214,8 +214,8 @@ def fund_level_parts(
                 parts.append(
                     Part(
                         weight=w * sw, asset_class=_asset_class_for_equity(cat.region),
-                        region=cat.region, market_type=cat.market_type, cap=cat.cap,
-                        style=cat.style, sector=sector, **base,
+                        region=cat.region, cap=cat.cap, style=cat.style, sector=sector,
+                        market_type="US" if cat.region == "US" else cat.market_type, **base,
                     )
                 )  # fmt: skip
         elif slice_name == "bond":

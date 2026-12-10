@@ -25,6 +25,7 @@ class Method(StrEnum):
     PROXY = "proxy"
     LOOKTHROUGH = "lookthrough"
     FUND_LEVEL = "fund_level"
+    REFERENCE = "reference"
     HEURISTIC = "heuristic"
     UNCLASSIFIED = "unclassified"
 

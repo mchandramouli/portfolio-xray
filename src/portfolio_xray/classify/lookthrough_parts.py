@@ -17,7 +17,7 @@ from ..lookthrough import Leaf, LookThroughResult
 from ..models import UNKNOWN, AssetClass, FundInfo, Method, SecurityInfo
 from . import fund_level
 from .common import Part, sector_name
-from .equity import market_type_for, market_type_for_code
+from .equity import US_LABEL, market_type_for, market_type_for_code
 from .reference_sets import ReferenceIndex, breakpoints, cap_from_breakpoints
 
 SecurityLookup = Callable[[str], SecurityInfo | None]
@@ -110,7 +110,7 @@ class LeafClassifier:
         return Part(
             asset_class=AssetClass.US_EQUITY.value if us else AssetClass.INTL_EQUITY.value,
             region=region,
-            market_type=UNKNOWN if us else self._market_type(lf.country, info),
+            market_type=US_LABEL if us else self._market_type(lf.country, info),
             cap=cap, style=style, sector=sector_name(info.sector if info else None),
             security_id=lf.security_id, note=note, **base,
         )  # fmt: skip
@@ -143,7 +143,7 @@ class LeafClassifier:
         return Part(
             asset_class=AssetClass.US_EQUITY.value if us else AssetClass.INTL_EQUITY.value,
             region="US" if us else "International",
-            market_type=UNKNOWN if us else market_type_for_code(lf.country),
+            market_type=US_LABEL if us else market_type_for_code(lf.country),
             cap=cat.cap if cat else UNKNOWN,
             style=cat.style if cat and cat.style != UNKNOWN else "Blend",
             sector=cat.sector if cat else UNKNOWN,

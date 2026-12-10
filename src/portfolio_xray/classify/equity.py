@@ -5,6 +5,8 @@ from __future__ import annotations
 from ..models import UNKNOWN, AssetClass, Method, SecurityInfo
 from .common import Part, sector_name
 
+US_LABEL = "US"  # market-type value on US rows: the developed/emerging split does not apply
+
 LARGE_MIN = 10_000_000_000
 MID_MIN = 2_000_000_000
 
@@ -57,7 +59,7 @@ def stock_part(info: SecurityInfo, description: str, security_id: str) -> Part:
         underlying_name=info.name or description,
         security_id=security_id,
         region=region,
-        market_type=market_type_for(country) if region == "International" else UNKNOWN,
+        market_type=market_type_for(country) if region == "International" else US_LABEL,
         cap=cap_bucket(info.market_cap),
         style="Blend",
         sector=sector_name(info.sector),

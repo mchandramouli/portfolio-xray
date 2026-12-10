@@ -202,7 +202,7 @@ CREATE TABLE exposures (
   region TEXT, market_type TEXT, cap TEXT, style TEXT, sector TEXT,
   bond_type TEXT, maturity_bucket TEXT,       -- unknown dimension = 'Unknown'
   alt_type TEXT,                              -- only for asset class 'Alternatives'
-  method          TEXT NOT NULL,              -- manual | proxy | lookthrough | fund_level | heuristic | unclassified
+  method          TEXT NOT NULL,              -- manual | proxy | lookthrough | fund_level | reference | heuristic | unclassified
   value_cents     INTEGER NOT NULL,
   data_as_of      TEXT,
   note            TEXT,                       -- e.g. the proxy used, or the override matched
@@ -292,7 +292,8 @@ CREATE TABLE reference_sets (                 -- rebuilt when a reference ETF fi
 | `proxy` | The rows the proxy ticker would produce (look-through or fund-level), scaled to this position's value. `source_holding` stays the real holding |
 | `lookthrough` | One row per resolved underlying stock; one row per bond group (bond type × maturity bucket × region) with no underlying security; plus one "Other (N names)" row and one "Other/Derivatives" row per fund where they apply. `data_as_of` is the date of the filing each row came from |
 | `fund_level` | No underlying security. The fund's value is split by `asset_classes`; the equity slice is split again by `sector_weightings`. Region, cap, style and bond type come from the category lookup table |
-| `heuristic` | One row. Phase 1 only: direct stocks get cap from fixed breakpoints (large > $10B, mid $2–10B, small < $2B) and style "Blend", until reference sets arrive in Phase 2 |
+| `reference` | One row for a directly held stock placed by the reference sets (region, cap, style). `market_type` is "US" on US rows |
+| `heuristic` | One row. Stocks the sets do not place, plus cash, alternatives and private equity from text. Phase 1 rule: direct stocks get cap from fixed breakpoints (large > $10B, mid $2–10B, small < $2B) and style "Blend", until reference sets arrive in Phase 2 |
 | `unclassified` | One row at full value, asset class "Unclassified" |
 
 Fund-level rows assume a fund's sector mix is the same across its asset-class slices. Look-through removes that assumption.
