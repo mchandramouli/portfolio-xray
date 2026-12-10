@@ -165,6 +165,30 @@ def test_muni_fund(clf):
     assert any(p.bond_type == "Muni" for p in parts)
 
 
+@pytest.mark.parametrize("sym", ["SGOV", "GBIL", "FTSM"])
+def test_ultrashort_treasury_funds_are_all_short_us_bonds(clf, sym):
+    parts = check(clf.classify_position(P(sym, sym), ASOF))
+    assert {(p.asset_class, p.maturity_bucket) for p in parts} == {("US Bonds", "Short")}
+
+
+def test_muni_fund_is_all_muni(clf):
+    parts = check(clf.classify_position(P("VTEB", "VTEB"), ASOF))
+    assert {(p.asset_class, p.bond_type) for p in parts} == {("US Bonds", "Muni")}
+
+
+def test_equity_fund_cash_slice_stays_cash():
+    info = FundInfo(
+        "Y", category="Large Blend", asset_classes={"stockPosition": 0.9, "cashPosition": 0.1}
+    )
+    parts = fund_level.fund_level_parts(info, fund_level.lookup_category("Large Blend"), "Y", None)
+    assert {p.asset_class for p in parts} == {"US Equity", "Cash"}
+
+
+def test_money_market_fund_stays_cash(clf):
+    parts = check(clf.classify_position(P("WMPXX", "WMPXX"), ASOF))
+    assert {p.asset_class for p in parts} == {"Cash"}
+
+
 def test_fund_without_category_is_unclassified_at_full_value_and_queued(clf):
     c = clf.classify_position(P("ROCHESTER MUNI", "ORNYX", "5000"), ASOF)
     (part,) = check(c)
