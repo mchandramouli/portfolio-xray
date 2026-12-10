@@ -18,7 +18,7 @@ What is known to be wrong, missing or unverified in the app as it is. Planned fe
 - **Drilling by clicking the chart** is not offered; the chart is a picture.
 
 ## Samples and brokers
-- Fidelity: only the 401(k) layout has been seen. A brokerage-account export (tickers, `SPAXX**`, several accounts) has not.
+- Fidelity: only the 401(k) layout has been seen. A brokerage-account export (tickers, `SPAXX**`, several accounts) has not. **To do:** the user will bring one; it is scrubbed outside the repo first, and only the scrubbed file is committed and tested. The report is the same one as for a 401(k), with the account number and name in its first two columns.
 - Wells Fargo Advisors: only the cash and ETF sections have been seen.
 - The scripts that scrubbed the sample files are not in the repo. A new sample must be scrubbed by hand or the scripts rewritten: fake account numbers and names, altered quantities and values, layout unchanged.
 
