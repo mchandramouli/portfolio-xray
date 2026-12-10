@@ -16,8 +16,8 @@ Start here after a break. Check `git log` and the ticks in [tasks.md](tasks.md) 
 | What the app is now | One engine process owns the database and does all the work; the web app and the CLI call its local API; one container runs both; the data is a host folder. The page has five views under a top menu (Setup, Processing, Portfolio, App settings, Account settings); Portfolio has six tabs |
 | Published | The user squashed the early commits and pushed `main` to a remote on 2026-12-03. A local branch `backup` still holds the old history with the contact email: never push it |
 | Manual tests | Two passes by the user on the sample files (2026-12-03, 2026-12-04). Notes 1 to 19, the decisions on each and two reviewer spikes are in `portfolio-xray-recordings/clean-test-notes.md`, outside the repo on purpose |
-| With the builder | Nothing. 3.38 is committed (`10e8e97`). 3.38b is built and reviewed (2026-12-06, passed); it was uncommitted at the review |
-| Next for the reviewer | Phase 3e's tasks are all built and reviewed. The user's third manual test is under way: notes 20 and 21 so far (Sectors layout and scroll; one company under several spellings) are in `portfolio-xray-recordings/clean-test-notes.md` with the user's answers. At the review: a scroll spike, the no-identifier count, then tasks |
+| With the builder | Task 3.39 (one row per company; Sectors layout), written 2026-12-06 from the third manual test; the prompt was given to the user. 3.38b is committed (`654bfe6`, passed, 921 tests) |
+| Next for the reviewer | Review 3.39 at its review point (see "Task 3.39" below). The third manual test may bring more notes: append them to the notes file and wait for review time |
 | After that | The user's clean test with real statements (findings as structure and totals only, kept outside the repo), then alpha testers |
 | Then | Phase 4, not broken into tasks: targets and drift, account-type view, history, MCP source adapter |
 
@@ -532,8 +532,22 @@ After the review (user, 2026-12-05: go with the reviewer's recommendations): fin
 
 Not verified: the unit tests in `tests/test_ui_sort.py` beyond their names; that Allocation's sort resets on a filter change (the builder says it does; the task asked only for a level change); the guide text beyond the one changed line; the tabs by eye beyond two screenshots.
 
+## Task 3.39: where it came from and what to check (2026-12-06)
+From notes 20 and 21 of the third manual test (in `portfolio-xray-recordings/clean-test-notes.md`).
+
+Decided by the user (2026-12-06):
+- One company is one row, grouped by the security identifier, not by cleaning names. Which spelling is shown does not matter. Rows with no identifier stay separate.
+- Contributors is one line per company with its total; Method lists the methods ("reference, lookthrough, proxy"). The point of the drill is the total exposure to a company.
+- Sectors: chart on the left, the table on the right with sector and percent only, no Total row. Scroll to the holdings table on a click if it can be done.
+
+Reviewer's choices, not confirmed by the user: the name shown is the spelling with the most dollars; "Held through" in Contributors is the one source or "N holdings" (the user said "go ahead" without answering this); a line naming the open sector is always there and the scroll is a one-hour attempt.
+
+Reviewer's counts on the samples (no overrides): stock dollars $5,801,551 in 36,620 rows; 13,102 spellings for 8,004 identifiers; 4,044 identifiers have more than one spelling; 322 spellings are shared by more than one identifier; Technology is 1,252 rows by name and 680 by identifier. The stock rows with no identifier are $88,614 (1.5%), 765 rows, all fund tails named "Other (N names)".
+
+To check at the review: totals unchanged to the cent at every level; no identifier in two rows of one table; the NVIDIA line in Contributors against SQL; two identifiers with one spelling stay two rows; the Sectors layout by eye at a laptop-sized window; three sector clicks in a row if the scroll was kept; the tests that pinned the Total row were rewritten, not deleted.
+
 ## Task 3.38b review (2026-12-06): passed
-Uncommitted at the review (head `10e8e97`, which is 3.38). SUITE_LINE
+Uncommitted at the review (head `10e8e97`, which is 3.38); committed since as `654bfe6`. Run by the reviewer: 921 passed, none failed or skipped; lint and format pass.
 
 Checked by the reviewer in a browser (four samples, one page session, engine and `filters.yaml` read after every step), 19 of 19:
 - Six saves one after another, among them `50% bonds?`, `a#b`, `ira & roth` and `x y`: no error block after any; the engine and the file hold each; the list shows the filter just saved; the name box is empty again.
@@ -720,6 +734,7 @@ Decided by the user 2026-12-03: keep classifications by default (a tick box dele
 - For 1b: copied `config/overrides.401k.example.yaml` to the temp data folder's `config/overrides.yaml`, then called `classifying.save_and_reclassify` directly to test saving, later statements and a bad entry.
 
 ## Open items carried forward
+- **One company under two sizes or styles (found 2026-12-06).** 1,785 identifiers have rows with different sizes and 363 with different styles, because each row carries the size and style of the data it came from. Example on the samples: Taiwan Semiconductor, $13,085.98 in all, is $10,946.04 under Intl Equity, Unknown size, Blend (three funds) and $2,139.94 under Large (Blend, Value and Growth). The drill goes through size and style before the holding, so after 3.39 it is still four rows in four branches. Contributors at the asset-class level and Top names show the one total. A fix is one size and style per security, decided in the engine; not decided.
 - **Git history:** the user's contact email is in commits 0.2 to 0.8 (`spike/sec_common.py`). The user will clean the history before any push. Do not rewrite it unasked.
 - **Treasury-bill funds have bond type "Unknown"** and leveraged bond funds show a small "Other" slice at fund level. Look-through should fix both; check after Phase 2.
 - **Six US-listed stocks show as international** (Chubb, Linde, Medtronic, Trane, Accenture, Seagate) and every direct stock is "Blend". Both are Phase 1 stopgaps; Phase 2 task 2.8 fixes them.
