@@ -63,3 +63,23 @@ def stock_part(info: SecurityInfo, description: str, security_id: str) -> Part:
         sector=sector_name(info.sector),
         note=note,
     )
+
+
+# N-PORT country codes (ISO 3166 alpha-2). Static list, as the design says.
+DEVELOPED_CODES = {
+    "CA", "GB", "IE", "CH", "DE", "FR", "NL", "JP", "AU", "SG", "BM", "SE", "DK", "ES", "IT", "IL",
+    "HK", "NO", "FI", "BE", "LU", "NZ", "AT", "PT", "KY", "JE", "GG", "IM", "PR",
+}  # fmt: skip
+EMERGING_CODES = {
+    "CN", "IN", "BR", "MX", "TW", "KR", "ZA", "ID", "TH", "MY", "TR", "CL", "CO", "PE", "PH", "PL",
+    "SA", "AE", "AR", "GR", "QA", "KW", "HU", "CZ", "EG", "VN", "RU", "BH", "OM", "PK", "LK",
+}  # fmt: skip
+
+
+def market_type_for_code(code: str | None) -> str:
+    c = (code or "").upper()
+    if c in DEVELOPED_CODES:
+        return "Developed"
+    if c in EMERGING_CODES:
+        return "Emerging"
+    return UNKNOWN

@@ -50,6 +50,7 @@ class Part:
     alt_type: str | None = None
     note: str | None = None
     estimate: bool = False  # from an override marked "estimate"
+    data_as_of: str | None = None  # date of the filing this part came from (per row)
 
 
 @dataclass(frozen=True)

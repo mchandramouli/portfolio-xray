@@ -78,14 +78,21 @@ class FigiResolver:
         raise FigiError("OpenFIGI: rate limited, giving up")
 
     def _lookup(
-        self, id_type: str, wire_type: str, values: list[str], progress: Progress | None
+        self,
+        id_type: str,
+        wire_type: str,
+        values: list[str],
+        progress: Progress | None,
+        extra: Mapping[str, str] | None = None,
     ) -> dict[str, str | None]:
         """security_id (or None) for each value, asking the network only for unknown ones."""
         known = self.repo.get_identifiers(id_type, values)
         todo = [v for v in dict.fromkeys(values) if v not in known]
         for i in range(0, len(todo), BATCH):
             batch = todo[i : i + BATCH]
-            answers = self._post([{"idType": wire_type, "idValue": v} for v in batch])
+            answers = self._post(
+                [{"idType": wire_type, "idValue": v, **(extra or {})} for v in batch]
+            )
             for v, ans in zip(batch, answers, strict=True):
                 sid = None
                 listing = pick_listing(ans.get("data") or []) if isinstance(ans, dict) else None
@@ -102,6 +109,7 @@ class FigiResolver:
 
     def _store_security(self, sid: str, listing: Mapping[str, Any], id_type: str, value: str):
         us = listing.get("exchCode") == "US"
+        sector = listing.get("marketSector")
         self.repo.upsert_security_identity(
             sid,
             figi=listing.get("shareClassFIGI") or listing.get("figi"),
@@ -109,7 +117,9 @@ class FigiResolver:
             cusip=value if id_type == "CUSIP" else None,
             isin=value if id_type == "ISIN" else None,
             name=listing.get("name"),
-            security_type=listing.get("securityType"),
+            # equities keep OpenFIGI's security type; anything else keeps the market sector
+            # (Govt, Corp, Muni, Mtge), which is what bond classification needs
+            security_type=listing.get("securityType") if sector == "Equity" else sector,
         )
 
     # --- public -----------------------------------------------------------------------
@@ -146,3 +156,31 @@ class FigiResolver:
         self.repo.set_holding_securities(filing_id, {k: v for k, v in found.items() if v})
         self.repo.commit()
         return found
+
+    # --- other identifier kinds ---------------------------------------------------------
+    def resolve_tickers(
+        self, tickers: Iterable[str], progress: Progress | None = None
+    ) -> dict[str, str | None]:
+        """Share-class FIGI for US-listed tickers (directly held stocks). Yahoo's `BRK-B` is
+        sent as `BRK/B`. Only tickers go over the wire."""
+        wire = {t: t.replace("-", "/") for t in dict.fromkeys(tickers) if t}
+        got = self._lookup(
+            "TICKER", "TICKER", list(wire.values()), progress,
+            extra={"exchCode": "US", "marketSecDes": "Equity"},
+        )  # fmt: skip
+        return {t: got.get(w) for t, w in wire.items()}
+
+    def resolve_cusips(
+        self, cusips: Iterable[str], progress: Progress | None = None
+    ) -> dict[str, str | None]:
+        """Any CUSIP (bonds included), asked once and cached, misses too."""
+        vals = [c for c in dict.fromkeys(cusips) if c and CUSIP_RE.match(c)]
+        return self._lookup("CUSIP", "ID_CUSIP", vals, progress) if vals else {}
+
+    def bond_info(self, cusip: str | None) -> tuple[str | None, str | None] | None:
+        """(market sector, name) of an identified CUSIP, or None when it is unknown."""
+        if not cusip:
+            return None
+        sid = self.resolve_cusips([cusip]).get(cusip)
+        row = self.repo.get_security(sid) if sid else None
+        return (row["security_type"], row["name"]) if row else None
