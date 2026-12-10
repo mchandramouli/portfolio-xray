@@ -1,3 +1,4 @@
+import json
 from datetime import date
 from decimal import Decimal
 
@@ -171,3 +172,40 @@ def test_failed_replace_keeps_the_old_snapshot(env):
         write_snapshot(repo, key, S([P("B", "5")]), [bad], cfg)
     assert current(repo) == {"A": 10000}
     assert len(repo.list_snapshots(key)) == 1
+
+
+def _snapshot_items(repo):
+    refs = [json.loads(r["ref"]) for r in repo.list_review_items("open")]
+    return [r["snapshot"] for r in refs if "snapshot" in r]
+
+
+def _dangling(repo):
+    return [
+        r["kind"]
+        for r in repo.list_review_items("open")
+        if "snapshot" in r["ref"] and repo.get_snapshot(json.loads(r["ref"])["snapshot"]) is None
+    ]
+
+
+def test_same_date_reimport_closes_review_items_of_the_replaced_snapshot(env):
+    repo = env[0]
+    first = put(env, [P("A", "100")])
+    for kind in ("unclassified", "non_ordinary_row"):
+        repo.add_review_item(
+            kind, {"snapshot": first.snapshot_id, "position": first.position_ids[0]}
+        )
+    other = put(env, [P("B", "5")], d=date(2026, 10, 1))
+    repo.add_review_item("unclassified", {"snapshot": other.snapshot_id, "position": 1})
+    put(env, [P("A", "100")])  # same date: replaces
+    assert repo.get_snapshot(first.snapshot_id) is None
+    assert _dangling(repo) == []
+    assert _snapshot_items(repo) == [other.snapshot_id]
+
+
+def test_rejecting_a_held_snapshot_closes_all_its_items(env):
+    repo = env[0]
+    put(env, [P("A", "100"), P("B", "100")], d=date(2026, 10, 1))
+    held = put(env, [P("A", "10")], d=date(2026, 11, 1))
+    repo.add_review_item("unclassified", {"snapshot": held.snapshot_id, "position": 1})
+    reject_held(repo, held.snapshot_id)
+    assert _snapshot_items(repo) == [] and _dangling(repo) == []

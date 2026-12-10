@@ -213,6 +213,13 @@ class Repo:
         return int(row[0]), int(row[1])
 
     def delete_snapshot(self, snapshot_id: int, commit: bool = True) -> None:
+        """Delete a snapshot (cascades to positions and exposures) and close its open review
+        items, so none points at a snapshot or position that no longer exists."""
+        self.conn.execute(
+            "UPDATE review_items SET status = 'dismissed', resolved_at = ? "
+            "WHERE status = 'open' AND json_extract(ref, '$.snapshot') = ?",
+            (now(), snapshot_id),
+        )
         self.conn.execute("DELETE FROM snapshots WHERE snapshot_id = ?", (snapshot_id,))
         if commit:
             self.conn.commit()
