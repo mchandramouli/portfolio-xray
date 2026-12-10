@@ -62,9 +62,7 @@ def make_context(
 
     seed_if_empty(repo)  # an empty database starts with the bundled lookups
     paths.tighten()  # the database and its folders are owner-only from the start
-    from .background import recover_stale_runs  # replaced by recover_on_start in 3.16
-
-    recover_stale_runs(repo, paths)
+    repo.recover_on_start()  # a stop or a kill left runs and half-built snapshots: clear them
     try:
         return build_context(paths, repo, salt, raw_fetch, http, progress)
     except ConfigError as e:
@@ -336,37 +334,16 @@ def rebuild_cmd(data_dir: Path = DataDir):
 
 
 @app.command("sync")
-def sync_cmd(
-    data_dir: Path = DataDir,
-    background: bool = typer.Option(False, "--background", help="Start it and return at once"),
-    run_id: int = typer.Option(None, "--run-id", hidden=True, help="Set by Start Processing"),
-):
+def sync_cmd(data_dir: Path = DataDir):
     """Process every file in the inbox, refresh stale lookups, write a run report."""
-    from .background import SyncBusy, start_processing, sync_process
+    from .progress import EchoSink
+    from .sync import run_sync
 
-    if background:
-        started = start_processing(DataPaths.for_root(data_dir))
-        typer.echo(
-            f"started run {started.run_id}"
-            if started.started
-            else f"a sync is already running (run {started.run_id})"
-        )
-        raise typer.Exit(0)
-    try:
-        report = sync_process(
-            data_dir, run_id, make_ctx=lambda d: _ctx(d), echo=lambda s: typer.echo(s, err=True)
-        )
-    except SyncBusy:
-        typer.echo("a sync is already running", err=True)
-        raise typer.Exit(4) from None
+    ctx = _ctx(data_dir)
+    report = run_sync(ctx, sink=EchoSink(lambda s: typer.echo(s, err=True)))
     for f in report["files"]:
         typer.echo(f"{f['name']}: {f['status']}" + (f" ({f['detail']})" if f["detail"] else ""))
     for a in report["accounts"]:
-        if (
-            run_id is not None
-        ):  # started by the app: this text goes to a log file, which holds no amounts
-            typer.echo(f"  {a['account']}: {a['positions']} positions as of {a['statement_date']}")
-            continue
         chg = "" if a["change_cents"] is None else f", change {_fmt(a['change_cents'])}"
         typer.echo(f"  {a['account']}: {_fmt(a['total_cents'])} as of {a['statement_date']}{chg}")
     ns = report["new_securities"]

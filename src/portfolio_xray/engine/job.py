@@ -1,0 +1,95 @@
+"""The sync as a background job inside the engine: a thread, never a child process.
+
+One run at a time. `start()` returns the running one when there is one, and starts nothing. The
+run's progress is a `MemorySink`; `GET /sync` reads it without touching the database. A stop
+signal sets a flag the run checks after each position, so it ends as interrupted with its
+snapshot still `building` (then discarded) and the views unchanged.
+"""
+
+from __future__ import annotations
+
+import threading
+from dataclasses import dataclass
+from typing import Any
+
+from ..progress import MemorySink
+from ..sync import KEEP_BACKUPS, StopRequested, backup_database, run_sync
+
+FAIL_REASON = "The sync stopped because of an error. Press Start Processing to try again."
+STOPPED_REASON = (
+    "The sync was stopped before it finished. The unfinished files are waiting; "
+    "press Start Processing to continue."
+)
+
+
+@dataclass(frozen=True)
+class Started:
+    run_id: int
+    started: bool
+
+
+class SyncJob:
+    def __init__(self, engine):
+        self.engine = engine
+        self.sink = MemorySink()
+        self._mu = threading.Lock()
+        self._thread: threading.Thread | None = None
+        self._stop = threading.Event()
+        self.last_error_type: str | None = None
+
+    # --- control ----------------------------------------------------------------------
+    @property
+    def running(self) -> bool:
+        t = self._thread
+        return t is not None and t.is_alive()
+
+    def start(self) -> Started:
+        with self._mu:
+            if self.running:
+                return Started(int(self.sink.run_id or 0), False)
+            self._stop.clear()
+            with self.engine.db.write() as repo:
+                run_id = repo.start_sync_run()
+            self.sink = MemorySink()
+            self.sink.run_id, self.sink.status = run_id, "running"
+            self._thread = threading.Thread(
+                target=self._run, args=(run_id, self.sink), name=f"sync-{run_id}", daemon=False
+            )
+            self._thread.start()
+            return Started(run_id, True)
+
+    def stop(self, wait: float = 15.0) -> bool:
+        """Ask the run to end at the next position and wait for it. True when it has ended."""
+        self._stop.set()
+        t = self._thread
+        if t is not None:
+            t.join(wait)
+        return not self.running
+
+    def join(self, timeout: float | None = None) -> None:
+        t = self._thread
+        if t is not None:
+            t.join(timeout)
+
+    def snapshot(self) -> dict[str, Any]:
+        return self.sink.snapshot()
+
+    # --- the thread -------------------------------------------------------------------
+    def _run(self, run_id: int, sink: MemorySink) -> None:
+        eng = self.engine
+        ctx = eng.ctx
+        try:
+            report = run_sync(ctx, sink=sink, run_id=run_id, should_stop=self._stop.is_set)
+            try:  # a copy of the database after each finished run; keeps the last three
+                backup_database(ctx, keep=KEEP_BACKUPS)
+            except Exception:  # a failed copy never fails the run
+                sink.activity("The backup copy could not be written.")
+            eng.paths.tighten()
+            del report
+        except StopRequested:
+            sink.fail(STOPPED_REASON)
+        except Exception as e:
+            self.last_error_type = type(e).__name__  # the type only; never a value
+            sink.fail(FAIL_REASON)
+            if sink.status == "running":  # failed before the sink was told
+                sink.run_finished("failed", {})

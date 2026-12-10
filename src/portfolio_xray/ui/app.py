@@ -33,9 +33,10 @@ def main() -> None:
         repo.close()
         paths.tighten()
     st.title("Portfolio X-Ray")
-    setup.lock_warning(paths)
     setup.contact_panel(paths)
-    processing.render(paths)
+    from portfolio_xray.engine.client import EngineClient
+
+    processing.render(paths, EngineClient())
     conn = q.connect_readonly(db)
     if msg := st.session_state.get("review_msg"):  # stays until the next action replaces it
         st.success(msg)  # outside the panel, which closes itself when nothing needs review

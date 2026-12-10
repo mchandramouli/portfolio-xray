@@ -2,13 +2,12 @@
 what changed when the run ends.
 
 Reads the database and the inbox listing. Never fetches and never processes: the button starts
-`background.start_processing`, which launches a separate process. Layout is vertical only (no
+the engine's `POST /sync`. Layout is vertical only (no
 columns, no tables) so it cannot disturb the drill-down below it.
 """
 
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass, field
 
 import streamlit as st
@@ -87,30 +86,26 @@ def stage_line(run) -> str | None:
     return text
 
 
-def read_state(conn) -> ProcessingState:
-    """Everything the panel shows, from the newest run only."""
-    run = q.latest_run(conn)
-    if run is None:
+def read_state(snap: dict) -> ProcessingState:
+    """Everything the panel shows, from the engine's answer to `GET /sync`."""
+    status = snap["status"]
+    if status == "idle":
         return ProcessingState(False, None, "idle")
-    rid, status = int(run["run_id"]), run["status"]
-    files = q.run_files(conn, rid)
-    report = json.loads(run["report"]) if run["report"] else None
-    bars = [_bar(f) for f in files]
+    bars = [_bar(f) for f in snap["files"]]
+    stage = snap.get("stage")
+    stage_text = None
+    if stage:
+        stage_text = f"{stage['text']}: {stage['done']:,} of {stage['total']:,}"
+        if stage.get("eta_text"):
+            stage_text += f" ({stage['eta_text']})"
     if status == "running":
         return ProcessingState(
-            True, rid, "running" if files else "starting", bars, q.run_activity(conn, rid),
-            stage_line(run),
+            True, snap["run_id"], "running" if bars else "starting", bars,
+            snap["activity"][-6:], stage_text,
         )  # fmt: skip
-    reason = None
-    if status in ("failed", "interrupted"):
-        reason = (report or {}).get("reason") or (
-            "The sync was stopped before it finished. The unfinished files are waiting; "
-            "press Start Processing to continue."
-            if status == "interrupted"
-            else "The sync stopped because of an error. Press Start Processing to try again."
-        )
-    summary = report if status == "done" and report and "files" in report else None
-    return ProcessingState(False, rid, status, bars, [], None, reason, summary)
+    return ProcessingState(
+        False, snap["run_id"], status, bars, [], None, snap.get("reason"), snap.get("summary")
+    )
 
 
 def _money(cents: int) -> str:
@@ -168,34 +163,20 @@ def waiting_files(paths: DataPaths, refresh: bool = False):
     return st.session_state["inbox_files"]
 
 
-def start(paths: DataPaths) -> None:
-    from portfolio_xray.background import start_processing
+def start(client) -> None:
+    from portfolio_xray.engine.client import EngineError, EngineUnreachable
 
     try:
-        res = start_processing(paths)
-    except Exception:
-        st.session_state["start_error"] = (
-            "Could not start the sync. Check the data folder is writable."
-        )
+        res = client.post("/sync")
+    except (EngineError, EngineUnreachable):
+        st.session_state["start_error"] = "Could not start the sync: the engine is not answering."
         return
-    if not res.started:
+    if not res["started"]:
         st.session_state["start_note"] = "A sync is already running."
     st.session_state.pop("inbox_files", None)
 
 
-def _recover(paths: DataPaths) -> None:
-    """Clear the lock a dead run left, so a stopped sync does not look alive."""
-    from portfolio_xray.background import recover_stale_runs
-    from portfolio_xray.db.repo import Repo
-
-    repo = Repo.open(paths.db)
-    try:
-        recover_stale_runs(repo, paths)
-    finally:
-        repo.close()
-
-
-def render(paths: DataPaths, run_every: int | None = REFRESH_SECONDS) -> None:
+def render(paths: DataPaths, client, run_every: int | None = REFRESH_SECONDS) -> None:
     st.subheader("Processing")
     if err := st.session_state.pop("start_error", None):
         st.error(err)
@@ -204,12 +185,11 @@ def render(paths: DataPaths, run_every: int | None = REFRESH_SECONDS) -> None:
 
     @st.fragment(run_every=run_every)
     def panel() -> None:
-        _recover(paths)
-        conn = q.connect_readonly(paths.db)
         try:
-            state = read_state(conn)
-        finally:
-            conn.close()
+            state = read_state(client.get("/sync"))
+        except Exception:
+            st.warning("The engine is not answering. Trying again...")
+            return
         prev = st.session_state.get("last_state")
         st.session_state["last_state"] = (state.run_id, state.state)
         if (
@@ -234,7 +214,7 @@ def render(paths: DataPaths, run_every: int | None = REFRESH_SECONDS) -> None:
         if st.button(
             "Start Processing", key="start_processing", disabled=state.running, type="primary"
         ):
-            start(paths)
+            start(client)
             st.rerun(scope="app")
         render_state(state)
 

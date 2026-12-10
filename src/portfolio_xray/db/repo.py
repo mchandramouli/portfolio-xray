@@ -84,11 +84,9 @@ class Repo:
     def get_sync_run(self, run_id: int) -> sqlite3.Row | None:
         return self.conn.execute("SELECT * FROM sync_runs WHERE run_id = ?", (run_id,)).fetchone()
 
-    def start_sync_run(self, pid: int | None = None) -> int:
-        """A run row with no lock check. The real entry point is `claim_sync_run`."""
+    def start_sync_run(self) -> int:
         cur = self.conn.execute(
-            "INSERT INTO sync_runs (started_at, status, pid) VALUES (?, 'running', ?)",
-            (now(), pid),
+            "INSERT INTO sync_runs (started_at, status) VALUES (?, 'running')", (now(),)
         )
         self.conn.commit()
         return int(cur.lastrowid)
@@ -104,32 +102,14 @@ class Repo:
         self.conn.commit()
         return {"runs": len(dead), "building": building}
 
-    def abort_run(
-        self, run_id: int, status: str = "interrupted", reason: str | None = None
-    ) -> None:
-        """End a run that did not finish: mark it, put its unfinished files back to waiting, and
-        discard the snapshots of any file it was importing, so no view shows a half-built one."""
+    def abort_run(self, run_id: int, status: str = "interrupted") -> None:
+        """End a run that did not finish and discard the snapshot being built, so no view
+        shows a half-built one."""
         if status not in ("failed", "interrupted"):
             raise ValueError(status)
         self._interrupt_run(run_id, status)
-        if reason:
-            self.conn.execute(
-                "UPDATE sync_runs SET report = ? WHERE run_id = ? AND report IS NULL",
-                (json.dumps({"reason": reason}), run_id),
-            )
         self._discard_unfinished_imports()
         self.conn.commit()
-
-    def reap_runs(self, keep_run_id: int | None = None) -> list[int]:
-        """Mark every running row but `keep_run_id` interrupted. Only for a caller that holds
-        the process lock, which proves those runs are dead."""
-        dead = [int(r["run_id"]) for r in self.running_sync_runs() if r["run_id"] != keep_run_id]
-        for rid in dead:
-            self._interrupt_run(rid, "interrupted")
-        if dead:
-            self._discard_unfinished_imports()
-        self.conn.commit()
-        return dead
 
     def set_file_account_name(self, file_hash: str, name: str) -> None:
         self.conn.execute(
@@ -150,55 +130,10 @@ class Repo:
             "SELECT * FROM sync_runs WHERE status = 'running' ORDER BY run_id"
         ).fetchall()
 
-    def claim_sync_run(self, pid: int | None, is_stale) -> tuple[int, bool]:
-        """Take the one sync lock: (run_id, created). A running row that `is_stale` is marked
-        interrupted first. If a live run exists, returns (its id, False) and writes nothing.
-
-        Taking the lock also discards what a dead run left half imported, so the views never
-        show a snapshot with missing exposure rows.
-
-        A live run is found with a plain read: reads never wait for the running sync's write
-        transactions, so a second click returns at once. Only when nothing live is running does
-        this take the write lock, and it looks again inside it, so two starts racing on an idle
-        database still make one run."""
-        self.conn.commit()
-        for row in self.running_sync_runs():
-            if not is_stale(row):
-                return int(row["run_id"]), False
-        wait = self.conn.execute("PRAGMA busy_timeout").fetchone()[0]
-        self.conn.execute("PRAGMA busy_timeout = 3000")  # a web request must not hang
-        try:
-            self.conn.execute("BEGIN IMMEDIATE")
-            try:
-                for row in self.running_sync_runs():
-                    if not is_stale(row):
-                        self.conn.commit()
-                        return int(row["run_id"]), False
-                    self._interrupt_run(int(row["run_id"]), "interrupted")
-                self._discard_unfinished_imports()
-                cur = self.conn.execute(
-                    "INSERT INTO sync_runs (started_at, status, pid) VALUES (?, 'running', ?)",
-                    (now(), pid),
-                )
-                self.conn.commit()
-                return int(cur.lastrowid), True
-            except BaseException:
-                self.conn.rollback()
-                raise
-        finally:
-            self.conn.execute(f"PRAGMA busy_timeout = {int(wait)}")
-
     def _interrupt_run(self, run_id: int, status: str = "interrupted") -> None:
         self.conn.execute(
-            "UPDATE sync_runs SET status = ?, finished_at = ?, stage = NULL, "
-            "stage_done = NULL, stage_total = NULL, eta_seconds = NULL WHERE run_id = ?",
+            "UPDATE sync_runs SET status = ?, finished_at = ? WHERE run_id = ?",
             (status, now(), run_id),
-        )
-        # a file the run had not finished is waiting again
-        self.conn.execute(
-            "UPDATE sync_files SET status = 'waiting', step = NULL, done = 0, "
-            "detail = ?, updated_at = ? WHERE run_id = ? AND status IN ('waiting', 'working')",
-            ("run interrupted" if status == "interrupted" else "run stopped", now(), run_id),
         )
 
     def _discard_unfinished_imports(self) -> int:
@@ -211,10 +146,6 @@ class Repo:
         for sid in ids:
             self.delete_snapshot(sid, commit=False)
         return len(ids)
-
-    def set_run_pid(self, run_id: int, pid: int) -> None:
-        self.conn.execute("UPDATE sync_runs SET pid = ? WHERE run_id = ?", (pid, run_id))
-        self.conn.commit()
 
     def max_review_item_id(self) -> int:
         return int(
@@ -360,7 +291,6 @@ class Repo:
     def add_review_item(
         self, kind: str, ref: dict, dedupe: bool = True, commit: bool = True
     ) -> int:
-        import json
 
         payload = json.dumps(ref, sort_keys=True)
         if dedupe:
@@ -399,7 +329,6 @@ class Repo:
         return cur.rowcount == 1
 
     def resolve_review_where(self, kind: str, ref: dict, status: str = "resolved") -> int:
-        import json
 
         cur = self.conn.execute(
             "UPDATE review_items SET status = ?, resolved_at = ? "

@@ -94,4 +94,13 @@ def create_app(
     def state() -> dict:
         return eng.state()
 
+    @app.post("/sync")
+    def start_sync() -> dict:
+        res = eng.job.start()
+        return {"run_id": res.run_id, "started": res.started}
+
+    @app.get("/sync")
+    def get_sync() -> dict:
+        return eng.job.snapshot()
+
     return app

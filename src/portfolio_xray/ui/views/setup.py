@@ -9,21 +9,6 @@ from portfolio_xray.paths import DataPaths
 from portfolio_xray.ui import queries as q
 
 
-def lock_warning(paths: DataPaths) -> None:
-    """Say so when the data folder cannot enforce file locks (checked once per session)."""
-    from portfolio_xray.synclock import locks_enforced
-
-    if "locks_ok" not in st.session_state:
-        st.session_state["locks_ok"] = locks_enforced(paths.root)
-    if st.session_state["locks_ok"] is False:
-        st.warning(
-            "The data folder does not support file locking, so the database is not safe if two "
-            "things write at once. This happens with a folder shared from the host on Docker "
-            "Desktop for Mac. Start the container with its default storage volume instead (see "
-            "the guide). Processing still works, but only one thing should run at a time."
-        )
-
-
 def contact_panel(paths: DataPaths) -> bool:
     """Shown until a SEC contact is set. Returns True when it is set."""
     if q.sec_contact_set(paths.root):

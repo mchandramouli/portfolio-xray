@@ -9,10 +9,8 @@ import pytest
 
 from portfolio_xray import cli
 from portfolio_xray.accounts import FixedSalt
-from portfolio_xray.background import start_processing
 from portfolio_xray.paths import INBOX_ENV, DataPaths
 from portfolio_xray.sync import backup_database, run_sync
-from test_background import run_status, slow_command, wait_for
 
 B = Path(__file__).parent / "fixtures/brokers"
 WFR = B / "wealthfront/open-tax-lots-2026-11-29.csv"
@@ -69,12 +67,17 @@ def test_tighten_fixes_a_folder_someone_loosened(tmp_path):
     assert mode(paths.reports / "r.log") == 0o600
 
 
-def test_the_background_run_log_and_reports_are_owner_only(tmp_path):
-    paths = DataPaths.for_root(tmp_path / "data")
-    paths.ensure()
-    shutil.copy(WFR, paths.inbox)
-    r = start_processing(paths, command=slow_command(0))
-    wait_for(lambda: run_status(paths, r.run_id) == "done", 60)
-    paths.tighten()
-    assert loose(paths.root) == []
-    assert any(p.name.startswith("sync-run-") for p in paths.reports.iterdir())
+def test_reports_and_backups_written_by_a_run_are_owner_only(tmp_path):
+    from portfolio_xray.sync import KEEP_BACKUPS
+
+    old = os.umask(0o022)
+    try:
+        ctx = cli.make_context(tmp_path / "data", FixedSalt("s"), lambda t: None)
+        shutil.copy(WFR, ctx.paths.inbox)
+        run_sync(ctx)
+        backup_database(ctx, keep=KEEP_BACKUPS)
+        ctx.repo.close()
+    finally:
+        os.umask(old)
+    assert any(p.name.startswith("sync-") for p in ctx.paths.reports.iterdir())
+    assert loose(ctx.paths.root) == []
