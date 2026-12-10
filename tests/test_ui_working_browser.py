@@ -750,3 +750,48 @@ def test_a_stale_outcome_is_cleared_when_the_page_is_loaded_again(counted):
         no_error_block(page)
         assert non_get(st) - before == 1  # the reload did not send it again
         b.close()
+
+
+# --- 3.42 (h): KEEP_SCROLL stops at the user's first scroll after OK ----------------------------
+def test_a_scroll_the_user_makes_after_ok_is_not_undone_and_the_page_is_still_kept_without_one(
+    counted,
+):
+    st = counted
+    save_entry(st)
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=OLD)
+        open_tab(page, st, "Classify")
+        page.get_by_role("heading", name="Saved classifications").wait_for(timeout=30000)
+        settle(page, 2.5)
+        tall = page_height(page)
+        scroll = click_saved_row(page)
+        page.get_by_role("dialog").get_by_role("heading", name=NAME, exact=True).wait_for(
+            timeout=20000
+        )
+        fx.modal_button(page, "Save").click()
+        page.get_by_role("dialog").get_by_text(f"Classified: {NAME}.").wait_for(timeout=40000)
+        time.sleep(0.6)
+        # OK, then at once a wheel scroll by the user: the page must end where the user put it
+        page.get_by_role("dialog").get_by_role("button", name="OK", exact=True).click()
+        page.locator("[role=dialog]").wait_for(state="detached", timeout=20000)
+        page.mouse.move(640, 300)
+        page.mouse.wheel(0, -250)  # up: at 720 the page is already at its end
+        time.sleep(0.3)
+        mid = scroll_now(page)[0]
+        time.sleep(2.5)  # longer than the 2 s the script works for
+        end = scroll_now(page)[0]
+        print(f"WHEEL: click {scroll:.0f}, after the wheel {mid:.0f}, end {end:.0f}")
+        assert end < scroll - 100, f"the user's scroll was undone: {scroll:.0f} to {end:.0f}"
+        assert abs(end - mid) <= 60, f"the page moved from {mid:.0f} to {end:.0f} on its own"
+        no_error_block(page)
+        # with no scroll the page is still kept (the 3.41 rule)
+        page.mouse.wheel(0, 100)  # the middle of the page, not its end (the end is clamped)
+        time.sleep(1.0)
+        tall = page_height(page)
+        scroll = click_saved_row(page)
+        page.get_by_role("dialog").get_by_role("heading", name=NAME, exact=True).wait_for(
+            timeout=20000
+        )
+        act(page, st, "Save", "Saving…", f"Classified: {NAME}.", "save-kept", scroll, tall)
+        b.close()

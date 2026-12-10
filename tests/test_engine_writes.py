@@ -101,12 +101,14 @@ def test_name_and_type_an_account_and_its_review_item_closes(eng):
         == 200
     )
     (b,) = eng.get("/review/accounts").json()
-    assert (b["account_type"], b["label"]) == ("Roth", "My Roth")
+    # 3.42: a rename sets the friendly name; the label is the one made at import and stays
+    assert (b["account_type"], b["friendly_name"]) == ("Roth", "My Roth")
+    assert b["label"] == a["label"] and b["label"] != "My Roth"
     assert "unknown_account_type" not in eng.get("/review/counts").json()["by_kind"]
     assert "Brokerage?" not in err(
         eng.post(f"/accounts/{a['account_key']}/type", json={"account_type": "Brokerage?"})
     )
-    assert err(eng.post(f"/accounts/{a['account_key']}/name", json={"name": "  "}))
+    assert err(eng.post("/accounts/nonesuch/name", json={"name": "x"}))
     assert err(eng.post("/accounts/nonesuch/type", json={"account_type": "IRA"}))
 
 
@@ -354,3 +356,66 @@ def test_no_write_response_holds_a_secret(eng):
         assert secret not in blob
     assert not re.search(r"Traceback|File \"", blob)
     _ = json
+
+
+# --- 3.42: the friendly name -------------------------------------------------------------------
+def names_everywhere(eng) -> dict:
+    """What each place that shows an account calls it (all from the engine's answers)."""
+    return {
+        "filters": [f["label"] for f in eng.get("/filters").json()],
+        "coverage": [r["account"] for r in eng.get("/coverage/accounts").json()],
+        "listing": [r["shown_name"] for r in eng.get("/accounts").json()],
+    }
+
+
+def test_a_friendly_name_is_shown_everywhere_and_the_label_stays(eng):
+    run_once(eng, WFR)
+    (a,) = eng.get("/review/accounts").json()
+    key, label = a["account_key"], a["label"]
+    assert a["friendly_name"] is None
+    assert set(map(tuple, names_everywhere(eng).values())) == {(label,)}  # no name: the label
+    assert eng.post(f"/accounts/{key}/name", json={"name": "  Kid   savings "}).status_code == 200
+    (b,) = eng.get("/review/accounts").json()
+    assert (b["label"], b["friendly_name"]) == (label, "Kid savings")
+    assert set(map(tuple, names_everywhere(eng).values())) == {("Kid savings",)}
+    (row,) = eng.get("/accounts").json()
+    assert (row["label"], row["friendly_name"], row["shown_name"]) == (
+        label,
+        "Kid savings",
+        "Kid savings",
+    )
+    # an empty name clears it, and the label is shown again
+    assert eng.post(f"/accounts/{key}/name", json={"name": "   "}).status_code == 200
+    (c,) = eng.get("/review/accounts").json()
+    assert (c["label"], c["friendly_name"]) == (label, None)
+    assert set(map(tuple, names_everywhere(eng).values())) == {(label,)}
+
+
+def test_a_reimport_of_the_same_statement_keeps_the_friendly_name(eng):
+    run_once(eng, WFR)
+    (a,) = eng.get("/review/accounts").json()
+    eng.post(f"/accounts/{a['account_key']}/name", json={"name": "Kid savings"})
+    (eng.paths.inbox / "again.csv").write_text(WFR.read_text())  # the same statement, a new file
+    eng.post("/sync")
+    wait_done(eng)
+    (b,) = eng.get("/review/accounts").json()
+    assert (b["account_key"], b["label"], b["friendly_name"]) == (
+        a["account_key"], a["label"], "Kid savings",
+    )  # fmt: skip
+    assert names_everywhere(eng)["coverage"] == ["Kid savings"]
+
+
+# --- 3.42b: the rows of Account settings do not move --------------------------------------------
+def test_review_accounts_are_ordered_by_label_whatever_the_type_or_the_friendly_name(eng):
+    run_once(eng, WFR, FID)
+    first = eng.get("/review/accounts").json()
+    assert len(first) == 2
+    by_label = sorted(first, key=lambda a: a["label"])
+    assert [a["label"] for a in first] == [a["label"] for a in by_label]
+    a, b = by_label
+    eng.post(f"/accounts/{a['account_key']}/type", json={"account_type": "Roth"})  # the first
+    assert [x["label"] for x in eng.get("/review/accounts").json()] == [a["label"], b["label"]]
+    eng.post(f"/accounts/{a['account_key']}/name", json={"name": "Zzz"})
+    eng.post(f"/accounts/{b['account_key']}/name", json={"name": "Aaa"})
+    eng.post(f"/accounts/{b['account_key']}/type", json={"account_type": "IRA"})
+    assert [x["label"] for x in eng.get("/review/accounts").json()] == [a["label"], b["label"]]

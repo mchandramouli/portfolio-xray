@@ -101,13 +101,13 @@ class Accounts:
         row = self.repo.get_account(key)
         if row:
             if row["status"] == "closed":  # ignored before the source check: nothing is written
-                return Resolved(key, row["label"], False, closed=True)
+                return Resolved(key, row["shown_name"], False, closed=True)
             if row["authoritative_source"] != st.source_id:
                 raise SourceConflict(
-                    f"{row['label']} is fed by {row['authoritative_source']!r}; "
+                    f"{row['shown_name']} is fed by {row['authoritative_source']!r}; "
                     f"{st.source_id!r} is not authoritative (use accounts set-source)"
                 )
-            return Resolved(key, row["label"], False, row["status"] == "ignored_duplicate")
+            return Resolved(key, row["shown_name"], False, row["status"] == "ignored_duplicate")
 
         name = user_name or st.label_hint
         label = make_label(inst, st.account_id, None if st.account_id else name)
@@ -141,10 +141,9 @@ class Accounts:
                 self.repo.set_review_status(item["item_id"], "resolved")
 
     def rename(self, account_key_: str, name: str) -> None:
-        if not name.strip():
-            raise ValueError("name is empty")
+        """Set the friendly name; an empty name clears it. The label is never changed."""
         self._require(account_key_)
-        self.repo.update_account(account_key_, label=name.strip())
+        self.repo.update_account(account_key_, friendly_name=" ".join(name.split()) or None)
 
     def close(self, account_key_: str, on: date | None = None) -> None:
         """Remove from the current view from `on`. History is kept."""
@@ -154,13 +153,17 @@ class Accounts:
         )
 
     def find(self, text: str) -> str:
-        """An account key from a key prefix or a label fragment; exactly one must match."""
+        """An account key from a key prefix or a fragment of its label or friendly name; exactly
+        one must match."""
         rows = self.repo.list_accounts()
-        exact = [r for r in rows if r["account_key"] == text or r["label"] == text]
+        exact = [r for r in rows if text in (r["account_key"], r["label"], r["friendly_name"])]
+        low = text.lower()
         hits = exact or [
             r
             for r in rows
-            if r["account_key"].startswith(text) or text.lower() in r["label"].lower()
+            if r["account_key"].startswith(text)
+            or low in r["label"].lower()
+            or low in (r["friendly_name"] or "").lower()
         ]
         if len(hits) != 1:
             raise LookupError(f"{text!r} matches {len(hits)} accounts")
@@ -217,7 +220,9 @@ class Accounts:
             d = date.fromisoformat(r["statement_date"])
             dates.append(d)
             if today - d > timedelta(days=self.config.stale_account_days):
-                out.append(f"stale: {r['label']} last statement {d} ({(today - d).days} days ago)")
+                out.append(
+                    f"stale: {r['shown_name']} last statement {d} ({(today - d).days} days ago)"
+                )
         if dates and (max(dates) - min(dates)).days > self.config.mixed_dates_days:
             out.append(
                 f"mixed dates: statements span {min(dates)} to {max(dates)} "

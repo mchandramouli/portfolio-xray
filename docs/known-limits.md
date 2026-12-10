@@ -17,6 +17,9 @@ What is known to be wrong, missing or unverified in the app as it is. Planned fe
 - **Each table header has Streamlit's own column menu** at its right end. It cannot be turned off; hiding it leaves a dead click.
 - **Drilling by clicking the chart** is not offered; the chart is a picture.
 
+## What the page gets wrong
+- **A scroll made about half a second after OK on Classify lands in the wrong place.** After OK in the Classify modal the whole view is redrawn and is for a moment shorter than the window's scroll position; a wheel scroll that lands in that moment is clamped. Measured 2026-12-09 at 1280x500: a 150 px scroll up 0.6 s after OK ended at 232 where 426 was expected, 2 of 2; at 0.1, 0.3, 1.0 and 1.5 s after OK it was right. Nothing is lost or saved wrongly. Not measured at other window heights. Two fixes (3.41, 3.42 part h) did not close it.
+
 ## Samples and brokers
 - Fidelity: only the 401(k) layout has been seen. A brokerage-account export (tickers, `SPAXX**`, several accounts) has not. **To do:** the user will bring one; it is scrubbed outside the repo first, and only the scrubbed file is committed and tested. The report is the same one as for a 401(k), with the account number and name in its first two columns.
 - Wells Fargo Advisors: only the cash and ETF sections have been seen.
@@ -38,6 +41,8 @@ What is known to be wrong, missing or unverified in the app as it is. Planned fe
 - Power loss, or the Docker VM dying, during a run.
 - Streamlit versions between the floor (1.56) and the locked 1.67.0.
 - A person other than the author following the user guide from nothing with real statements.
+- **The dark theme** for the Classify modal and the Account settings rows (3.41, 3.42): never looked at.
+- **One browser test is unsteady:** `test_picking_a_type_saves_once_shows_saved_and_survives_a_reload` failed once in a full-suite run at its first check and passed 7 of 7 on its own. Cause not found; it reads the row once without waiting.
 
 ## Git
 - `main` was squashed to a new root and pushed on 2026-12-03. A local branch named `backup` holds the old history, which contains a contact email. **Never push `backup`.**

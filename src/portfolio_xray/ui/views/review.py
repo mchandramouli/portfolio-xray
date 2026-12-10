@@ -70,43 +70,112 @@ def accounts_without_type(client) -> int:
     return sum(1 for a in client.get("/review/accounts") if not a["account_type"])
 
 
+ROW = [3, 2, 2, 3, 2, 1, 2]  # Name, Holdings as of, Imported, friendly name, type, Saved, Close
+SAVED_CSS = (
+    "<style>@keyframes acct-fade{0%,65%{opacity:1;visibility:visible}"
+    "99%{opacity:0;visibility:visible}100%{opacity:0;visibility:hidden}}"
+    ".acct-saved{color:var(--st-green-color,#1a7f37);font-size:.9rem;opacity:1;"
+    "animation:acct-fade 3s linear forwards}</style>"
+)
+
+
+def _row_key(a: dict) -> str:
+    return a["account_key"][:12]
+
+
+def _save(client, key: str, path: str, body: dict, a_key: str, resync: bool) -> None:
+    """One save from a widget's `on_change`: one call to the engine, and what the row shows next.
+    A success leaves "Saved" for the next draw of this row only; a failure leaves the sentence
+    until the row's next save. After a failure the row's widgets are drawn again on new keys, so
+    they show the stored value."""
+    errs = st.session_state.setdefault("acct_err", {})
+    errs.pop(key, None)
+    try:
+        client.post(f"/accounts/{a_key}/{path}", body)
+    except EngineError as e:
+        errs[key] = f"Not saved: {e}"
+    except EngineUnreachable:
+        errs[key] = "Not saved: the engine is not answering."
+    else:
+        st.session_state["acct_saved"] = key
+        if not resync:
+            return
+    st.session_state[f"acct_n_{key}"] = st.session_state.get(f"acct_n_{key}", 0) + 1
+
+
+def _name_changed(client, a: dict) -> None:
+    key = _row_key(a)
+    n = st.session_state.get(f"acct_n_{key}", 0)
+    raw = st.session_state.get(f"acct_name_{key}_{n}") or ""
+    value = " ".join(raw.split())
+    if value == (st.session_state.get(f"acct_was_{key}") or ("",))[0]:
+        if raw != value:  # only spacing differs: show the stored value again, send nothing
+            st.session_state[f"acct_n_{key}"] = n + 1
+        return
+    _save(client, key, "name", {"name": value}, a["account_key"], resync=raw != value)
+
+
+def _type_changed(client, a: dict) -> None:
+    key = _row_key(a)
+    n = st.session_state.get(f"acct_n_{key}", 0)
+    value = st.session_state.get(f"acct_type_{key}_{n}")
+    if value is None or value == (st.session_state.get(f"acct_was_{key}") or ("", None))[1]:
+        st.session_state[f"acct_n_{key}"] = n + 1  # a type cannot be set back to none
+        return
+    _save(client, key, "type", {"account_type": value}, a["account_key"], resync=False)
+
+
 def account_settings(client) -> None:
+    """One row per open account: its fixed label, the two dates, a text box for a friendly name,
+    a dropdown for the type and Close account. Nothing has a Save button: the text box saves on
+    Enter or when it is left, the dropdown when a type is picked (`on_change`), each as one call
+    to the engine."""
+    st.session_state.pop("acct_close_out", None)  # an outcome left by an earlier session is stale
     accts = client.get("/review/accounts")
     if not accts:
         st.info("No accounts yet. Import a statement first.")
-    if accts:
-        st.subheader("Accounts")
-        st.caption(
-            "The type is used to filter the portfolio (taxable, IRA, Roth, 401k, HSA). "
-            "Until you set it, an account shows as Unknown type."
-        )
-        for a in accts:
-            key = a["account_key"][:12]
-            with st.form(f"acct_{key}"):
-                st.markdown(f"**{a['label']}** ({a['institution']})")
-                if a.get("statement_date"):
-                    st.caption(
-                        f"Holdings as of {a['statement_date']}. "
-                        f"Imported {fr.imported_on(a['imported_at'], browser_timezone())}."
-                    )
-                name = st.text_input("Name", value=a["label"], key=f"an_{key}")
-                types = ["(not set)", *ACCOUNT_TYPES]
-                idx = types.index(a["account_type"]) if a["account_type"] in types else 0
-                typ = st.selectbox("Type", types, index=idx, key=f"at_{key}")
-                if st.form_submit_button("Save account"):
-                    if name.strip() and name.strip() != a["label"]:
-                        _do(
-                            client,
-                            f"/accounts/{a['account_key']}/name",
-                            {"name": name},
-                            ok="Saved.",
-                        )
-                    if typ != "(not set)" and typ != a["account_type"]:
-                        _do(
-                            client, f"/accounts/{a['account_key']}/type",
-                            {"account_type": typ}, ok="Saved.",
-                        )  # fmt: skip
-            close_account(client, a)
+        return
+    st.subheader("Accounts")
+    st.caption(
+        "A friendly name is shown in place of the account's name everywhere. The type is used to "
+        "filter the portfolio (taxable, IRA, Roth, 401k, HSA). Until you set it, an account shows "
+        "as Unknown type."
+    )
+    st.html(SAVED_CSS)
+    head = st.columns(ROW, vertical_alignment="center")
+    for col, text in zip(head, ("Name", "Holdings as of", "Imported", "Friendly name", "Type"),
+                         strict=False):  # fmt: skip
+        col.markdown(f"**{text}**")
+    just_saved = st.session_state.pop("acct_saved", None)
+    tz = browser_timezone()
+    for a in accts:
+        key = _row_key(a)
+        n = st.session_state.get(f"acct_n_{key}", 0)
+        st.session_state[f"acct_was_{key}"] = (a["friendly_name"] or "", a["account_type"])
+        with st.container(key=f"acct_row_{key}"):
+            cols = st.columns(ROW, vertical_alignment="center")
+            cols[0].markdown(f"**{a['label']}**")
+            cols[1].markdown(a["statement_date"] or "–")
+            cols[2].markdown(fr.imported_on(a["imported_at"], tz) if a["imported_at"] else "–")
+            cols[3].text_input(
+                "Friendly name", value=a["friendly_name"] or "", key=f"acct_name_{key}_{n}",
+                label_visibility="collapsed", placeholder=a["label"],
+                on_change=_name_changed, args=(client, a),
+            )  # fmt: skip
+            types = list(ACCOUNT_TYPES)
+            cols[4].selectbox(
+                "Type", types, key=f"acct_type_{key}_{n}", label_visibility="collapsed",
+                index=types.index(a["account_type"]) if a["account_type"] in types else None,
+                placeholder="Not set", on_change=_type_changed, args=(client, a),
+            )  # fmt: skip
+            if just_saved == key:
+                cols[5].html("<span class='acct-saved'>Saved</span>")
+            if cols[6].button("Close account", key=f"acct_close_{key}"):
+                st.dialog(a["friendly_name"] or a["label"], dismissible=False)(close_dialog)(
+                    client, a
+                )  # fmt: skip
+            if err := st.session_state.get("acct_err", {}).get(key):
+                st.error(err)
 
 
 CLOSE_LINE = (
@@ -115,14 +184,37 @@ CLOSE_LINE = (
 )
 
 
-def close_account(client, a: dict) -> None:
-    """A tick to confirm, then the "Mark as closed" button: the engine's own close. There is no
-    reopen."""
-    key = a["account_key"][:12]
-    st.caption(CLOSE_LINE)
-    sure = st.checkbox(f"Yes, mark {a['label']} as closed", key=f"closed_ok_{key}")
-    if st.button("Mark as closed", key=f"closed_go_{key}", disabled=not sure):
-        _do(client, f"/accounts/{a['account_key']}/close", {}, ok=f"{a['label']} is closed.")
+def close_dialog(client, a: dict) -> None:
+    """The modal for Close account: the sentence, then OK and Cancel. OK is one call to the
+    engine; after a success the whole page is drawn again without the row, after a failure the
+    modal shows the engine's sentence with an OK that closes it. There is no reopen."""
+    slot = st.empty()  # the question, or the failure in its place: never both
+    out = st.session_state.get("acct_close_out")
+    if out is None:
+        with slot.container():
+            st.markdown(CLOSE_LINE)
+            ok, cancel = st.columns(2)
+            cancelled = cancel.button("Cancel", key="acct_close_cancel")
+            confirmed = ok.button("OK", key="acct_close_ok", type="primary")
+        if cancelled:
+            st.rerun()  # the modal goes; nothing was sent
+        if not confirmed:
+            return
+        try:
+            client.post(f"/accounts/{a['account_key']}/close", {})
+        except EngineError as e:
+            out = f"Not closed: {e}"
+        except EngineUnreachable:
+            out = "Not closed: the engine is not answering."
+        else:
+            st.session_state["review_msg"] = f"{a['friendly_name'] or a['label']} is closed."
+            st.rerun()
+        st.session_state["acct_close_out"] = out
+    with slot.container():
+        st.error(out)
+        if st.button("OK", key="acct_close_fail_ok", type="primary"):
+            st.session_state.pop("acct_close_out", None)
+            st.rerun()
 
 
 def held_statements(client) -> None:
