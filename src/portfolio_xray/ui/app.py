@@ -21,6 +21,39 @@ st.set_page_config(page_title="Portfolio X-Ray", layout="wide")
 RETRY_SECONDS = 3
 
 
+# Selection modes of the three clickable tables. A click on a column header is reported as a
+# column and no cell, and the browser's own sorting is off, so the page sorts (frames.sort_frame).
+# In cell-only mode a header click also reported the first row of the new order (3.36b).
+CLICK_MODES = ["single-cell", "single-column"]
+
+
+def table_sort(name: str, sig=None):
+    """The sort of table `name`, (shown header, ascending) or None. A sort stored under another
+    `sig` (Allocation's path) is out of date and reads as None."""
+    saved = st.session_state.get(f"sort_{name}")
+    return saved[1] if saved and saved[0] == sig else None
+
+
+def sortable_table(name, display, columns, sort, *, sig=None, key="", height="auto"):
+    """Draw `display` (already in sorted order, columns named as in `columns`) with an arrow on
+    the sorted header. A header click sets the sort for `name` and reruns on a fresh widget, so
+    the same header can be clicked again to reverse it. Returns the clicked row's position in
+    `display`, or None."""
+    n = st.session_state.get(f"sortn_{name}", 0)
+    shown = display.rename(columns=fr.header_labels(columns, sort))
+    event = st.dataframe(
+        shown, hide_index=True, on_select="rerun", selection_mode=CLICK_MODES,
+        key=f"{key}_{n}", width="stretch", height=height,
+    )  # fmt: skip
+    for col in event.selection.columns if event else []:
+        if header := fr.header_column(col, columns):
+            st.session_state[f"sort_{name}"] = (sig, fr.click_sort(sort, header, columns))
+            st.session_state[f"sortn_{name}"] = n + 1
+            st.rerun()
+    cells = event.selection.cells if event else []
+    return cells[0] if cells else None
+
+
 def main() -> None:
     os.umask(0o077)
     st.title("Portfolio X-Ray")
@@ -196,14 +229,19 @@ def drill(df) -> None:
         if len(kids) != len(plot):
             st.caption("Negative values (shorts, margin debt) are in the table, not the chart.")
     with right:
-        shown = fr.drill_table(kids, level, here)
-        event = st.dataframe(
-            shown, hide_index=True, on_select="rerun", selection_mode="single-cell",
-            key=f"tbl{st.session_state['nav']}", width="stretch",
+        cols = fr.drill_columns(level)
+        sig = st.session_state[
+            "nav"
+        ]  # every move (drill, breadcrumb, filter) starts at the default
+        sort = table_sort("alloc", sig)
+        ordered = fr.sort_frame(kids, cols, sort)
+        click = sortable_table(
+            "alloc", fr.drill_table(ordered, level, here), cols, sort, sig=sig,
+            key=f"tbl{st.session_state['nav']}",
         )  # fmt: skip
-        cells = event.selection.cells if event else []
-        if cells:  # a click on any cell of a row: the row's position in the data, sorted or not
-            st.session_state["path"] = fr.drill_down(df, path, str(kids.iloc[cells[0][0]][level]))
+        if click is not None:  # a click on a row: the row as shown, not as first listed
+            value = str(ordered.iloc[click[0]][level])
+            st.session_state["path"] = fr.drill_down(df, path, value)
             st.session_state["nav"] += 1
             st.rerun()
 
@@ -245,15 +283,15 @@ def sectors(df) -> None:
         config=fr.CHART_CONFIG,
         key="sector_chart",
     )
-    table = fr.sector_table(df)
-    event = st.dataframe(
-        table, hide_index=True, width="stretch", height="content", on_select="rerun",
-        selection_mode="single-cell", key=f"sector_table{st.session_state['nav']}",
+    sort = table_sort("sectors")
+    table = fr.sector_table(df, sort)
+    click = sortable_table(
+        "sectors", table, fr.SECTOR_COLUMNS, sort, key=f"sector_table{st.session_state['nav']}",
+        height="content",
     )  # fmt: skip
-    cells = event.selection.cells if event else []
-    if not cells:
+    if click is None:
         return
-    sector = str(table.iloc[cells[0][0]]["Sector"])
+    sector = str(table.iloc[click[0]]["Sector"])
     if sector == "Total":
         return
     top, count, not_shown = fr.sector_holdings(df, sector)
@@ -372,15 +410,15 @@ def classify(client: EngineClient) -> None:
     held = fr.held_frame(held)
     names = [fr.holding_label(r) for r in held.to_dict("records")]
     st.caption("Click a row to choose that holding below, or pick one from the list.")
-    event = st.dataframe(
-        held[["symbol", "cusip", "description", "value", "reason"]], hide_index=True,
-        on_select="rerun", selection_mode="single-cell", key=k["cl_table"], width="stretch",
+    sort = table_sort("classify")
+    ordered = fr.sort_frame(held, fr.CLASSIFY_COLUMNS, sort)  # keeps each row's own index
+    click = sortable_table(
+        "classify", ordered[["symbol", "cusip", "description", "value", "reason"]],
+        fr.CLASSIFY_COLUMNS, sort, key=k["cl_table"],
     )  # fmt: skip
-    cells = event.selection.cells if event else []
-    row = cells[0][0] if cells else None
-    if row is not None and st.session_state.get(k["cl_last"]) != cells[0]:
-        st.session_state[k["cl_pick"]] = row  # the table chose; the dropdown shows it
-    st.session_state[k["cl_last"]] = cells[0] if cells else None
+    if click is not None and st.session_state.get(k["cl_last"]) != click:
+        st.session_state[k["cl_pick"]] = int(ordered.index[click[0]])  # the row as shown
+    st.session_state[k["cl_last"]] = click
     if st.session_state.get(k["cl_pick"], 0) >= len(names):
         st.session_state[k["cl_pick"]] = 0
     pick = st.selectbox("Holding", range(len(names)), format_func=names.__getitem__,
