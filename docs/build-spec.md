@@ -1,6 +1,6 @@
 # Portfolio X-Ray — Build Spec
 
-How [design-v2.md](design-v2.md) is laid out in code. The design says what the system does; this says where it lives. If the two conflict, the design wins and the conflict is logged in [deviations.md](deviations.md).
+How [design.md](design.md) is laid out in code. The design says what the system does; this says where it lives. If the two conflict, say so and fix whichever is wrong.
 
 ## Tooling
 | Item | Choice |
@@ -21,17 +21,15 @@ portfolio-xray/
   Dockerfile  compose.yaml  start.sh   # one container running `portfolio start`
   config/                      # example files only; real ones live in data/config/
     config.example.yaml
-    sources.example.yaml
     overrides.example.yaml
     overrides.401k.example.yaml   # nine plan funds from the Fidelity sample
-    targets.example.yaml
   data/                        # a folder on the user's machine (mounted at /data); git-ignored
     portfolio.db
-    config/                    # config.yaml, sources.yaml, overrides.yaml, targets.yaml
+    config/                    # config.yaml, overrides.yaml, filters.yaml
     secrets/  reports/  backups/   # backups/ keeps the engine's last three database copies
   statements/                  # a second folder on the user's machine (mounted at /statements)
     inbox/  processed/  failed/
-  docs/
+  docs/                        # design, build-spec, user-guide, known-limits, planned
   src/portfolio_xray/
     models.py                  # Position, SecurityInfo, FundInfo, enums
     config.py                  # loads and validates the YAML files
@@ -47,11 +45,13 @@ portfolio-xray/
       base.py                  # HoldingsSource protocol
       registry.py              # @register_source, entry points, auto-detect
       file_base.py  csv_base.py  xls_base.py
+      parse.py                 # shared money, date and symbol parsing
       generic.py  fidelity.py  wealthscape.py  wealthfront.py  wellsfargo.py
-      mcp.py                   # McpSource, McpAdapter            (later phase)
     accounts.py                # identity, hashing, naming, close, duplicates
     snapshots.py               # statement semantics, building -> visible, drop guard
     http.py                    # one client: per-host headers and rate limits, record/replay
+    freshness.py               # lookup age: what is asked for again, and what a failed refresh keeps
+    saved_filters.py           # named filters in filters.yaml
     providers/                 # SecurityDataProvider; yfinance; the cache
     sec/                       # ticker -> series; N-PORT fetch and parse
     figi.py                    # OpenFIGI client
@@ -81,7 +81,7 @@ portfolio-xray/
     ui/                        # the web app: no database, no data path
       app.py
       frames.py                # data-frame shaping; no SQL
-      views/                   # processing, review, setup
+      views/                   # processing (the Import view), review, setup
   tests/
     fixtures/
       brokers/<broker>/        # sample exports with fake values
@@ -90,14 +90,12 @@ portfolio-xray/
 ```
 
 ## Dependency rules
-- `sources/` depends only on `models.py`. A plugin never touches the database, the salt or the network (except `mcp.py`). It returns `Statement`s; `accounts.py` derives the account key.
-- Only `http.py`, `providers/`, `sec/`, `figi.py` and `sources/mcp.py` reach the network.
+- `sources/` depends only on `models.py`. A plugin never touches the database, the salt or the network. It returns `Statement`s; `accounts.py` derives the account key.
+- Only `http.py`, `providers/`, `sec/` and `figi.py` reach the network.
 - `classify/` and `lookthrough.py` read cached data through `db/repo.py`; they do not fetch.
 - All write SQL is in `db/repo.py`; all read SQL for the page is in `engine/queries.py`. The migration runner (`db/migrate.py`) is the one exception.
-- Only the engine opens the database. `ui/` and a client of the API never do.
 
-### Engine and web app (Phase 3c)
-These replace the two UI rules above.
+### Engine and web app
 - Only `engine/` and `cli.py` build a context or open the database. `engine/server.py` binds the port first, then opens it.
 - `ui/` imports `engine/client.py`, `models.py` and its own modules, and nothing else from the package: no `db`, `sqlite3`, `sync`, `importer`, `classifying`, `actions`, `secrets`, `config` or `paths`. A test checks the imports.
 - All SQL is in `db/repo.py` and `engine/queries.py`.
@@ -107,21 +105,18 @@ These replace the two UI rules above.
 ## Network rules
 | Host | Headers | Limit |
 |---|---|---|
-| `sec.gov`, `data.sec.gov` | User-Agent from `sec_user_agent` in config. No request is made if it is unset | 10 requests a second at most; the spike used about 7 |
+| `sec.gov`, `data.sec.gov` | User-Agent from `sec_user_agent` in config. No request is made if it is unset | 10 requests a second at most |
 | `api.openfigi.com` | Generic client name. Optional API key from the secrets store or `OPENFIGI_API_KEY` | Without a key: 10 jobs per request, 25 requests a minute. With a key: 100 jobs per request, 250 requests a minute. Source: openfigi.com/api/documentation, checked 2026-11-30 |
 | Data provider (Yahoo) | The library's own | About 0.34 s per ticker, sequential |
 
 - **Age and failure.** One limit, `lookup_max_age_days` (config, default 90), decides when a stored lookup (fund filing, fund ticker list, security or fund details) is asked for again. A refresh that fails for any reason (no network, an error status, a timeout, a bad answer) leaves the stored data in use and unstamped, so the next run asks again. A host is given up on for the rest of the run after **three failures in a row** (transport error, timeout, 429, 5xx, a provider error); any success resets the count. An offline refusal (`NotRecorded`) or a missing SEC contact takes it out at once. A 404 or a bad answer about one item never counts, and one ticker's error affects that ticker only. A lookup that fails with nothing stored is `missing` (not a failed refresh): the position is fund level or Unclassified, the sync's refresh step asks for it again and reclassifies when it is answered, and the report counts it. A feed answer with no usable filing never replaces a stored filing. When SEC answers the feed and there is no filing and nothing stored that would do, the series is written to `fund_no_filing` with the time; while that mark is younger than `lookup_max_age_days` `NPortStore.ensure` raises "no filing" without a request and the refresh step does not ask (held funds, funds inside funds, saves and rebuilds alike), and the skip is not counted as missing. An older mark is asked again: no filing restamps it, a filing is stored and the mark deleted (storing a filing for a series by any route deletes it). A failed request (refused, a status, a timeout, a bad answer) never stamps. A child fund that cannot be looked up for any reason stays a fund and its parent is still looked through. Each save from the page (`classify`, `rebuild`, `import`) starts with a fresh `Freshness`. The run report carries `refresh_failures` (`failed`, `funds`, `stocks`, `missing`, `hosts`, `oldest_used`, `line`) and `requests` (below); `GET /warnings` repeats `line`, which counts funds, not stocks, and holds no amount. Identifier answers from OpenFIGI do not age: a stored identifier does not change.
-- **The web app makes no outside call.** It starts with `--browser.serverAddress 127.0.0.1`, so Streamlit does not ask `checkip.amazonaws.com` for the machine's public address (at start-up for an "External URL" line, or when checking a browser's origin). Usage statistics are off. Only `http.py`, `providers/`, `sec/`, `figi.py` and `sources/mcp.py` reach the network, and all of them run in the engine.
+- **The web app makes no outside call.** It starts with `--browser.serverAddress 127.0.0.1`, so Streamlit does not ask `checkip.amazonaws.com` for the machine's public address (at start-up for an "External URL" line, or when checking a browser's origin). Usage statistics are off. Only `http.py`, `providers/`, `sec/` and `figi.py` reach the network, and all of them run in the engine.
 - **Funds kept whole are not asked for.** The refresh step skips the SEC lookup for a ticker whose every held position `Classifier.keeps_whole` says is never looked through (alternatives, cash and money-market funds, a manual override with rows). `skips_lookthrough` in `classify/precedence.py` is the one rule. A fund with no stored profile is asked as before. Filings already stored for it stay.
 - **Request counts.** The run report carries `requests`: for `sec.gov`, `api.openfigi.com` and `data_provider`, `{sent, failed: {total, 429, 5xx, timeout, other}}` for that run, counts only (no URL, ticker or amount). `sent` is requests actually sent (a request refused before sending, such as no SEC contact, is not counted); a data-provider 5xx is counted as `other` because the library hides the status.
 - Headers are set per host inside `http.py`. No caller passes a User-Agent.
 - The SEC contact is never a literal in code, a fixture, a log line or a commit.
 - Recorded fixtures are stored without request headers.
 - OpenFIGI results are recorded per request, and misses are stored as well as hits.
-
-## Spike code
-`spike/` and `tests/test_spike_*.py` are throwaway. They are deleted in task 1.15, when the real UI replaces the prototype. Until then the spike tests need the `spike` dependency group. The recorded fixtures in `tests/fixtures/{nport,figi,yfinance}/` are kept.
 
 ## Storage conventions
 - **Money:** integer cents (`*_cents`). `Decimal` in Python, never `float`.
@@ -131,8 +126,9 @@ These replace the two UI rules above.
 - **Account salt:** generated on first run. It is kept in the OS keychain when one exists, and otherwise in `data/secrets/salt`, readable only by the owner (a container has no keychain). If it is lost, files no longer match existing accounts and must be re-linked by hand.
 
 ## Schema
+The schema is one file, `db/migrations/0001_init.sql`; that file is the truth and this is a copy for reading.
 
-Phase 1 tables:
+Accounts, statements and exposures:
 ```sql
 CREATE TABLE accounts (
   account_key        TEXT PRIMARY KEY,        -- hash(institution, account number or user-given name)
@@ -238,45 +234,22 @@ CREATE TABLE review_items (
   resolved_at TEXT
 );
 
+CREATE TABLE file_account_names (            -- the name a user gave a file with no account number
+  file_hash   TEXT PRIMARY KEY,
+  name        TEXT NOT NULL,
+  created_at  TEXT NOT NULL
+);
+
 CREATE TABLE sync_runs (
-  run_id       INTEGER PRIMARY KEY,
-  started_at   TEXT NOT NULL,
-  finished_at  TEXT,
-  status       TEXT NOT NULL DEFAULT 'running',  -- running | done | failed | interrupted
-  pid          INTEGER,
-  heartbeat_at TEXT,
-  stage        TEXT,                             -- the slow step now running: identifiers only
-  stage_done   INTEGER,
-  stage_total  INTEGER,
-  eta_seconds  INTEGER,
-  report       TEXT                              -- JSON run report
-);
-
-CREATE TABLE sync_files (                        -- one row per file in a run; never an amount
-  run_id      INTEGER NOT NULL REFERENCES sync_runs(run_id) ON DELETE CASCADE,
-  position    INTEGER NOT NULL,                  -- order in the run
-  file_hash   TEXT NOT NULL,
-  name        TEXT NOT NULL,                     -- long digit runs masked
-  size_bytes  INTEGER,
-  source_id   TEXT,
-  status      TEXT NOT NULL,                     -- waiting | working | done | held | failed
-  step        TEXT,                              -- reading | looking up funds | classifying | NULL
-  done        INTEGER NOT NULL DEFAULT 0,
-  total       INTEGER NOT NULL DEFAULT 0,
-  detail      TEXT,                              -- why held or failed, in words; never an amount
-  updated_at  TEXT NOT NULL,
-  PRIMARY KEY (run_id, position)
-);
-
-CREATE TABLE sync_activity (                     -- last 200 lines per run: tickers, ids, counts
-  activity_id INTEGER PRIMARY KEY,
-  run_id      INTEGER NOT NULL REFERENCES sync_runs(run_id) ON DELETE CASCADE,
-  at          TEXT NOT NULL,
-  text        TEXT NOT NULL
+  run_id      INTEGER PRIMARY KEY,
+  started_at  TEXT NOT NULL,
+  finished_at TEXT,
+  status      TEXT NOT NULL DEFAULT 'running',   -- running | done | failed | interrupted
+  report      TEXT                               -- JSON run report
 );
 ```
 
-Phase 2 tables:
+Lookups (the tables the bundle seeds, except `fund_no_filing`):
 ```sql
 CREATE TABLE funds (
   fund_ticker TEXT PRIMARY KEY,
@@ -333,14 +306,13 @@ CREATE TABLE reference_sets (                 -- rebuilt when a reference ETF fi
 - **Invariant:** for every position with a market value, `SUM(exposures.value_cents) = positions.market_value_cents`. Checked after every build; a mismatch fails that position.
 
 - **Snapshot being built:** `write_snapshot` inserts the snapshot as `building`. After `build_snapshot` reconciles, one transaction removes any snapshot it replaces (same account and date) and sets the final status: `active`, `incomplete` or `held`. Every query, view, the drop guard's "previous snapshot" and `portfolio rebuild` ignore `building`. Stale-run recovery deletes every `building` snapshot.
-- **Progress while importing:** during a sync the importer commits after each position so progress can be written. This is safe only because the snapshot is `building`.
+- **Commits while importing:** during a run the importer commits after each position. This is safe only because the snapshot is `building`.
 - **Helper view:** `v_current_snapshots` gives the current snapshot per open account; `v_current_exposures` is built on it.
 - **Review items follow their snapshot:** replacing or discarding a snapshot closes its open review items.
 - **Schema changes before beta:** edit `0001_init.sql` in place. There is one schema file and no upgrade path: after a schema change the database is deleted and the statements are re-imported. Upgrade migrations start at beta, when other people have databases worth keeping. The runner already applies numbered files in order, so nothing needs building until then.
-- **Phase 2 tables** are added to `0001_init.sql` when Phase 2 starts.
 
 ### Review item kinds
-`failed_file`, `unnamed_account`, `unknown_account_type`, `duplicate_account`, `drop_guard`, `row_no_value`, `non_ordinary_row`, `non_usd`, `unclassified`, `agent_proposal`
+`failed_file`, `unnamed_account`, `unknown_account_type`, `duplicate_account`, `drop_guard`, `row_no_value`, `non_ordinary_row`, `non_usd`, `unclassified`, `agent_proposal` (not produced yet; see planned.md)
 
 ## Exposure rows by method
 | Method | Rows produced for one position |
@@ -350,7 +322,7 @@ CREATE TABLE reference_sets (                 -- rebuilt when a reference ETF fi
 | `lookthrough` | One row per resolved underlying stock; one row per bond group (bond type × maturity bucket × region) with no underlying security; plus one "Other (N names)" row and one "Other/Derivatives" row per fund where they apply. `data_as_of` is the date of the filing each row came from |
 | `fund_level` | No underlying security. The fund's value is split by `asset_classes`; the equity slice is split again by `sector_weightings`. Region, cap, style and bond type come from the category lookup table |
 | `reference` | One row for a directly held stock placed by the reference sets (region, cap, style). `market_type` is "US" on US rows |
-| `heuristic` | One row. Stocks the sets do not place, plus cash, alternatives and private equity from text. Phase 1 rule: direct stocks get cap from fixed breakpoints (large > $10B, mid $2–10B, small < $2B) and style "Blend", until reference sets arrive in Phase 2 |
+| `heuristic` | One row. Stocks the sets do not place, plus cash, alternatives and private equity from text. A stock the sets do not place gets its size from market-cap breakpoints taken from the sets, and style "Blend" |
 | `unclassified` | One row at full value, asset class "Unclassified" |
 
 Fund-level rows assume a fund's sector mix is the same across its asset-class slices. Look-through removes that assumption.
@@ -449,7 +421,7 @@ Columns used in the ETFs section: Description, Symbol, Last Price ($), Market Va
 ### Symbol normalization
 Brokers and data providers write some symbols differently (`BRKB` at Wealthscape, `BRK.B` at Wealthfront, `BRK/B` at OpenFIGI, `BRK-B` at Yahoo). The same security held at two brokers must resolve to one `security_id`. `Position.symbol` keeps the broker's form. Each provider maps it to its own form through one function, backed by a small alias table that the user can extend in `overrides.yaml`.
 
-## Engine API (Phase 3c)
+## Engine API
 Local HTTP, JSON. Default address `127.0.0.1:8502`; `PORTFOLIO_ENGINE_URL` tells a client where it is.
 
 | Rule | Detail |
@@ -469,7 +441,7 @@ Local HTTP, JSON. Default address `127.0.0.1:8502`; `PORTFOLIO_ENGINE_URL` tells
 | Writes | SEC contact, OpenFIGI key (save, clear), account name and type, name a waiting file, confirm or discard a held statement, dismiss an item, save a classification |
 | Maintenance | `POST /backup`, `POST /rebuild`, `POST /purge` |
 
-### Paths (task 3.17: reads)
+### Reads
 | Path | Returns |
 |---|---|
 | `GET /health` | `{ok, ready}` |
@@ -491,7 +463,7 @@ Local HTTP, JSON. Default address `127.0.0.1:8502`; `PORTFOLIO_ENGINE_URL` tells
 | `GET /sync` | The running or latest run: `{run_id, status, started_at, files[], stage, activity[], reason, summary}` |
 | `POST /sync` | Starts a run, or returns the running one: `{run_id, started}` |
 
-### Paths (task 3.18: writes)
+### Writes
 Bodies are JSON; unknown fields are refused (422). Errors are `{error: "a plain sentence"}`.
 
 | Path | Body | Does |
@@ -522,13 +494,11 @@ Bodies are JSON; unknown fields are refused (422). Errors are `{error: "a plain 
 
 A write waits its turn behind the in-process write lock: during a run it waits for the file being imported to commit, then succeeds.
 
-Reads use a read-only connection and never wait for a writer. They return committed rows only, so a snapshot still `building` is never in them. The data-frame shaping the page does (drill, top names, overlap, method shares) is done in the web app from `/exposures`, in `ui/frames.py` (task 3.20).
+Reads use a read-only connection and never wait for a writer. They return committed rows only, so a snapshot still `building` is never in them. The data-frame shaping the page does (drill, top names, overlap, method shares) is done in the web app from `/exposures`, in `ui/frames.py`.
 
-Schema changes in 3c, edited in place: `sync_files` and `sync_activity` are removed; `sync_runs` keeps `run_id`, `started_at`, `finished_at`, `status` and `report` and loses `pid`, `heartbeat_at`, `stage`, `stage_done`, `stage_total` and `eta_seconds`. The journal stays WAL.
+Environment: `PORTFOLIO_ENGINE_URL`, `PORTFOLIO_ENGINE_PORT`, `PORTFOLIO_INBOX_LABEL` (the inbox path to show the user; the container sets it to the host folder).
 
-Environment: `PORTFOLIO_ENGINE_URL`, `PORTFOLIO_ENGINE_PORT`, `PORTFOLIO_INBOX_LABEL` (the inbox path to show the user; the container sets it to the host folder). `PORTFOLIO_SYNC_COMMAND` is removed.
-
-CLI through the engine (task 3.19): `import`, `sync`, `backup`, `rebuild`, `accounts`, `review` and `classify` call the engine at `$PORTFOLIO_ENGINE_URL` (default `127.0.0.1:8502`). With none running, a command starts one in its own process, taking the port first, and stops it when the command ends. Two commands at once: the one that takes the port is the engine, the other becomes its client (a `sync` that finds a run going waits for it and prints its report).
+CLI through the engine: `import`, `sync`, `backup`, `rebuild`, `accounts`, `review` and `classify` call the engine at `$PORTFOLIO_ENGINE_URL` (default `127.0.0.1:8502`). With none running, a command starts one in its own process, taking the port first, and stops it when the command ends. Two commands at once: the one that takes the port is the engine, the other becomes its client (a `sync` that finds a run going waits for it and prints its report).
 
 CLI: `portfolio engine` starts the engine; `portfolio ui` starts the web app; `portfolio start` starts both and is what the container runs: it starts the engine, waits for `/health`, starts the web app, passes a stop signal to the engine and waits for it to finish, and exits if either process ends. Commands that need the data call a running engine, or act as the engine for the length of the command.
 
@@ -536,10 +506,8 @@ CLI: `portfolio engine` starts the engine; `portfolio ui` starts the web app; `p
 | File | Content |
 |---|---|
 | `config.yaml` | `keep_processed`, `stale_account_days`, `lookup_max_age_days` (default 90: age after which a stored lookup is checked again), `mixed_dates_days`, `drop_guard_pct`, `cd_short_as_cash`, `stable_value_as`, `sec_user_agent` (contact for SEC requests; no default), `llm_enabled`. The optional OpenFIGI key is in the secrets store (or `OPENFIGI_API_KEY`), not here. Clearing it removes it from the keychain and the file |
-| `sources.yaml` | MCP and API sources, tool allowlists, mappings |
 | `overrides.yaml` | Manual classifications and symbol aliases. Format below. Written by the classify screen as well as by hand |
 | `filters.yaml` | Named filters for the Portfolio sidebar: a name, account keys, account types and institutions. No label, number, amount or contact. Written by the sidebar; kept by a purge |
-| `targets.yaml` | Target allocation weights |
 
 ### `overrides.yaml` format
 ```yaml
@@ -568,26 +536,26 @@ These are for tests only, and unset in normal use: `PORTFOLIO_PROVIDER_FIXTURE` 
 | Path | Content |
 |---|---|
 | `portfolio.db` | The database |
-| `config/` | `config.yaml`, `overrides.yaml`, `filters.yaml`, later `sources.yaml` and `targets.yaml` |
+| `config/` | `config.yaml`, `overrides.yaml`, `filters.yaml` |
 | `secrets/` | Salt and API keys when no OS keychain exists; owner-only |
-| `inbox/`, `processed/`, `failed/` | Statement files (Phase 3). `PORTFOLIO_INBOX_DIR` can point the inbox at a separate folder |
+| `inbox/`, `processed/`, `failed/` | Statement files. `PORTFOLIO_INBOX_DIR` can point the inbox at a separate folder |
 | `reports/`, `backups/` | Run reports and database copies |
 
 In the container the data folder and the statements folder are two host folders mounted at `/data` and `/statements`. Nothing else in the container holds state. The data folder is 0700 and its files 0600, set by the engine when it creates them. A full backup is a copy of the data folder while the app is stopped; the engine's own copies in `backups/` are database files only and do not hold the key in `secrets/`.
 
 ## CLI
-| Command | Phase | Purpose |
-|---|---|---|
-| `portfolio import <files…> [--as-of DATE]` | 1 | Parse files, write snapshots, build exposures |
-| `portfolio accounts list \| name \| set-type \| close` | 1 | Manage accounts |
-| `portfolio review list \| resolve \| dismiss` | 1 | Work the review queue |
-| `portfolio ui` | 1 | Start the Streamlit app |
-| `portfolio classify list \| set \| saved \| remove` | 1b | List Unclassified holdings; save an override; list the saved ones with their held value; remove one and reclassify |
-| `portfolio rebuild` | 2 | Recompute exposures for stored snapshots |
-| `portfolio sync` | 3 | Inbox scan + import + refresh + run report, writing progress as it runs |
-| `portfolio bundle export` | 3 | Write the lookup cache tables to one compressed file |
-| `portfolio sources test <id>` | 3 | Preview a source |
-| `portfolio backup` | 3 | Dated copy of the database |
-| `portfolio purge [--overrides] [--yes]` | 3 | Delete everything about your holdings (type `PURGE` to confirm, or `--yes`); through the engine; refused during a run |
+| Command | Purpose |
+|---|---|
+| `portfolio import <files…> [--as-of DATE]` | Parse files, write snapshots, build exposures |
+| `portfolio accounts list \| name \| set-type \| close` | Manage accounts |
+| `portfolio review list \| resolve \| dismiss` | Work the review queue |
+| `portfolio ui` | Start the Streamlit app |
+| `portfolio classify list \| set \| saved \| remove` | List Unclassified holdings; save an override; list the saved ones with their held value; remove one and reclassify |
+| `portfolio rebuild` | Recompute exposures for stored snapshots |
+| `portfolio sync` | Inbox scan + import + refresh + run report, writing progress as it runs |
+| `portfolio bundle export` | Write the lookup cache tables to one compressed file |
+| `portfolio backup` | Dated copy of the database |
+| `portfolio purge [--overrides] [--yes]` | Delete everything about your holdings (type `PURGE` to confirm, or `--yes`); through the engine; refused during a run |
+| `portfolio engine`, `portfolio start` | Run the engine alone; run the engine and the web app together (what the container runs) |
 
 `sync` wraps the same import function as `portfolio import`; there is one import path.
