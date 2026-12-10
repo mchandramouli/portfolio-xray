@@ -98,7 +98,18 @@ def active_run(repo: Repo, paths: DataPaths):
 
 
 # --- starting ------------------------------------------------------------------------------
+COMMAND_ENV = "PORTFOLIO_SYNC_COMMAND"  # tests only: a JSON list, with {data_dir} and {run_id}
+
+
 def child_command(paths: DataPaths, run_id: int) -> list[str]:
+    override = os.environ.get(COMMAND_ENV)
+    if override:
+        import json
+
+        return [
+            a.replace("{data_dir}", str(paths.root)).replace("{run_id}", str(run_id))
+            for a in json.loads(override)
+        ]
     return [
         sys.executable, "-m", "portfolio_xray.cli", "sync",
         "--data-dir", str(paths.root), "--run-id", str(run_id),
@@ -124,8 +135,43 @@ def start_processing(
             repo.abort_run(run_id, "failed")
             raise
         repo.set_run_pid(run_id, proc.pid)
-        threading.Thread(target=proc.wait, daemon=True, name=f"reap-{run_id}").start()
+        threading.Thread(
+            target=_reap, args=(proc, paths, run_id), daemon=True, name=f"reap-{run_id}"
+        ).start()
         return StartResult(run_id, True)
+    finally:
+        repo.close()
+
+
+def plain_reason(returncode: int, log_text: str) -> str:
+    """One plain sentence for a child that ended badly. Never the log itself."""
+    low = log_text.lower()
+    if returncode == 4 or "already running" in low:
+        return "Another sync was already running."
+    if "config error" in low:
+        return "The settings file could not be read. Check config/config.yaml in the data folder."
+    if returncode < 0:
+        return "The sync was stopped before it finished."
+    return f"The sync stopped before it could start (exit code {returncode})."
+
+
+def _reap(proc, paths: DataPaths, run_id: int) -> None:
+    """When the child ends with an error while its run still says 'running', record the run as
+    failed with a plain reason, so the page can say so at once."""
+    rc = proc.wait()
+    if rc <= 0:  # success, or killed by a signal: recovery handles a kill, never this thread
+        return
+    try:
+        log = (paths.reports / f"sync-run-{run_id}.log").read_text(errors="replace")
+    except OSError:
+        log = ""
+    repo = Repo.open(paths.db)
+    try:
+        row = repo.get_sync_run(run_id)
+        if row is not None and row["status"] == "running":
+            repo.abort_run(run_id, "failed", reason=plain_reason(rc, log))
+    except Exception:  # the next start's recovery will clear it
+        pass
     finally:
         repo.close()
 
