@@ -22,17 +22,19 @@ The page is available on your computer only. Nothing on your network can reach i
 
 To stop it: `docker compose stop`. To start it again: `./start.sh`. To use another port: `PORTFOLIO_PORT=8600 ./start.sh`.
 
+If the app is in the middle of processing when it stops, nothing is lost or half-read: see "If something goes wrong".
+
 ## The two folders
-| What | Where | Holds |
+Both are ordinary folders on your computer. `./start.sh` creates them next to the project if they do not exist, or you can name them: `./start.sh ~/Documents/statements ~/Documents/portfolio-data`.
+
+| What | Default | Holds |
 |---|---|---|
-| **Statements** | `./statements` (or the folder you name: `./start.sh ~/Documents/statements`) | `inbox/` for new files, `processed/` for files already read, `failed/` for files the app could not read |
-| **Data** | A Docker volume called `portfolio-xray_portfolio-data` | Your database, settings, a key that protects account numbers, run reports, backups |
+| **Statements** | `./statements` | `inbox/` for new files, `processed/` for files already read, `failed/` for files the app could not read |
+| **Data** | `./data` | Your database, settings, a key that protects account numbers, run reports, and the app's own copies of the database in `backups/` |
 
 Put new statements in `statements/inbox`. The app moves each file out of the inbox when it has read it. Files the app writes there belong to you, not to root.
 
-You do not need to open the data folder. It is owner-only and the app manages it.
-
-*Why a volume and not a folder?* On Docker Desktop for Mac a folder shared from your Mac does not support the file locking the database needs. The app checks for this and shows a warning if it finds it. On Linux you can keep the data in a folder of your own: `./start.sh --data-folder ~/portfolio-data`.
+The data folder is private to you (only your user can open it) and holds your financial data: treat it like a statement. Do not edit its files while the app is running; use the page.
 
 ## First run
 Open the page. At the top you will see **One thing to set up: a contact for the SEC**.
@@ -57,7 +59,12 @@ When it finishes, the page refreshes and a summary shows what changed: each acco
 Nothing is ever processed until you press the button.
 
 ### Why the first run is slower
-The app comes with the lookups for the most common funds and stocks already built in, so a typical first run is quick. Anything not in that set (a fund or stock it has not met) is looked up once, then remembered. The first time you hold something unusual, that step takes longer, and the box says so. Later runs only look up what is new.
+The app comes with lookups for **a fixed set of funds and stocks it has already met**: the funds in the sample portfolios it was built on, and the index funds it uses to judge size and style. That is about 70 funds, including VOO, VTI, VXUS, IVV, VB, VWO, VTEB, SGOV and GBIL, and some six thousand stocks. It is **not** a list of every common fund: BND, AGG, QQQ, SPY and SCHD, for example, are not in it.
+
+- A fund or stock that is in that set is not looked up again.
+- Anything else is looked up once, over the internet, then remembered. A portfolio full of funds the app has not met takes longer the first time (a large fund can take several minutes), and the box on the page says which step it is on.
+- Later runs only look up what is new.
+- The built-in lookups carry the date they were collected, and the app treats entries older than 30 days as due for a fresh look-up. A copy of the app that has sat for more than a month will therefore look things up again on its first run, and will need the internet to do it.
 
 ## Your accounts
 Under **Accounts and review** you can:
@@ -89,33 +96,35 @@ OpenFIGI is a free service that turns securities identifiers into a common form.
 - **What it shares:** OpenFIGI sees which securities you look up (tickers and identifiers), never amounts, and with a key it can tie those lookups to your OpenFIGI account.
 
 ## Backing up your data
-Your database holds everything, and once a processed file is deleted the database is the only record. It also holds the key that protects your account numbers: **without it, new files stop matching your existing accounts.** Back up the whole data folder, not just the database.
+Your database holds everything, and once a processed file is deleted it is the only record. The data folder also holds the key that protects your account numbers: **without it, new files stop matching your existing accounts.** So back up the whole data folder, not just the database.
 
-**A copy of the whole data volume** (the app should be stopped: `docker compose stop`):
+**A full backup.** Stop the app, copy the folder, start the app again:
 ```
-docker run --rm -v portfolio-xray_portfolio-data:/data:ro -v "$PWD":/backup \
-  --user "$(id -u):$(id -g)" --entrypoint tar portfolio-xray:latest \
-  czf /backup/portfolio-data.tgz -C /data .
+docker compose stop
+cp -Rp data ~/Backups/portfolio-data-2026-12-01
+./start.sh
 ```
-Keep `portfolio-data.tgz` somewhere safe. It holds your financial data, so treat it as you would a statement.
+Keep the copy somewhere safe. It holds your financial data, so treat it as you would a statement. (If the app is running while you copy, the copy may be unusable.)
 
-**A dated copy of the database alone**, while running: `docker exec portfolio-xray portfolio backup`. It is written to the data folder's `backups/`. This does not include the key, so use the full copy above for a real backup.
+**To restore.** Stop the app, put the copy back as the data folder, start it:
+```
+docker compose stop
+mv data data.old
+cp -Rp ~/Backups/portfolio-data-2026-12-01 data
+chmod 700 data
+./start.sh
+```
+Your portfolio, your settings and your account matching come back as they were. (If you named other folders in `./start.sh`, use those.)
 
-**To restore** into an empty volume:
-```
-docker volume create portfolio-xray_portfolio-data
-docker run --rm -v portfolio-xray_portfolio-data:/data -v "$PWD":/backup:ro --user 0:0 \
-  --entrypoint sh portfolio-xray:latest \
-  -c "tar xzf /backup/portfolio-data.tgz -C /data && chown -R $(id -u):$(id -g) /data && chmod 700 /data"
-```
-then `./start.sh`.
+**The app's own copies.** After every finished run the app writes a copy of the database into `data/backups/` and keeps the last three. These are database files only: they do not include the key above, so they are for a damaged database, not for a lost folder. To use one, stop the app, replace `data/portfolio.db` with it (and delete `portfolio.db-wal` and `portfolio.db-shm` if they are there), and start the app.
 
 ## If something goes wrong
-- **The app or computer stopped in the middle of a run.** Start it again. The files that were not finished are listed as waiting, nothing half-read is shown, and your portfolio is as it was before the run. Press Start Processing to continue; what was already looked up is kept.
+- **The app or computer stopped in the middle of a run** (a crash, a power cut, `docker kill`). Start it again. The file being read is listed as waiting, nothing half-read is shown, and your portfolio is exactly as it was before the run. Press Start Processing to continue; what was already looked up is kept.
+- **The page says "The engine is not answering".** The part of the app that holds your data is starting or restarting. The page tries again by itself every few seconds. If it does not come back, run `docker compose logs`.
 - **A file is in `failed/`.** The app could not read it: the layout is not one it knows, or the file is damaged. The page lists it with a reason. Brokerages are added one at a time.
 - **A statement is held.** See "Your accounts" above.
 - **Something is Unclassified.** See "Classifying a holding".
-- **You want to start over.** `docker compose down -v` removes the app and **deletes the data volume**. Take a backup first.
+- **You want to start over.** Stop the app and delete the `data` folder. That deletes your database and your account-matching key. Take a backup first. Your statements in `statements/processed` are still there to import again.
 
 ## What leaves your computer
 | What | Where it goes | What it contains |
