@@ -54,6 +54,7 @@ class Classifier:
             LeafClassifier(repo, reference, provider.security) if repo is not None else None
         )
         self.reference_builder = None  # set by cli.wire_lookthrough
+        self._reference_checked = False
         self.progress = None  # callable(stage, done, total) for slow steps, set by the caller
         self.lookthrough_notes: list[str] = []  # warnings from the last look-through
         self.flagged: set[str] = set()  # tickers whose Other/Derivatives share is over 10%
@@ -111,11 +112,27 @@ class Classifier:
             alt_type=alt, note=f"alternatives from {why}",
         )  # fmt: skip
 
+    def ensure_reference(self) -> None:
+        """Build the reference sets once, the first time a stock or fund needs them. Slow on a
+        cold start (about 17 minutes without an OpenFIGI key), so it reports progress."""
+        if self._reference_checked or self.reference is None:
+            return
+        self._reference_checked = True
+        if self.reference.has_sets or self.reference_builder is None:
+            return
+        cb = (lambda t, i, n: self.progress(f"reference set {t}", i, n)) if self.progress else None
+        try:
+            self.reference_builder(cb)
+        except Exception as e:  # no sets means the Phase 1 heuristics; never a failed import
+            self.lookthrough_notes.append(f"reference sets not built ({type(e).__name__})")
+        self.reference.reset()
+
     def _direct_stock(self, sec, description: str, sid: str):
         """A directly held stock. With reference sets: region from US membership, cap and style
         from the sets, breakpoints from the sets. Without them: the Phase 1 heuristic."""
         from dataclasses import replace
 
+        self.ensure_reference()
         part = equity.stock_part(sec, description, sid)
         # the same company held directly and through a fund must share one ID (top names)
         figi_id = self._figi_id_of(sec.ticker) if self.figi is not None else None
@@ -170,6 +187,7 @@ class Classifier:
         """Rows from the fund's N-PORT filing; None when there is no usable filing."""
         if self.lookthrough is None or self.leaf_classifier is None:
             return None
+        self.ensure_reference()
         try:
             res = self.lookthrough.expand_ticker(ticker, as_of)
         except Exception as e:  # a bad filing never loses the holding: fall back to fund level

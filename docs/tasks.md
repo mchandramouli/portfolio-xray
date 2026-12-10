@@ -90,7 +90,7 @@ Purpose: funds resolve to their underlying stocks and bond groups. Starts after 
 | [x] 2.10 | `exposure.py`: look-through rows, long tail, reconciliation with negative "Other" values; `portfolio rebuild` | Every position's rows sum to its market value to the cent; rebuild recomputes stored snapshots |
 | [x] 2.11 | Cases the spike did not cover: a derivatives-heavy fund, a fund with lending collateral, a fund with no filing. Record a fixture for each | The 10% flag fires; collateral is excluded; the no-filing fund falls back to fund level |
 | [x] 2.12 | UI: top names, overlap matrix, coverage panel additions, progress during a cold start | Browser smoke test covers the two new views |
-| [ ] 2.13 | End-to-end on all sample files | At least 90% of dollars are `lookthrough`, `proxy` or `manual`, not counting 401(k) plan funds without a proxy; **Review point** |
+| [x] 2.13 | End-to-end on all sample files | At least 90% of dollars are `lookthrough`, `proxy` or `manual`, not counting 401(k) plan funds without a proxy; **Review point** |
 
 ## Phases 3–5
 Not broken down yet. Phase 3 now includes the container image, file-based secrets and first-run setup (design-v2.md, "Running as a container").

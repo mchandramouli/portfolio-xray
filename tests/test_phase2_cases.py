@@ -161,3 +161,33 @@ def test_cold_start_reports_progress_for_identifier_lookups(tmp_path):
     assert any("identifiers" in s for s in stages)
     done = [(i, n) for s, i, n in seen if "identifiers" in s]
     assert done and done[-1][0] == done[-1][1]  # ends at 100%
+
+
+def test_reference_sets_are_built_on_first_use_when_missing():
+    """A normal import has no sets yet: the classifier builds them once, with progress."""
+    from p2world import build_world as bw
+
+    repo, clf, _ = bw(reference=False)
+    assert repo.reference_set_names() == {}
+    built, seen = [], []
+    clf.reference_builder = lambda cb: (
+        built.append(1) or repo.replace_reference_set("us", {"BBG_X": "2026-09-30"})
+    )
+    clf.progress = lambda *a: seen.append(a)
+    clf.classify_position(pos("VOO"), ASOF)
+    clf.classify_position(pos("VTI"), ASOF)
+    assert built == [1]  # once, not once per fund
+    assert clf.reference.has_sets
+
+
+def test_reference_build_failure_falls_back_instead_of_failing_the_import():
+    from p2world import build_world as bw
+
+    repo, clf, _ = bw(reference=False)
+
+    def boom(cb):
+        raise RuntimeError("network down")
+
+    clf.reference_builder = boom
+    c = clf.classify_position(pos("VOO"), ASOF)
+    assert c.parts and any("reference sets not built" in n for n in clf.lookthrough_notes)
