@@ -668,3 +668,50 @@ A mutation that stamps on a failed request fails three tests.
 - No live call: SEC's real feed behaviour for a fund with no filing is a stub.
 - A fund that starts filing is seen up to `lookup_max_age_days` late (accepted).
 - The skip in a container or across an engine restart was not run; the mark is in the database, so it should persist.
+
+## Live cold run (2026-12-02)
+Container (`-p pxrcold`, shipped bundle, real network, no proxy), temporary data and statements folders, `overrides.401k.example.yaml` as `overrides.yaml`, the four `SAMPLES`. Product code and tests unchanged. Nothing broke.
+
+| | Run 1 (four samples) | Run 2 (empty inbox) |
+|---|---|---|
+| Wall time, start to done | 49.2 s | 1.0 s (report: same second) |
+| Run report | done, 4 files, 156 new securities, 11 open review items (10 unknown account type, 1 unclassified) | done, no files, 0 new |
+| `refreshed` | funds 0, securities 0, filings 4 | all 0 |
+| `refresh_failures` | failed 0, hosts [], line null | same |
+| Warning line | none | none |
+
+**Totals (from the database after the run):** $10,982,628.03; Unclassified 0.93%; look-through 32.28% (32.3%). Same as the offline runs. Other methods: reference 31.01%, heuristic 21.01%, manual 5.81%, fund_level 5.09%, proxy 3.87%.
+
+**UNKNOWN securities:** 92 before, 92 after (14,267 securities in all). Securities refreshed this run: 0. No jump.
+
+**SEC "no filing" marks:** 2 rows in `fund_no_filing`, not 6.
+- S000007425 (WMPXX) and S000009242 (the money-market fund inside GSIMX): no filing; marked at 22:31:47 and 22:31:02.
+- ARCIX, ECSWX, QDSRX, QLERX: each now has a stored filing (the 4 `filings` refreshed). GSIMX itself has a filing.
+- The stub had no filing for any of the six; the real SEC has one for four of them.
+- Not marked in run 2: both marks date from run 1.
+
+**Save during run 1:** 23 saves, one every 2 s (the first at 2.2 s). My probe sent `"ira"` for every second save and the engine rejected it (400, 1 to 3 ms; the engine accepts `IRA`). Only the 12 saves that returned 200 count, and they were all `taxable`, so after the first, the same value was written again:
+- Slowest 0.163 s (the first), median 0.004 s, second slowest 0.011 s.
+- During run 1 the saves did not wait for lookups. This does not show how long a save waits when a value actually changes; the earlier finding (a save waits for the lookup in progress) is neither confirmed nor ruled out.
+- Run 1 was long enough for about 24 samples.
+
+**Differences from the offline numbers:** none in totals or shares. Differences from the stub: 2 marks not 6; no "1 holding could not be looked up" line (the stub-run line for the GSIMX child did not appear, and `missing` is 0); the run took 49 s.
+
+**429, 5xx, timeouts:** none seen. The run report holds no per-host errors (`hosts` empty, `failed` 0), and the container log has only Streamlit lines. Whether a request was retried inside the HTTP layer is not recorded.
+
+**Page after run 1** (Chromium, one visit, text and top of the screenshot):
+- Nothing wrong with the numbers: accounts, totals and "What changed" match the report.
+- "1 positions" for Wealthscape …1096 (plural).
+- The Processing box says "No files waiting" above four progress bars all marked Done; the two read as contradictory right after a run.
+- 10 accounts have an empty Name/Type form and no hint on the page of what the type is for.
+- The container log prints Streamlit's "Network URL" and "External URL" lines (a LAN and a public address) although only 127.0.0.1 is published; and warns that `use_container_width` is removed after 2025-12-31 (the date has passed).
+- The Filters sidebar shows "Choose options" for all three filters. Not checked whether they were populated.
+
+**Could not measure:**
+- Requests per host (SEC, OpenFIGI, the provider) and SEC feed requests: the run report, state and logs carry no counts; no code was added. Only the effect is known: 4 filings stored, 2 marks written.
+- Whether run 2 asked SEC at all. It wrote no new mark and stored nothing, which is what is expected if it asked nothing, but a request that returned the same answer would look the same.
+- 429/5xx/timeout per host, beyond the absence of a `failed` count.
+- The slowest save while a real value changed, and the save wait during a lookup that is rate-limited or retried.
+- The part of the page below the fold: only the text was read, not the screenshot.
+
+**Cleanup:** container and compose project removed, temporary folders removed. Count of the SEC contact (loaded through the config loader) in `git status`, the diff, tracked files and the files written for this run: 0 in each.
