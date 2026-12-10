@@ -17,6 +17,7 @@ from .base import ProviderError, SecurityDataProvider  # noqa: F401
 from .symbols import ticker_security_id
 
 UNKNOWN = "UNKNOWN"
+FUND_TYPES = {"ETF", "MUTUALFUND", "MONEYMARKET", "INDEX"}  # quote types that mean a fund
 
 
 class CachedProvider:
@@ -76,6 +77,14 @@ class CachedProvider:
         row = self.repo.get_fund_profile(key)
         if row and self._fresh(row["fetched_at"]):
             return _fund_from_row(row)
+        known = self.repo.get_security(sid)
+        if (
+            row is None
+            and known
+            and self._fresh(known["fetched_at"])
+            and known["security_type"] not in FUND_TYPES
+        ):
+            return None  # already looked up, and it is a stock (or unknown), not a fund
         if self.activity:
             self.activity(f"Looking up ticker {ticker}...")  # most tickers are stocks
         try:

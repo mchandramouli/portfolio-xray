@@ -28,6 +28,49 @@ class Repo:
     def close(self) -> None:
         self.conn.close()
 
+    # --- bundle: the lookup (cache) tables only -----------------------------------------
+    BUNDLE_TABLES = (  # parents first: fund_holdings points at securities and fund_filings
+        "securities", "funds", "fund_filings", "fund_holdings", "identifier_map",
+        "reference_sets", "fund_profiles",
+    )  # fmt: skip
+
+    def is_empty_of_lookups(self) -> bool:
+        """True for a database that has never been seeded or used: no lookup rows at all."""
+        return all(
+            self.conn.execute(f"SELECT 1 FROM {t} LIMIT 1").fetchone() is None  # noqa: S608
+            for t in self.BUNDLE_TABLES
+        )
+
+    def copy_lookup_tables(
+        self, other_path: str | Path, *, replace: bool = False
+    ) -> dict[str, int]:
+        """Copy the lookup tables from another database file into this one (columns present in
+        both). Reads nothing else from it. Returns rows copied per table."""
+        self.conn.commit()
+        self.conn.execute("ATTACH DATABASE ? AS src", (str(other_path),))  # only SELECTed from
+        out: dict[str, int] = {}
+        try:
+            have = {r[0] for r in self.conn.execute("SELECT name FROM src.sqlite_master")}
+            self.conn.execute("BEGIN IMMEDIATE")
+            for t in self.BUNDLE_TABLES:
+                if t not in have:
+                    continue
+                mine = [r[1] for r in self.conn.execute(f"PRAGMA main.table_info({t})")]
+                theirs = {r[1] for r in self.conn.execute(f"PRAGMA src.table_info({t})")}
+                cols = ", ".join(c for c in mine if c in theirs)
+                verb = "INSERT OR REPLACE" if replace else "INSERT OR IGNORE"
+                cur = self.conn.execute(
+                    f"{verb} INTO main.{t} ({cols}) SELECT {cols} FROM src.{t}"  # noqa: S608
+                )
+                out[t] = cur.rowcount
+            self.conn.commit()
+        except BaseException:
+            self.conn.rollback()
+            raise
+        finally:
+            self.conn.execute("DETACH DATABASE src")
+        return out
+
     # --- sync runs, report inputs, backup ----------------------------------------------
     def finish_sync_run(self, run_id: int, status: str, report_json: str | None) -> None:
         if status not in ("done", "failed", "interrupted"):

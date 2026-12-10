@@ -25,7 +25,11 @@ def main() -> None:
     paths.ensure()
     db = paths.db
     if not db.exists():
-        Repo.open(db).close()  # first start: an empty database, so the page can open at once
+        from portfolio_xray.bundle import seed_if_empty
+
+        repo = Repo.open(db)  # first start: an empty database, seeded, so the page opens at once
+        seed_if_empty(repo)
+        repo.close()
     st.title("Portfolio X-Ray")
     setup.contact_panel(paths)
     processing.render(paths)
