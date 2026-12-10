@@ -7,11 +7,11 @@ from __future__ import annotations
 import pandas as pd
 
 LEVELS = [
-    "asset_class", "region", "cap", "style", "sector", "underlying_name", "source_holding",
+    "asset_class", "region", "cap", "style", "sector", "holding", "source_holding",
 ]  # fmt: skip
 LEVEL_LABELS = {
     "asset_class": "Asset class", "region": "Region", "cap": "Size", "style": "Style",
-    "sector": "Sector", "underlying_name": "Holding", "source_holding": "Source holding",
+    "sector": "Sector", "holding": "Holding", "source_holding": "Source holding",
 }  # fmt: skip  # the plain name of each level: caption and table column alike
 UNKNOWN = "Unknown"
 METHODS = (
@@ -20,7 +20,48 @@ METHODS = (
 STOCK_CLASSES = ("US Equity", "Intl Equity")
 
 
+# --- one row per company (task 3.39) ---------------------------------------------------------
+# Each fund filing spells a company's name its own way, so grouping by name splits one company
+# into several rows. A holding is one security identifier; rows with no identifier (fund tails
+# such as "Other (31 names)") keep their name. Identifiers are never merged by name: the group
+# key is the identifier, and the shown name is only a label for it.
+def holding_key(security_id, name) -> str:
+    """The group key of one exposure row: `id:<security_id>`, else `name:<its name>`. A key from
+    an identifier can never equal a key from a name, and two identifiers never share a key."""
+    sid = clean_text(security_id)
+    return f"id:{sid}" if sid else f"name:{clean_text(name)}"
+
+
+def with_holding(df: pd.DataFrame) -> pd.DataFrame:
+    """`df` with two columns added: `holding` (the group key) and `holding_name` (the name
+    shown). The shown name of an identifier is the spelling with the most dollars among the rows
+    of `df` (ties: first by alphabet), so call it once per view on the filtered rows. A frame
+    that already has them is returned as it is."""
+    if "holding" in df.columns:
+        return df
+    out = df.copy()
+    ids = out["security_id"] if "security_id" in out.columns else pd.Series(None, index=out.index)
+    out["holding"] = [holding_key(i, n) for i, n in zip(ids, out["underlying_name"], strict=True)]
+    names = out["underlying_name"].map(clean_text)
+    spelled = (
+        pd.DataFrame({"holding": out["holding"], "name": names, "v": out["value_cents"]})
+        .groupby(["holding", "name"], as_index=False)["v"].sum()
+        .sort_values(["holding", "v", "name"], ascending=[True, False, True])
+        .drop_duplicates("holding")
+    )  # fmt: skip
+    shown = dict(zip(spelled["holding"], spelled["name"], strict=True))
+    out["holding_name"] = out["holding"].map(shown)
+    return out
+
+
+def holding_names(df: pd.DataFrame) -> dict[str, str]:
+    """The shown name of each holding key in `df`."""
+    d = with_holding(df)
+    return dict(zip(d["holding"], d["holding_name"], strict=True))
+
+
 def apply_path(df: pd.DataFrame, path: list[str]) -> pd.DataFrame:
+    df = with_holding(df)
     for level, value in zip(LEVELS, path, strict=False):
         df = df[df[level] == value]
     return df
@@ -29,6 +70,7 @@ def apply_path(df: pd.DataFrame, path: list[str]) -> pd.DataFrame:
 def level_children(df: pd.DataFrame, path: list[str], level: str | None = None) -> pd.DataFrame:
     """Groups one level below `path`, in cents, largest first. Negative rows sort last."""
     level = level or LEVELS[len(path)]
+    df = with_holding(df)
     sub = apply_path(df, path)
     if sub.empty:
         return pd.DataFrame(columns=[level, "value_cents"])
@@ -77,12 +119,17 @@ def chosen_steps(df: pd.DataFrame, path: list[str]) -> list[int]:
     return keep
 
 
+def path_label(df: pd.DataFrame, level: str, value: str) -> str:
+    """The text for one path value: a holding shows its name, not its key."""
+    return holding_names(df).get(value, value) if level == "holding" else value
+
+
 def breadcrumb(df: pd.DataFrame, path: list[str]) -> list[tuple[str, int]]:
     """(label, keep) pairs for `All > US Equity > Large`. Clicking a part keeps the path up to and
     including it. A skipped level is not shown; the last part is the current one."""
     crumbs = [("All", 0)]
     for i in chosen_steps(df, path):
-        crumbs.append((path[i - 1], i))
+        crumbs.append((path_label(df, LEVELS[i - 1], path[i - 1]), i))
     return crumbs
 
 
@@ -170,8 +217,7 @@ def drill_columns(level: str) -> dict[str, tuple[str, str]]:
 
 
 SECTOR_COLUMNS = {
-    "Sector": ("sector", "text"), "Value": ("value_cents", "number"),
-    "Share": ("value_cents", "number"),
+    "Sector": ("sector", "text"), "Share": ("value_cents", "number"),
 }  # fmt: skip
 CLASSIFY_COLUMNS = {
     "symbol": ("symbol", "text"), "cusip": ("cusip", "text"),
@@ -233,11 +279,20 @@ def applied_filter(saved: dict, accounts: dict[str, str], types, institutions) -
     }
 
 
-def drill_table(kids: pd.DataFrame, level: str, here: int) -> pd.DataFrame:
+def level_labels(kids: pd.DataFrame, level: str, names: dict[str, str] | None) -> list[str]:
+    """The text shown for each row's group: the holding level shows names, not keys."""
+    if level == "holding" and names is not None:
+        return [names[k] for k in kids[level]]
+    return list(kids[level])
+
+
+def drill_table(
+    kids: pd.DataFrame, level: str, here: int, names: dict[str, str] | None = None
+) -> pd.DataFrame:
     """The table beside the chart: the level's plain name, "Value" and "Share" of this level."""
     return pd.DataFrame(
         {
-            COLUMN_NAMES.get(level, level): kids[level].to_numpy(),
+            COLUMN_NAMES.get(level, level): level_labels(kids, level, names),
             "Value": kids["value_cents"].map(fmt_money).to_numpy(),
             "Share": kids["value_cents"].map(lambda v: pct(int(v), here)).to_numpy(),
         }
@@ -247,10 +302,22 @@ def drill_table(kids: pd.DataFrame, level: str, here: int) -> pd.DataFrame:
 CHART_CONFIG = {"staticPlot": True}  # a picture: no click, zoom or hover changes anything
 
 
-def level_chart(plot: pd.DataFrame, level: str):
+def chart_labels(plot: pd.DataFrame, level: str, names: dict[str, str] | None) -> list[str]:
+    """The tile labels. A treemap adds tiles with one label together, so two holdings that
+    share a shown name get their key after it: the picture then has a tile for each."""
+    labels = level_labels(plot, level, names)
+    if level != "holding":
+        return labels
+    dup = {x for x in labels if labels.count(x) > 1}
+    return [f"{x} ({k.removeprefix('id:')})" if x in dup else x
+            for x, k in zip(labels, plot[level], strict=True)]  # fmt: skip
+
+
+def level_chart(plot: pd.DataFrame, level: str, names: dict[str, str] | None = None):
     """The treemap of one level. No root tile, so nothing reads "here"."""
     import plotly.express as px
 
+    plot = plot.assign(**{level: chart_labels(plot, level, names)})
     named = plot.rename(columns={level: COLUMN_NAMES.get(level, level)})
     fig = px.treemap(named, path=[COLUMN_NAMES.get(level, level)], values="value_cents")
     fig.update_traces(textinfo="label+percent root", hoverinfo="skip", hovertemplate=None)
@@ -260,13 +327,31 @@ def level_chart(plot: pd.DataFrame, level: str):
 
 def contributors(sub: pd.DataFrame, n: int = 25) -> tuple[pd.DataFrame, int, int]:
     """(the top `n` contributors with a Share column, how many there are in all, the cents in
-    the rows not shown). Share is the row's percent of this level's total. The shown rows plus
-    the not-shown cents are the level total."""
+    the rows not shown). One row per holding: `holding_name`, `held_through` (the source holding
+    when there is one, else "N holdings"), `methods` (the distinct methods in `METHODS` order,
+    comma separated), `value_cents`. Share is the row's percent of this level's total. The shown
+    rows plus the not-shown cents are the level total."""
+    sub = with_holding(sub)
+    order = {m: i for i, m in enumerate(METHODS)}
+
+    def methods(s: pd.Series) -> str:
+        return ", ".join(sorted(set(s), key=lambda m: (order.get(m, len(order)), m)))
+
+    def through(s: pd.Series) -> str:
+        funds = sorted(set(s))
+        return funds[0] if len(funds) == 1 else f"{len(funds):,} holdings"
+
     g = (
-        sub.groupby(["underlying_name", "source_holding", "method"], as_index=False)["value_cents"]
-        .sum()
-        .sort_values(["value_cents", "underlying_name"], ascending=[False, True], ignore_index=True)
-    )
+        sub.groupby("holding", as_index=False)
+        .agg(
+            holding_name=("holding_name", "first"),
+            held_through=("source_holding", through),
+            methods=("method", methods),
+            value_cents=("value_cents", "sum"),
+        )
+        .sort_values(["value_cents", "holding_name", "holding"], ascending=[False, True, True],
+                     ignore_index=True)
+    )  # fmt: skip
     here = int(g["value_cents"].sum())
     top = g.head(n).copy()
     top["Share"] = top["value_cents"].map(lambda v: pct(int(v), here))
@@ -342,14 +427,16 @@ def sector_holdings(df: pd.DataFrame, sector: str, n: int = 25) -> tuple[pd.Data
     """(the top `n` holdings in one sector bar, how many there are, the cents in the rows not
     shown). One row per underlying name; `Share` is of the sector's dollars. `sector` may be
     "No sector". The shown rows plus the not-shown cents equal the sector's bar to the cent."""
-    stocks = stock_rows(df)
+    stocks = stock_rows(with_holding(df))
     unknown = stocks["sector"].isna() | (stocks["sector"] == UNKNOWN)
     rows = (
         stocks[unknown] if sector == NO_SECTOR else stocks[~unknown & (stocks["sector"] == sector)]
     )
     g = (
-        rows.groupby("underlying_name", as_index=False)["value_cents"].sum()
-        .sort_values(["value_cents", "underlying_name"], ascending=[False, True], ignore_index=True)
+        rows.groupby("holding", as_index=False)
+        .agg(holding_name=("holding_name", "first"), value_cents=("value_cents", "sum"))
+        .sort_values(["value_cents", "holding_name", "holding"], ascending=[False, True, True],
+                     ignore_index=True)
     )  # fmt: skip
     whole = int(g["value_cents"].sum())
     top = g.head(n).copy()
@@ -377,10 +464,10 @@ def imported_on(stamp: str, tz_name: str | None) -> str:
 
 
 def kept_sector(chosen: str | None, clicked: str | None, df: pd.DataFrame) -> str | None:
-    """The sector whose holdings stay open: the one just clicked (a row click, never Total), else
-    the one chosen before. It closes when the current rows leave it no dollars, so a filter
-    change that drops it closes it."""
-    pick = clicked if clicked and clicked != "Total" else chosen
+    """The sector whose holdings stay open: the one just clicked, else the one chosen before.
+    It closes when the current rows leave it no dollars, so a filter change that drops it
+    closes it."""
+    pick = clicked or chosen
     return pick if pick in set(sector_totals(df)["sector"]) else None
 
 
@@ -393,25 +480,20 @@ def sector_label(cents: int, whole: int) -> str:
 
 
 def sector_table(df: pd.DataFrame, sort: tuple[str, bool] | None = None) -> pd.DataFrame:
-    """Sector, Value, Share (of the stock dollars) in bar order, and a Total row. Empty when
-    there are no stocks. `sort` reorders the sectors by their dollars or names; "No sector"
-    stays last among them and the Total row stays last of all."""
+    """Sector and Share (of the stock dollars) in bar order, no Total row (the stock dollars
+    above are the total). Empty when there are no stocks. `sort` reorders the sectors by their
+    dollars or names; "No sector" stays last."""
     t = sector_totals(df)
     if t.empty:
-        return pd.DataFrame(columns=["Sector", "Value", "Share"])
+        return pd.DataFrame(columns=["Sector", "Share"])
     whole = int(t["value_cents"].sum())
     t = sort_frame(t, SECTOR_COLUMNS, sort, pin_last=("sector", [NO_SECTOR]))
-    body = pd.DataFrame(
+    return pd.DataFrame(
         {
             "Sector": t["sector"].to_numpy(),
-            "Value": t["value_cents"].map(lambda v: fmt_money(int(v))).to_numpy(),
             "Share": t["value_cents"].map(lambda v: pct(int(v), whole)).to_numpy(),
         }
     )
-    total = pd.DataFrame(
-        [{"Sector": "Total", "Value": fmt_money(whole), "Share": pct(whole, whole)}]
-    )
-    return pd.concat([body, total], ignore_index=True)
 
 
 def sector_chart(t: pd.DataFrame):
@@ -500,14 +582,14 @@ def top_names(df: pd.DataFrame, n: int = 25) -> pd.DataFrame:
     three funds is one line. Single stocks only: funds, trusts, private funds, look-through
     tails, bond groups, cash and Other are left out.
     """
-    named = single_names(df)
+    named = single_names(with_holding(df))
     if named.empty:
         return pd.DataFrame(columns=["name", "value_cents", "share", "held_through", "funds"])
     total = int(df["value_cents"].sum())
     g = (
         named.groupby("security_id")
         .agg(
-            name=("underlying_name", "first"),
+            name=("holding_name", "first"),
             value_cents=("value_cents", "sum"),
             funds=("source_holding", lambda s: sorted(set(s))),
         )

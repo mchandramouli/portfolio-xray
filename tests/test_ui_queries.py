@@ -54,11 +54,13 @@ def test_levels_with_one_value_are_skipped():
     assert eq == ["US Equity", "US"] and q.next_level(DF, eq) == "cap"
     # bonds: region US, then cap, style and sector are all Unknown: land on the underlying level
     bonds = q.drill_down(DF, [], "US Bonds")
-    assert bonds == ["US Bonds", "US", "Unknown", "Unknown", "Unknown", "Fund"]
+    fund = q.holding_key(None, "Fund")  # a row with no identifier keeps its name
+    assert bonds == ["US Bonds", "US", "Unknown", "Unknown", "Unknown", fund]
     assert q.next_level(DF, bonds) == "source_holding"  # the one bond group has one name too
     # cash: region is already Unknown, so everything through sector is skipped at once
     cash = q.drill_down(DF, [], "Cash")
-    assert cash == ["Cash", "Unknown", "Unknown", "Unknown", "Unknown", "Sweep"]
+    sweep = q.holding_key(None, "Sweep")  # DF has no identifiers: the name is the key
+    assert cash == ["Cash", "Unknown", "Unknown", "Unknown", "Unknown", sweep]
     assert q.next_level(DF, cash) == "source_holding"
 
 
@@ -74,14 +76,14 @@ def test_a_one_value_level_that_is_not_unknown_is_skipped_and_nothing_is_lost():
     assert big == ["A", "US"] and q.next_level(df, big) == "cap"
     large = q.drill_down(df, big, "Large")
     # style ("Blend") and sector, name and holding ("Unknown") each have one value: all skipped
-    assert large == ["A", "US", "Large", "Blend", "Unknown", "Unknown"]
+    assert large == ["A", "US", "Large", "Blend", "Unknown", q.holding_key(None, "Unknown")]
     # the rows under a path are the rows under its skipped prefix; the level total is unchanged
     assert q.apply_path(df, ["A"])["value_cents"].sum() == 12
     assert q.apply_path(df, q.effective_path(df, ["A"]))["value_cents"].sum() == 12
     assert q.level_children(df, q.effective_path(df, ["A"]))["value_cents"].sum() == 12
     # several levels in a row can be skipped
     one = frame([dict(asset_class="Z", region="R", cap="C", style="S", sector="T", value_cents=4)])
-    assert q.effective_path(one, ["Z"]) == ["Z", "R", "C", "S", "T", "Unknown"]
+    assert q.effective_path(one, ["Z"]) == ["Z", "R", "C", "S", "T", q.holding_key(None, "Unknown")]
 
 
 def test_a_level_with_two_values_is_not_skipped_even_if_one_is_unknown():
@@ -283,13 +285,37 @@ def test_contributors_title_count_and_not_shown_amount_come_from_the_frame():
     df = _stocks()
     sub = q.apply_path(df, ["US Equity"])
     top, count, not_shown = q.contributors(sub)
-    groups = sub.groupby(["underlying_name", "source_holding", "method"])["value_cents"].sum()
+    keys = sub.assign(k=[q.holding_key(i, n) for i, n in zip(
+        sub["security_id"], sub["underlying_name"], strict=True)])  # fmt: skip
+    groups = keys.groupby("k")["value_cents"].sum()  # one per holding, not per fund and name
     here = int(sub["value_cents"].sum())
-    assert count == len(groups) and len(top) == 25
+    assert count == len(groups) and len(top) == min(25, count)
     assert q.contributors_title(count) == f"Top 25 of {len(groups):,} contributors"
     assert int(top["value_cents"].sum()) + not_shown == here  # shown plus not shown = the level
     assert not_shown == int(groups.sort_values(ascending=False).iloc[25:].sum())
     assert top["Share"].iloc[0] == q.pct(int(top["value_cents"].iloc[0]), here)
+
+
+def test_contributors_is_one_row_per_holding_with_held_through_and_methods_in_order():
+    rows = [
+        dict(asset_class="US Equity", security_id="S1", underlying_name="NVIDIA CORP",
+             source_holding="F1", method="reference", value_cents=500),
+        dict(asset_class="US Equity", security_id="S1", underlying_name="NVIDIA CORP",
+             source_holding="F1", method="lookthrough", value_cents=100),
+        dict(asset_class="US Equity", security_id="S2", underlying_name="Solo",
+             source_holding="F1", method="lookthrough", value_cents=50),
+        dict(asset_class="US Equity", security_id="S1", underlying_name="Nvidia Corporation",
+             source_holding="F2", method="lookthrough", value_cents=40),
+    ]  # fmt: skip
+    df = frame(rows)
+    top, count, not_shown = q.contributors(df)
+    assert count == 2 and not_shown == 0
+    nv = top[top["holding_name"] == "NVIDIA CORP"].iloc[0]  # the spelling with the most dollars
+    assert nv["value_cents"] == sum(r["value_cents"] for r in rows if r["security_id"] == "S1")
+    assert nv["methods"] == "lookthrough, reference"  # METHODS order, each once
+    assert nv["held_through"] == "2 holdings"
+    solo = top[top["holding_name"] == "Solo"].iloc[0]
+    assert solo["held_through"] == "F1" and solo["methods"] == "lookthrough"
 
 
 def test_contributors_with_25_or_fewer_rows_has_a_plain_title_and_nothing_left_out():
@@ -428,14 +454,14 @@ def test_sector_totals_sum_to_the_stock_dollars_with_no_sector_last():
         assert cents == int(want["value_cents"].sum())  # bonds, cash and Other are not in it
 
 
-def test_no_sector_is_left_out_when_it_is_zero_and_the_table_total_is_the_stock_dollars():
+def test_no_sector_is_left_out_when_it_is_zero_and_the_table_has_no_total_row():
     t = q.sector_totals(DF)
     assert q.NO_SECTOR not in set(t["sector"])
     table = q.sector_table(DF)
     stocks = q.stock_dollars(DF)
-    assert list(table.columns) == ["Sector", "Value", "Share"]
-    assert table.iloc[-1].tolist() == ["Total", q.fmt_money(stocks), "100.0%"]
-    assert table["Sector"].tolist()[:-1] == t["sector"].tolist()
+    assert list(table.columns) == ["Sector", "Share"]  # two columns, no Total row
+    assert "Total" not in table["Sector"].tolist()
+    assert table["Sector"].tolist() == t["sector"].tolist()
     first = table.iloc[0]  # each share is of the stock dollars
     assert first["Share"] == q.pct(int(t["value_cents"].iloc[0]), stocks)
 
@@ -445,7 +471,7 @@ def test_no_sector_row_is_last_in_the_table_whatever_its_size():
     small = dict(asset_class="US Equity", sector="Energy", value_cents=100, underlying_name="B")
     df = frame([big, small])
     table = q.sector_table(df)
-    assert table["Sector"].tolist() == ["Energy", q.NO_SECTOR, "Total"]
+    assert table["Sector"].tolist() == ["Energy", q.NO_SECTOR]
 
 
 def test_a_frame_with_no_stock_rows_has_no_sectors():
@@ -479,15 +505,14 @@ def test_sector_chart_is_a_horizontal_picture_labelled_with_dollars_and_percent(
     assert q.CHART_CONFIG["staticPlot"] is True
 
 
-def test_the_open_sector_stays_until_another_is_clicked_and_total_changes_nothing():
+def test_the_open_sector_stays_until_another_is_clicked():
     from portfolio_xray.ui import frames as fr
 
     named = fr.sector_totals(DF)["sector"].tolist()
     a, b = named[0], named[1]
     assert fr.kept_sector(None, a, DF) == a  # a row click opens it
     assert fr.kept_sector(a, None, DF) == a  # a redraw (a sort) keeps it
-    assert fr.kept_sector(a, "Total", DF) == a  # a click on Total changes nothing
-    assert fr.kept_sector(None, "Total", DF) is None  # ... and opens nothing
+    assert fr.kept_sector(None, None, DF) is None  # nothing chosen, nothing clicked
     assert fr.kept_sector(a, b, DF) == b  # another sector's row replaces it
 
 
@@ -560,3 +585,71 @@ def test_saved_frame_names_a_held_and_a_not_held_entry():
     assert t["Holding"].tolist() == ["VANG 500 INDEX TRUST", "ZZ (not held)"]
     assert t["Classified as"].tolist() == ["as VOO", "rows: Cash, US Bonds"]
     assert t["Value"].tolist() == [fr.fmt_money(123), fr.fmt_money(0)]
+
+
+# --- task 3.39 (a): one holding per identifier ---------------------------------------------------
+def _spellings():
+    def row(sid, name, v, **kw):
+        return dict(asset_class="US Equity", region="US", cap="Large", style="Blend",
+                    sector="Tech", security_id=sid, underlying_name=name, source_holding="F",
+                    method="lookthrough", value_cents=v, **kw)  # fmt: skip
+
+    return frame([
+        row("N1", "NVIDIA CORP", 900), row("N1", "Nvidia Corporation", 100),
+        row("N1", "NVIDIA CORP", 50), row("A1", "ACME INC", 70), row("B1", "ACME INC", 60),
+        row(None, "Other (3 names)", 40), row(None, "Other (3 names)", 10),
+    ])  # fmt: skip
+
+
+def test_one_identifier_is_one_holding_shown_with_its_biggest_spelling():
+    d = q.with_holding(_spellings())
+    nv = d[d["security_id"] == "N1"]
+    assert nv["holding"].nunique() == 1 and set(nv["holding_name"]) == {"NVIDIA CORP"}
+    assert q.with_holding(d) is d  # worked out once: a frame that has it is left as it is
+
+
+def test_two_identifiers_with_one_shown_name_stay_two_holdings():
+    d = q.with_holding(_spellings())
+    acme = d[d["underlying_name"] == "ACME INC"]
+    assert acme["security_id"].nunique() == 2 and acme["holding"].nunique() == 2
+    assert set(acme["holding_name"]) == {"ACME INC"}
+    top, count, _ = q.sector_holdings(d, "Tech")
+    assert count == 4  # N1, A1, B1 and the tail: grouped by identifier, never by shown name
+    assert sorted(top["holding_name"]) == ["ACME INC", "ACME INC", "NVIDIA CORP", "Other (3 names)"]
+    assert int(top["value_cents"].sum()) == int(d["value_cents"].sum())
+    labels = q.chart_labels(
+        q.level_children(d, ["US Equity", "US", "Large", "Blend", "Tech"]),
+        "holding",
+        q.holding_names(d),
+    )
+    assert len(set(labels)) == len(labels)  # the treemap has a tile for each
+
+
+def test_rows_with_no_identifier_keep_their_name_and_never_join_an_identifier():
+    d = q.with_holding(_spellings())
+    tail = d[d["security_id"].isna()]
+    assert set(tail["holding"]) == {q.holding_key(None, "Other (3 names)")}
+    assert not set(tail["holding"]) & set(d[d["security_id"].notna()]["holding"])
+    assert q.holding_key(None, "N1") != q.holding_key("N1", "x")  # a name is not an identifier
+
+
+def test_a_shown_name_ties_go_to_the_first_by_alphabet():
+    df = frame([dict(asset_class="US Equity", security_id="T", underlying_name=n,
+                     source_holding="F", method="lookthrough", value_cents=10)
+                for n in ("Zed", "Abe")])  # fmt: skip
+    assert set(q.with_holding(df)["holding_name"]) == {"Abe"}
+
+
+def test_top_names_takes_its_name_from_the_same_function():
+    d = _spellings()
+    t = q.top_names(d)
+    nv = t[t["name"].str.contains("NVIDIA", case=False)]
+    assert len(nv) == 1 and nv["name"].iloc[0] == "NVIDIA CORP"
+
+
+def test_holding_level_totals_equal_name_level_totals_to_the_cent():
+    d = _spellings()
+    path = ["US Equity", "US", "Large", "Blend", "Tech"]
+    by_holding = q.level_children(d, path, "holding")
+    assert int(by_holding["value_cents"].sum()) == int(q.apply_path(d, path)["value_cents"].sum())
+    assert by_holding["holding"].is_unique
