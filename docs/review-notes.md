@@ -16,12 +16,12 @@ Start here after a break. Check `git log` and the ticks in [tasks.md](tasks.md) 
 | What the app is now | One engine process owns the database and does all the work; the web app and the CLI call its local API; one container runs both; the data is a host folder |
 | With the builder | Nothing. Release steps 1 to 4 are complete: the user squashed 0.1 to 1.15 into one commit and pushed `main` to a remote on 2026-12-03 (74 commits; the reviewer found no contact email in any commit before the push). Commit ids quoted in these notes from before the squash no longer resolve |
 | Clean test, first pass | The user ran the four sample files from a fresh clone on 2026-12-03 (no 401(k) overrides, so Unclassified 10.6%). Eight notes; they became Phase 3e, tasks 3.32 and 3.33. The notes are kept outside the repo in `portfolio-xray-recordings/clean-test-notes.md` |
-| Next for the reviewer | 3.32 was reviewed 2026-12-03 and passed (816 tests; see "Task 3.32 review"). Review 3.33 at its review point. A local branch `backup` still holds the old history with the email: never push it |
+| Next for the reviewer | 3.32 and 3.33 were reviewed 2026-12-03 and passed (822 tests; see "Task 3.32 review" and "Task 3.33 review"). The user asked for a Sectors view the same day; it is task 3.34 (a tab on Portfolio), to be reviewed at its review point. A local branch `backup` still holds the old history with the email: never push it |
 | After that | The user's clean test with real statements, then testers |
 | Then | Phase 4, not broken into tasks: targets and drift, account-type view, history, MCP source adapter |
 
 Waiting on the user:
-- Nothing. Decided 2026-12-03: the asset-class level is never skipped (added to task 3.33 as item 0); the Top names totals stay as text under the table. The user commits the docs, then gives 3.33 to the builder.
+- After looking at the new pages: whether the top menu (a row of links, not a hamburger) is acceptable, and whether the two buttons move above the "What changed" list. Neither blocks 3.34.
 
 Settled, do not reopen without a reason:
 - One container for now; revisit the layout when the agent is added.
@@ -464,6 +464,27 @@ Findings:
 - Small, not asked for: method names are shown raw (`fund_level`); Top names columns "Held via" (a count) and "Through" are unclear; the CUSIP column is cut off on Classify; ticking a row at the last level does nothing.
 
 Not verified: row click being impossible in Streamlit (the builder's finding, not rechecked); the account-type filter on the three sums; the chart by clicking it myself (the builder's test does); the breadcrumb by eye.
+
+## Task 3.33 review (2026-12-03): passed
+Commit `50eef6d`. 822 tests and lint pass (run by the reviewer). No engine, schema or dependency file changed.
+
+Checked by the reviewer in a browser on the samples (placeholder contact):
+- Fresh folder: Setup alone, no menu, no file list, no tabs, no filters. The other views' addresses typed directly also show Setup.
+- Saving the contact lands on Processing; Portfolio is absent from the menu until data exists.
+- After a run: "What changed", then "Set account types" (primary) with the line, and "View the portfolio". With every account typed and a new run, "View the portfolio" is primary. "Set account types" opens Account settings (11 forms).
+- Reload with data: opens on Processing, no old "What changed", "View the portfolio" alone.
+- The menu reaches all four views; filters show only on Portfolio; no Deploy button; the browser made no outside request.
+- App settings: nothing prefilled, a bad email refused, a new contact saved to the config, fields emptied, the value not on the page.
+- Engine numbers unchanged: total $10,982,628.03, Unclassified 10.6%, look-through 32.3% (no overrides). A one-asset-class frame stays at the asset-class level; US Equity still goes straight to size.
+
+Findings:
+- **The menu is a row of links across the top, not a hamburger** as the user's note said. In a narrow window it folds into a `>>` control. The builder used Streamlit's own top navigation.
+- The two buttons sit below the whole "What changed" list (4 files and 11 accounts on the samples), so they are off the first screen.
+- Accepted as logged: an unreadable settings file shows Setup with the engine's sentence; "What changed" shows only in the session that started the run.
+
+Not verified: a run in progress while moving between views (the builder's browser test covers it; not rerun by hand); a save on Account settings during a run; the container; the guide followed from nothing; the page with look-through on (the browser stack has no SEC answers).
+
+Checked for 3.34 (2026-12-03): classifying VANG 500 INDEX TRUST by proxy VOO moved $266,074.21 out of Unclassified into 313 rows across 12 sectors, 94.7% of it with a sector; a holding classified by a hand-entered US Equity row with no sector went wholly to no sector. Sector numbers on the samples: stock dollars (US Equity + Intl Equity) $5,801,550.63, 52.8% of the portfolio, 11 named sectors; no sector $179,694.71 (3.1%).
 
 ## Phase 3c-1 review checklist (tasks 3.15 to 3.19)
 - **Tests and lint:** run them; do not trust the builder's report.
