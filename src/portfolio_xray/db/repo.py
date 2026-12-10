@@ -45,6 +45,42 @@ class Repo:
         "reference_sets", "fund_profiles",
     )  # fmt: skip
 
+    LOOKUP_TABLES = (*BUNDLE_TABLES, "fund_no_filing")  # kept by a purge; every other table is not
+
+    def user_tables(self) -> list[str]:
+        """Every table that is not a lookup table (and not the migration ledger): what a purge
+        empties. A table added later is emptied too until it is put on the lookup list; a test
+        fails until its author has decided which list it belongs to."""
+        rows = self.conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
+        skip = {*self.LOOKUP_TABLES, "schema_migrations", "sqlite_sequence"}
+        return sorted(r[0] for r in rows if r[0] not in skip)
+
+    def purge_user_data(self) -> int:
+        """Empty every user table in one transaction, deleted bytes overwritten (secure_delete)
+        so a page that held a deleted row holds zeros. Foreign keys are checked at the commit,
+        so the order does not matter. Returns the number of tables emptied. Lookups untouched."""
+        tables = self.user_tables()
+        self.conn.execute("PRAGMA secure_delete = ON")
+        try:
+            self.conn.execute("PRAGMA defer_foreign_keys = ON")
+            for t in tables:
+                self.conn.execute(f"DELETE FROM {t}")  # noqa: S608
+            self.conn.commit()
+        except BaseException:
+            self.conn.rollback()
+            raise
+        finally:
+            self.conn.execute("PRAGMA secure_delete = OFF")
+        return len(tables)
+
+    def erase_free_space(self) -> None:
+        """Leave nothing of a deleted row in the file or its side files: move the log into the
+        file, rewrite the file without its free pages (VACUUM), and cut the log to nothing."""
+        self.conn.commit()
+        self.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        self.conn.execute("VACUUM")
+        self.conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+
     def is_empty_of_lookups(self) -> bool:
         """True for a database that has never been seeded or used: no lookup rows at all."""
         return all(

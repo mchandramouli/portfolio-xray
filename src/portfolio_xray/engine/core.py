@@ -64,6 +64,16 @@ class Engine:
         self.write_ctx = self.build_ctx()  # saves from the page never share the run's classifier
         # the run's own context is rebuilt from disk when the next run starts
 
+    def forget(self) -> None:
+        """After a purge the engine holds nothing from before: the last run's summary and
+        progress, and both classifiers with whatever they cached."""
+        from ..progress import MemorySink
+
+        self.job.sink = MemorySink()
+        self.job.last_error_type = None
+        self.ctx = self.build_ctx()
+        self.write_ctx = self.build_ctx()
+
     def _force_end_run(self) -> bool:
         """The grace period ran out and the run is still going (it is inside one long step).
 

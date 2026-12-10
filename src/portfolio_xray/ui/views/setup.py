@@ -100,3 +100,43 @@ def key_panel(client, state: dict) -> None:
     if have and st.button("Remove the saved key", key="figi_key_clear"):
         _call(client, "DELETE", "/settings/openfigi-key")
         st.rerun()
+
+
+PURGE_WORD = "PURGE"
+
+
+def purge_enabled(typed: str, running: bool) -> bool:
+    """The button is live only when `PURGE` is typed exactly and no run is going."""
+    return typed.strip() == PURGE_WORD and not running
+
+
+def purge_panel(client) -> None:
+    """Delete everything about the user's holdings. The engine does it; this only asks."""
+    st.subheader("Purge my data")
+    st.markdown(
+        "**Deleted:** your accounts, the statements the app has read, positions, review items, "
+        "run history, and the app's backups and reports (they hold the same data). It cannot "
+        "be undone, and no backup is taken first.\n\n"
+        "**Kept:** the built-in and fetched lookups, the SEC contact, the OpenFIGI key and your "
+        "classifications.\n\n"
+        "Your statement files stay in `statements/processed`. Move them back to `inbox` to have "
+        "them read again."
+    )
+    running = _call(client, "GET", "/sync")[0]
+    running = bool(running and running["status"] == "running")
+    also = st.checkbox("Also delete my classifications", value=False, key="purge_overrides")
+    typed = st.text_input(f"Type {PURGE_WORD} to confirm", key="purge_typed")
+    if running:
+        st.caption("A run is in progress. Purging is possible when it has finished.")
+    if st.button("Purge my data", key="purge_go", disabled=not purge_enabled(typed, running)):
+        res, err = _call(client, "POST", "/purge", {"overrides": also})
+        if err:
+            st.error(err)
+        else:
+            for k in ("path", "nav", "filters", "inbox_files", "last_state", "started_here"):
+                st.session_state.pop(k, None)
+            st.session_state["review_msg"] = (
+                "Your data was purged. Statement files were not touched; move them from "
+                "processed back to inbox to read them again."
+            )
+            st.switch_page(st.session_state["_pages"]["processing"])

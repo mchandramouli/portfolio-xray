@@ -165,6 +165,42 @@ class Writes:
         }  # fmt: skip
 
     # --- maintenance ------------------------------------------------------------------
+    def purge(self, overrides: bool) -> dict:
+        """Empty everything about the user's holdings. One write; refused while a run is going
+        (nothing is deleted). No backup is taken first: it would keep the data. Statement files,
+        the settings file, the secrets and the account-matching key are not touched. Counts only
+        in the answer."""
+        from .job import Busy
+
+        job = self.e.job
+        if job.sink.status in ("done", "failed", "interrupted"):
+            job.join(15)  # a run that has said it is over may still be writing its backup copy
+        try:
+            with job.exclusive(), self.e.db.write() as repo:
+                tables = repo.purge_user_data()
+                repo.erase_free_space()
+                files = self._delete_app_files()
+                gone = False
+                if overrides and self.paths.overrides_file.exists():
+                    self.paths.overrides_file.unlink()
+                    gone = True
+                self.e.forget()
+        except Busy as e:
+            raise ActionError(str(e)) from None
+        return {"tables_emptied": tables, "files_deleted": files, "overrides_deleted": gone}
+
+    def _delete_app_files(self) -> int:
+        """The app's backups and run reports hold the same data as the database. The app writes
+        no log file (its messages go to the terminal and carry no values)."""
+        n = 0
+        for folder in (self.paths.backups, self.paths.reports):
+            if folder.is_dir():
+                for f in folder.rglob("*"):
+                    if f.is_file() or f.is_symlink():
+                        f.unlink()
+                        n += 1
+        return n
+
     def backup(self) -> str:
         from ..sync import KEEP_BACKUPS, backup_database
 
