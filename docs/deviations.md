@@ -84,6 +84,8 @@ Phase 3a review, 2026-12-01: all entries are accepted, with two changes made in 
 
 Entries are the builder's smallest reasonable choice, for review after task 3.14.
 
+Phase 3b review, 2026-12-01: all entries are accepted except the named volume (3.12). Its cause is confirmed, but the remedy is replaced: Phase 3c makes the app one engine process, which removes the second writer, and the data goes back to a host folder. The lock test and its warning go with it.
+
 | Date | Task | What the design says | What was built | Why |
 |---|---|---|---|---|
 | 2026-12-01 | 3.8 | Reads progress and "never fetches or processes" | The page refreshes its processing panel every 2 s with `st.fragment(run_every=2)`, reading the newest run only. When a run ends it reruns the whole page once so the views below refresh. A child that exits with an error leaves the run `failed` with a one-sentence reason (in `sync_runs.report`), written by a thread in the app that waits on the child; a killed child (signal) is left to recovery | The page must say "could not start" at once, without the raw log; a kill must stay `running` until recovery so the 3.7 behaviour holds |

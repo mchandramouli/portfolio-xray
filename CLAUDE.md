@@ -28,7 +28,8 @@ Local Python app that imports brokerage holdings and shows portfolio allocation 
 - A snapshot is a full statement of an account, never a delta.
 - No holding is ever dropped. Unknown securities go to "Unclassified" at full value.
 - Only `http.py`, `providers/`, `sec/`, `figi.py` and `sources/mcp.py` reach the network.
-- All SQL lives in `db/repo.py` and `ui/queries.py`.
+- All SQL lives in `db/repo.py` and `engine/queries.py` (`ui/queries.py` until task 3.17 moves it).
+- From Phase 3c one engine process owns the database. The web app has no database access and calls the engine's API. Nothing starts a second process that opens the database, and nothing relies on file locks.
 - No database upgrades before beta. Change the schema by editing `0001_init.sql` in place; an existing database is deleted and re-imported. Do not write upgrade migrations or backwards-compatibility code.
 - Store the whole original row for each position, with the account number masked and the account name left out.
 - MCP sources are read-only: call only tools on the source's allowlist.

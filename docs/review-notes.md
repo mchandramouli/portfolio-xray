@@ -22,6 +22,7 @@ Handoff between review sessions. The reviewer reads this first, then updates it 
 | 2026-11-30 | Phase 2 built and reviewed. Passed. Fund look-through 97.5% of fund dollars; cold start 82 minutes with nothing cached |
 | 2026-11-30 | Phase 3 written in two halves, at the user's request, for a checkpoint halfway. Next: review of 3a after task 3.7, then 3b after task 3.14 |
 | 2026-12-01 | Phase 3a built and reviewed. Passed with fixes. 606 tests. The fixes are tasks 3.7b to 3.7d, placed at the start of 3b. Next: review of 3b after task 3.14 |
+| 2026-12-01 | Phase 3b built and reviewed. Passed. 665 tests. The named-volume deviation is replaced by Phase 3c, an engine service, at the user's decision. Next: review of 3c-1 after task 3.19, then 3c-2 after task 3.24 |
 
 ## Decisions so far
 - **Treasury-bill and ultrashort funds are US Bonds**, not Cash. A bond fund's reported cash is counted as bonds. Only money market funds and bank sweeps are Cash.
@@ -69,11 +70,71 @@ Handoff between review sessions. The reviewer reads this first, then updates it 
 - Held file: copy the Wealthfront fixture with a later date on line 1 and the first 19 lines only.
 - Privacy: load the contact through `load_config`, count occurrences in `git diff`, commit messages and tracked files; print counts only.
 
+## Decisions in the Phase 3b review (2026-12-01)
+- **Engine service now, not in Phase 4 (user):** one long-running process owns the database; the web app and the CLI call its local API. The user preferred a clean service to a named volume with workarounds.
+- **Data folder:** back to a visible host folder. The named volume is dropped.
+- **One container for now (user):** the engine and the web app run as two processes in one container. Revisit the container layout when the agent is added.
+- **Parked by the user:** the bundle-expiry fix (finding 1 below). Raise it again at the 3c-2 review.
+- **Deviations:** all Phase 3b entries accepted except the named volume.
+
+### What the 3b review found
+| # | Finding | Status |
+|---|---|---|
+| 1 | The bundle stops helping on 2026-12-30. With its fetch dates aged past 30 days and no network, look-through fell from 32.3% of dollars to 0, Unclassified rose from 0.9% to 4.2%, and the run wanted 211 provider calls and 146 SEC requests. A failed refresh does not fall back on stored data | Parked |
+| 2 | The guide says lookups for "the most common funds and stocks" are built in; the bundle covers the 70 funds in the samples | 3.23 |
+| 3 | After a held statement is discarded, dropping the same file again reports "done, already imported" | 3.18 |
+| 4 | The `unnamed_account` item stays open after the file is named and imported | 3.18 |
+| 5 | The first-run summary says "8010 new securities" | 3.18 |
+| 6 | The page shows the container path `/statements/inbox` | 3.20 |
+| 7 | `locks_enforced` raises on a data folder it cannot write to | Removed in 3.22 |
+
+### Why two processes failed, and the spikes (2026-12-01)
+- The app was two processes in one container, the web app and the detached sync, both writing one SQLite file.
+- **Reproduced:** on Docker Desktop for Mac a bind-mounted host folder (mount type `fakeowner`) gave `flock`, a POSIX lock and SQLite's write lock to two processes at once. A named volume and tmpfs refused the second.
+- **Spike 1, one process on that folder, `docker kill` at random moments:** a synthetic writer, 7 kills in each of three journal modes (rollback journal with full sync; WAL with exclusive locking; WAL as the app uses it): integrity ok every time, no acknowledged commit lost, no partial transaction.
+- **Spike 2, the real `portfolio sync` as the only process, 10 kills (9 hit a live run):** integrity ok, no foreign-key violations, the current view consistent after each, and a final rerun gave $10,982,628.03 with all four files processed.
+- **Spike 3, one process with a writer and a reader connection, WAL, 6 kills:** no inconsistent read in thousands, integrity ok.
+- **Not tested:** two writer connections in one process; the Docker virtual machine or Docker Desktop dying; Mac power loss or sleep; other file-sharing modes; Linux.
+
+### How the 3b review was done (reusable)
+- Container: start it under another compose project name (`-p`), with an override file giving a placeholder contact and a dead proxy, on another port. Drive the page with the Chromium already in `~/Library/Caches/ms-playwright` (pass `executable_path`). Remove with `down -v`.
+- Image scan: `docker create`, `docker export`, stream the tar and count the contact's occurrences; print counts only.
+- Bundle: gunzip, list tables, count rows, search the bytes for the contact and for email-shaped strings.
+- Aged bundle: seed a database, move every `fetched_at` back 40 days, run the samples with a replay-only HTTP client that counts what it is asked for.
+- Lock test: a script that takes a lock and starts a second process to try the same lock, run in the image against a bind mount, a volume and tmpfs.
+
 ## For the user guide (do not lose these)
 - **Optional OpenFIGI key:** tell users that a free key from openfigi.com speeds up the first run, how to get one and where to put it, and that it ties their lookups (which securities, never amounts) to their OpenFIGI account.
 - **First run is slower than later runs:** holdings not in the bundle are looked up once and then cached.
 - **SEC contact email:** required for fund look-through, sent to the SEC only.
 - **Keep the data folder backed up:** it holds the database and the account salt.
+
+## Phase 3c-1 review checklist (tasks 3.15 to 3.19)
+- **Tests and lint:** run them; do not trust the builder's report.
+- **One process:** search for anything that still starts a child process or opens the database outside `engine/` and `cli.py`. `background.py` and `synclock.py` are gone.
+- **Single instance:** start two engines; the second must refuse before opening the database.
+- **API privacy:** call every endpoint on the four samples and search the responses for the contact, a key, a clear account number and, in progress text, amounts.
+- **Client header and Host:** requests without them get 403.
+- **Sync job:** three starts make one run; poll during a slow sync; time the answers.
+- **Writes during a sync:** save account types in a loop during a slow run; all succeed; totals correct at the end. Then two writers at once, which the spikes did not cover.
+- **Stop:** SIGTERM mid-run ends it as interrupted with no `building` snapshot; SIGKILL then restart does the same.
+- **Read endpoints match the old queries:** compare on the four samples.
+- **Review fixes:** discard then re-drop; named file closes its item; summary count.
+- **CLI:** with and without a running engine; two at once.
+- **Shape for 3c-2:** does the API give the page everything it shows today, with no database access? Fix the design here if not.
+
+## Phase 3c-2 review checklist (tasks 3.20 to 3.24)
+- **Tests and lint.**
+- **Web app has no data:** read the import test; check the web app process is started with no data path and that nothing under `ui/` opens the data folder. In one container this rule is kept by code and the test, not by the mount.
+- **Run it yourself on a host data folder:** the full page flow on the four samples; look at the page.
+- **Kill test:** repeat the builder's ten kills with saves running, on Docker Desktop for Mac; integrity, foreign keys, consistent view, final total.
+- **Stop mid-run:** `docker compose stop`; interrupted, view unchanged, files waiting. Check the stop signal reaches the engine through `portfolio start` and that the container exits when either process dies.
+- **Ports:** only the web app's is published, on 127.0.0.1; the engine is not reachable from the host.
+- **Permissions as seen on the host:** data folder 0700, files 0600.
+- **Backups:** three kept after several runs; restore one by hand.
+- **Image and bundle scan** for the contact, as in the 3b review.
+- **Guide:** follow it from nothing; no volume commands; bundle wording.
+- **Raise the parked bundle-expiry fix with the user.**
 
 ## Phase 3a review checklist (tasks 3.1 to 3.7)
 - **Tests and lint:** run them; do not trust the builder's report.
@@ -139,8 +200,12 @@ Handoff between review sessions. The reviewer reads this first, then updates it 
 - **Container work** is in Phase 3 and not yet broken into tasks.
 - **Scrub scripts:** the scripts that made the fixtures were in `/tmp/pxray-scrub/` and are not in the repo. They must be rewritten if a new sample needs scrubbing.
 - **Rejecting a held snapshot:** its file is already `processed`, so dropping the same file again is skipped. Decide in 3.9 whether discard should let the file be imported again.
+- **Bundle expiry (parked by the user, 2026-12-01):** from 2026-12-30 a first run refetches everything, and with no network look-through drops to zero. Proposed fix: a failed refresh keeps using stored data and marks it old, and bundled entries get a longer age limit.
+- **Look-through share:** the builder reports 95.6% of fund dollars; the reviewer measured 84.8% across all funds including Alternatives and did not reproduce the builder's denominator.
+- **Engine API has no login.** On a Python install any local program can call it, as it can already open the page. Decide before beta whether a token is needed.
 
 ## Not verified so far
 - Phase 0: the timing and rate-limit figures, which exist only as the builder's notes.
 - Phase 1 and 1b: the keychain salt on first run, live provider calls, and how the UI and the Classify screen look (the browser tests pass, but nobody has looked at them).
 - Phase 3a: a needs-a-name file through sync (no fixture existed); the `reference` label and Top names on the full samples (probes ran with look-through off); a real keychain; Windows; any live call; a value-drop hold end to end.
+- Phase 3b: any live call, so first-run time on a real network; Linux and Windows; the lock warning as rendered on the page; a person following the guide from nothing.
