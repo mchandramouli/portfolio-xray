@@ -263,3 +263,37 @@ All logged in `deviations.md`. The main ones: `fetch()` returns `Statement`s (ac
 - **Stock vs. ETF** for Wealthscape's "Common Stock/ETF" relies on the provider; a ticker it does not know and that is not a fund falls to Unclassified.
 - **Browser test** uses headless Chromium found in the local Playwright cache and skips itself if absent.
 - **Git history:** commits 0.2 to 0.8 still contain the SEC contact email. Not touched, nothing pushed, no remote added. Every Phase 1 commit was checked for email addresses and account numbers; none found.
+
+# Phase 1b summary
+
+Tasks 1b.1 to 1b.7 done. Offline throughout; live provider calls only to record `VONV`, `PTTRX`, `LINIX` (tickers only).
+
+## Built
+- Bond-fund cash counts as bonds (`SGOV`, `GBIL`, `FTSM` 100% US Bonds / Short; `VTEB` 100% Muni). Equity funds and money market funds unchanged.
+- Review items close with their snapshot (same-date replace, rejected hold).
+- Every plugin stores the whole original row; account number masked, account name left out. Wealthfront keeps the list of lots as JSON.
+- Override `status: confirmed | estimate`; `exposures.estimate`; coverage panel shows estimate dollars.
+- `portfolio classify list | set` and a Classify tab; saving rewrites `overrides.yaml` atomically, keeps other entries, reclassifies current snapshots without a re-import.
+
+## Results
+- **Tests:** 364 pass, `ruff check` clean, including a browser test of the Classify tab.
+- **Totals unchanged:** grand total $10,982,628.03; every position reconciles to the cent.
+- **Unclassified share, with `overrides.401k.example.yaml`** (Phase 1 in brackets):
+
+| File | Unclassified | Why |
+|---|---|---|
+| Fidelity 401(k) | 8.7% (100.0%) | `BTC LPATH IDX 2030 M` only: `LINIX` proxy is a mixed-region target-date fund, waits for look-through (Phase 2) |
+| Wealthscape | 3.8% (3.8%) | `DVHIX`, `ORNYX`: no provider category |
+| Wealthfront | 0.0% | |
+| Wells Fargo | 0.0% | |
+| **All four** | **4.2% (13.9%)** | |
+
+- **By method, all files:** heuristic 52.0%, fund_level 34.1%, manual 5.8%, proxy 3.9%, unclassified 4.2%.
+- **Estimates:** $655,232.91 (6.0% of the portfolio) is classified from entries marked `estimate`.
+
+## Deviations
+Five new entries in `deviations.md`: the 1b.1 noise rule; for 1b.6, the writable Classify screen, the CLI form, `PORTFOLIO_PROVIDER_FIXTURE`, and a config `TypeError` fix.
+
+## Could not verify
+- Classify screen against the live provider: tested with recorded answers only.
+- The proxies' categories come from the provider as recorded on 2026-11-30; `PTTRX` reports a cash slice of -58.8% (leverage). In a bond fund it nets against the bond slice, giving 94.8% US Bonds and 5.2% Other; the provider's data is taken as is.
