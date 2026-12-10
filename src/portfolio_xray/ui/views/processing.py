@@ -113,6 +113,8 @@ def render_summary(s: dict) -> None:
         )
     n = s["new_securities"]["count"]
     st.markdown(f"- {n} new securit{'y' if n == 1 else 'ies'}")
+    if line := (s.get("refresh_failures") or {}).get("line"):
+        st.info(line)
     if s["open_review_items"]:
         kinds = ", ".join(
             f"{v} {k.replace('_', ' ')}" for k, v in sorted(s["new_review_items"].items())

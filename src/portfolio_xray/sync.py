@@ -280,33 +280,43 @@ def _process_file(ctx, f: InboxFile, sink: SyncSink, run_id: int, should_stop=No
 
 
 def _refresh_stale(ctx, sink: SyncSink) -> dict[str, int]:
-    """Fetch again what the cache holds past its age, for the symbols currently held."""
+    """Ask again for what the cache holds past `lookup_max_age_days`, for the symbols currently
+    held. A refresh that cannot be done leaves the stored data in use and unstamped (the next
+    run tries again); `freshness` counts it. Returns what was attempted."""
     repo, clf = ctx.repo, ctx.classifier
     provider = clf.provider
-    max_age = getattr(provider, "max_age", None)
+    fresh = getattr(provider, "freshness", None)
     out = {"funds": 0, "securities": 0, "filings": 0}
-    if max_age is None:
+    if fresh is None:
         return out
-    cutoff = (datetime.now(UTC) - max_age).isoformat(timespec="seconds")
+    cutoff = fresh.cutoff()
     tickers = sorted({t for s in repo.held_symbols() if (t := normalize_symbol(s, clf.aliases))})
+    before = len(fresh.failed)
     funds, secs = repo.stale_provider_tickers(cutoff, tickers)
     for t in funds:
+        if fresh.host_down(provider.HOST):  # one failed host is asked once per run
+            break
         sink.activity(f"Refreshing fund data for {t}...")
         provider.fund(t)
         out["funds"] += 1
     for t in secs:
+        if fresh.host_down(provider.HOST):
+            break
         sink.activity(f"Refreshing ticker {t}...")
         provider.security(t)
         out["securities"] += 1
     if clf.lookthrough is not None:
+        nport = clf.lookthrough.nport
         for series, cik in repo.stale_filing_series(cutoff, tickers):
+            if fresh.host_down(nport.SEC):
+                break
             sink.activity(f"Checking for new holdings of fund series {series}...")
             try:
-                clf.lookthrough.nport.refresh(series, cik)
+                nport.refresh(series, cik)
                 out["filings"] += 1
-            except Exception:  # a failed refresh keeps the stored filing
+            except Exception:  # counted by freshness; the stored filing stays in use
                 continue
-    if any(out.values()):
+    if any(out.values()) and len(fresh.failed) == before:  # something was refreshed, nothing failed
         sink.activity("Applying refreshed data...")
         reclassify_current(repo, clf)
     return out
@@ -354,6 +364,9 @@ def _report(ctx, run_id, started, outcomes, refreshed, removed, review_mark) -> 
         "new_review_items": kinds,
         "open_review_items": len(repo.list_review_items("open")),
         "refreshed": refreshed,
+        "refresh_failures": getattr(ctx.classifier.provider, "freshness", None).report()
+        if getattr(ctx.classifier.provider, "freshness", None)
+        else {"failed": 0, "hosts": [], "oldest_used": None, "line": None},
         "processed_files_removed": removed,
     }
 

@@ -15,10 +15,11 @@ from __future__ import annotations
 import re
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
 from ..db.repo import Repo
+from ..freshness import FetchError, Freshness
 from ..http import HttpClient
 
 NS = {"n": "http://www.sec.gov/edgar/nport"}
@@ -125,7 +126,7 @@ def list_feed(http: HttpClient, series_id: str, count: int = 10) -> list[tuple[s
         },
     )  # fmt: skip
     if not r.ok:
-        raise RuntimeError(f"SEC filing list for {series_id}: HTTP {r.status}")
+        raise FetchError(f"SEC filing list for {series_id}: HTTP {r.status}", r.status)
     acc = re.findall(r"<accession-number>([^<]+)</accession-number>", r.text)
     dates = re.findall(r"<filing-date>([^<]+)</filing-date>", r.text)
     return list(zip(acc, dates, strict=False))
@@ -135,7 +136,7 @@ def fetch_filing_xml(http: HttpClient, cik: str, accession: str) -> bytes:
     url = ARCHIVE.format(cik=str(int(cik)), acc=accession.replace("-", ""))
     r = http.get(url)
     if not r.ok:
-        raise RuntimeError(f"N-PORT {accession}: HTTP {r.status}")
+        raise FetchError(f"N-PORT {accession}: HTTP {r.status}", r.status)
     return r.content
 
 
@@ -151,46 +152,78 @@ def store(repo: Repo, parsed: ParsedFiling, accession: str) -> int:
 
 
 class NPortStore:
-    """Finds filings through the network once, then serves them from the database."""
+    """Finds filings through the network once, then serves them from the database.
 
-    def __init__(self, repo: Repo, http: HttpClient, max_age_days: int = 30):
-        self.repo, self.http, self.max_age = repo, http, timedelta(days=max_age_days)
+    A stored filing older than the lookup age is checked again. If that check fails for any
+    reason the stored filing is used and nothing is stamped, so the next run tries again; the
+    failure is counted in `freshness`. Only a fund with nothing stored can fail."""
+
+    SEC = "sec.gov"
+
+    def __init__(
+        self, repo: Repo, http: HttpClient, max_age_days: int | None = None,
+        freshness: Freshness | None = None,
+    ):  # fmt: skip
+        self.freshness = freshness or Freshness(max_age_days or 90)
+        self.repo, self.http, self.max_age = repo, http, self.freshness.max_age
         self.label: str | None = None  # the ticker being expanded, for activity lines
         self.activity = None  # callable(text), set by sync
+        self.last_refresh_failed = False
 
     def _fresh(self, row) -> bool:
-        return datetime.now(UTC) - datetime.fromisoformat(row["fetched_at"]) <= self.max_age
+        return self.freshness.is_fresh(row["fetched_at"])
 
     def refresh(self, series_id: str, cik: str):
         """Look for a newer filing of a fund whose newest stored one is stale, and stamp the
-        newest as checked so a quiet fund is not asked again until it is stale again."""
+        newest as checked, but only when the check worked."""
         row = self.ensure(series_id, cik)
-        self.repo.mark_filing_checked(row["filing_id"])
+        if not self.last_refresh_failed:
+            self.repo.mark_filing_checked(row["filing_id"])
         return row
 
     def ensure(self, series_id: str, cik: str, as_of: date | None = None):
         """The stored filing row to use. `as_of` None: the latest. Otherwise the newest filing
         whose period is on or before `as_of` (the one nearest the statement date)."""
+        self.last_refresh_failed = False
         held = self.repo.list_filings(series_id)
+        usable = None  # what is stored and would do, if the check cannot be made
         if as_of is None:
             if held and self._fresh(held[0]):
                 return held[0]
+            usable = held[0] if held else None
         else:
             for h in held:
                 if h["period_date"] <= as_of.isoformat():
                     if self._fresh(h) or h is not held[0]:
                         return h
+                    usable = h
                     break
+        if self.freshness.host_down(self.SEC):  # it failed earlier this run: not asked again
+            return self._use_stored(series_id, usable, None)
         if self.activity:
             self.activity(f"Fetching holdings for {self.label or series_id}...")
-        for accession, _filed in list_feed(self.http, series_id):
-            row = self.repo.get_filing_by_accession(accession)
-            if row is None:
-                parsed = parse_nport(fetch_filing_xml(self.http, cik, accession))
-                store(self.repo, parsed, accession)
-                row = self.repo.get_filing(parsed.series_id, parsed.period_date)
-            if as_of is None or row["period_date"] <= as_of.isoformat():
-                return row
+        try:
+            for accession, _filed in list_feed(self.http, series_id):
+                row = self.repo.get_filing_by_accession(accession)
+                if row is None:
+                    parsed = parse_nport(fetch_filing_xml(self.http, cik, accession))
+                    store(self.repo, parsed, accession)
+                    row = self.repo.get_filing(parsed.series_id, parsed.period_date)
+                if as_of is None or row["period_date"] <= as_of.isoformat():
+                    return row
+        except Exception as e:  # any reason: no network, a status, a timeout, a bad answer
+            return self._use_stored(series_id, usable, e)
         if held and as_of is None:
             return held[0]
         raise FilingNotFound(f"no NPORT-P filing found for series {series_id}")
+
+    def _use_stored(self, series_id: str, usable, exc: BaseException | None):
+        if usable is None:  # nothing stored: this is the one lookup that can fail
+            if exc is not None:
+                self.freshness.failure(self.SEC, f"filings {series_id}", exc, stored=False)
+                raise exc
+            raise FilingNotFound(f"no stored filing for series {series_id}")
+        self.last_refresh_failed = True
+        self.freshness.failure(self.SEC, f"filings {series_id}", exc)
+        self.freshness.used_stored(usable["fetched_at"])
+        return usable

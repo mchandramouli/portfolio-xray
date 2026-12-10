@@ -153,7 +153,9 @@ def create_app(
     @app.get("/warnings")
     def warnings() -> list[str]:
         stale, mixed = eng.thresholds()
-        return q.warnings(eng.read(), date.today(), stale, mixed)
+        out = q.warnings(eng.read(), date.today(), stale, mixed)
+        line = q.refresh_line(eng.read())
+        return [*out, line] if line else out
 
     @app.get("/review/counts")
     def review_counts() -> dict:

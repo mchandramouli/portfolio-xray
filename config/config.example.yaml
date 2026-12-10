@@ -1,5 +1,6 @@
 keep_processed: 90d        # none | 90d | all
 stale_account_days: 45
+lookup_max_age_days: 90   # stored lookups (fund holdings, fund list, stock details) are reused this long
 mixed_dates_days: 14
 drop_guard_pct: 25
 cd_short_as_cash: false

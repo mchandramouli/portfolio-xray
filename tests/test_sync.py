@@ -220,7 +220,7 @@ def test_stale_cache_entries_are_refreshed_and_current_ones_are_not(tmp_path):
     assert first is not None
     rep = run_sync(ctx)
     assert calls == [] and rep["refreshed"] == {"funds": 0, "securities": 0, "filings": 0}
-    old = (datetime.now(UTC) - timedelta(days=60)).isoformat(timespec="seconds")
+    old = (datetime.now(UTC) - timedelta(days=120)).isoformat(timespec="seconds")
     ctx.repo.conn.execute("UPDATE fund_profiles SET fetched_at = ?", (old,))
     ctx.repo.conn.execute(
         "UPDATE securities SET fetched_at = ? WHERE security_id = 'TICKER:AAPL'", (old,)

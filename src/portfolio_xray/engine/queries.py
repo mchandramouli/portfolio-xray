@@ -144,6 +144,23 @@ def warnings(conn: sqlite3.Connection, today: date, stale_days: int, mixed_days:
     return out
 
 
+def refresh_line(conn: sqlite3.Connection) -> str | None:
+    """The sentence the latest finished run wrote about lookups it could not refresh, if any.
+    One plain line, no amount."""
+    import json
+
+    row = conn.execute(
+        "SELECT report FROM sync_runs WHERE status = 'done' AND report IS NOT NULL "
+        "ORDER BY run_id DESC LIMIT 1"
+    ).fetchone()
+    if not row:
+        return None
+    try:
+        return (json.loads(row[0]).get("refresh_failures") or {}).get("line")
+    except ValueError:
+        return None
+
+
 # --- review --------------------------------------------------------------------------------
 def review_counts(conn: sqlite3.Connection) -> dict:
     """Open review items by kind, and the number of snapshots held after a sharp drop."""
