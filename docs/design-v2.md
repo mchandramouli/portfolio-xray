@@ -112,6 +112,18 @@ Reviewed 2026-12-02. Phase 3c passed and its deviations are accepted. Two rules 
 | Failed refresh | When a refresh fails for any reason, the stored data is used, however old. Look-through never switches off because a refresh failed. The run says what could not be refreshed and how old the data used is |
 | One database | Settings that are settings live in files; what the page saves to the database is data. It stays one database |
 
+### Changes after the Phase 3d review
+Reviewed 2026-12-02. Phase 3d met its exit checks; one rule was wrong and is changed (task 3.27).
+
+| Area | Change |
+|---|---|
+| When a host is given up on | After three failures in a row in one run, reset by any success. An offline refusal or a missing SEC contact ends it at once. It was one failure of any kind, so one ticker's error stopped every later lookup: on a first run with nothing stored, Unclassified went from 4.23% to 70.64% |
+| Lookups with nothing stored | A failed one is counted and reported, and asked for again on the next run. It was silent |
+| Saves from the page | Each save starts with no memory of earlier failures |
+| Empty answer | A feed answer with no usable filing never replaces a stored filing |
+| Child fund | A child fund that cannot be looked up is kept as a fund; the parent is still looked through |
+| Warning wording | Counts funds, not every stock inside them |
+
 Product direction, stated by the user on 2026-11-30: anyone can download the app and run it locally as a container pointed at the folder where they drop new statements; brokerages are added over time; it later becomes an interactive agent.
 
 ## Goal
