@@ -12,10 +12,10 @@ Start here after a break. Check `git log` and the ticks in [tasks.md](tasks.md) 
 
 | Item | State |
 |---|---|
-| Built and reviewed | Phases 0, 1, 1b, 2, 3a, 3b, 3c-1, 3c-2, 3d and tasks 3.27 to 3.30. 799 tests at the end of 3.30 |
+| Built and reviewed | Phases 0, 1, 1b, 2, 3a, 3b, 3c-1, 3c-2, 3d and tasks 3.27 to 3.31. 800 tests at the end of 3.31 |
 | What the app is now | One engine process owns the database and does all the work; the web app and the CLI call its local API; one container runs both; the data is a host folder |
-| With the builder | A short live rerun for the real request counts (user said yes, 2026-12-02; pasting the prompt is the go-ahead). Task 3.30 is commit `57131f5`, reviewed 2026-12-02 |
-| Next for the reviewer | Review the "Live rerun after 3.30" section in spike-findings.md. Then release step 2, fix the docs (guide, README, the pitch's alpha-status paragraph), with the Deploy button |
+| With the builder | Nothing. Task 3.31 is commit `2de13d0`, reviewed 2026-12-03. Release steps 1 and 2 are complete |
+| Next for the reviewer | Nothing until the user has done release step 3 (squash to a new root commit). Then, before any push, check the new history holds no email; then step 5, the user's own clean test |
 | After that | "Release steps before testers" in tasks.md: live cold run, fix docs, squash to a new root commit and push (user), the user's own clean test, then testers |
 | Then | Phase 4, not broken into tasks: targets and drift, account-type view, history, MCP source adapter |
 
@@ -298,6 +298,59 @@ Passed. 789 tests, ruff clean. Deviations accepted, including the changed 3.28 a
 
 Not verified: a marked held fund becoming looked through when a filing arrives, on the samples (all five are never looked through; the builder's test does it with a made-up holding). One reviewer probe result (QLERX) was thrown out: the probe reused an accession number.
 
+## Live rerun review (2026-12-03)
+Run by the builder after 3.30; the reviewer read the write-up and checked the commit. Nothing rerun.
+
+### What it showed
+- Run 1: **2.6 s**, 1 request to SEC (the money-market fund inside GSIMX), none to OpenFIGI or the data provider, no failure. Run 2, empty inbox: 1.0 s, **no request to any host**. Both now measured on the real network.
+- $10,982,628.03, Unclassified 0.93%, look-through 32.28%. UNKNOWN securities 92. One mark; no filing stored for the five kept-whole funds.
+- Container log: one `URL: http://127.0.0.1:8501` line; no External URL, Network URL or checkip line.
+- The first live run's 49 s was almost all the four unused filings: 49.2 s to 2.6 s.
+- Zero occurrences of the SEC contact in the commit, its message and tracked files (reviewer's count).
+
+### Still not measured
+- A save's wait during a long run: one sample only (0.023 s), the run was too short. 3c-2 finding 1 stays open until a portfolio with funds outside the bundle is run.
+- A first run on funds outside the bundle; the 82 minutes of Phase 2 with nothing cached is the only figure for that end.
+- The 429, 5xx and timeout columns on the real network: nothing failed.
+- From about 2027-02-28 the bundle's dates pass 90 days and a first run refetches (reviewer's estimate from 3d: about 6,200 stock details, about 35 minutes at 0.34 s each; not measured).
+
+### Doc fixes proposed (release step 2)
+1. Guide, "Why the first run is slower": say what was measured. A portfolio the built-in lookups cover took about 3 seconds and made one request; anything not covered is looked up once and can take minutes per large fund.
+2. Guide: the built-in lookups were collected on 2026-11-30 and are reused for 90 days, so a first run after about the end of February 2027 looks them up again and takes much longer, unless the bundle is rebuilt before then. Add the bundle rebuild to the open items.
+3. README: there is none. Write a short one (what it is, the privacy promises, `./start.sh`, link to the guide).
+4. Pitch: replace the alpha-status paragraph (look-through and the one-command container are built) and add the OpenFIGI-key sentence. The pitch lives in memory, not the repo.
+5. Hide Streamlit's Deploy button and menu (`client.toolbarMode`), with a browser test. This is code, so it needs the builder.
+6. Command line: "1 position" and "snapshot" plurals, updating the three tests that pin the old wording. Code, optional.
+
+## Decisions after the live rerun (user, 2026-12-03)
+- The six doc fixes were accepted as listed. Items 1, 2, 3, 5 and 6 are task 3.31 for the builder; item 4, the pitch, was done by the reviewer.
+- **Open item added:** rebuild the bundle before about 2027-02-28, or first runs refetch everything.
+
+## Task 3.31 review (2026-12-03)
+Passed. 800 tests, ruff clean. Deviations accepted, including `client.toolbarMode minimal` (the builder tried `viewer` first; it left the menu).
+
+### What the 3.31 review confirmed
+- **Guide:** the only figures are 3 seconds, one request, 320 positions, about 70 funds and 90 days; each is in spike-findings.md. No time is given for a run after the lookups age.
+- **README:** its opening paragraph, all five rows of the "What leaves your computer" table and the paragraph under it are in the guide word for word. No email-shaped string. The one in the guide is a placeholder at example.com.
+- **Deploy button:** container built and started with a dead proxy; the page has no Deploy text, no main menu and no deploy button. A run through the page still drew 2 charts, 7 tables and 3 filters with no page error. With the option set back to `auto` the builder's browser test fails.
+- **Command line:** a one-position file prints "1 position", a two-position file "2 positions", and rebuild "rebuilt 2 snapshots".
+- Zero occurrences of the SEC contact in the diff, commit message and tracked files.
+
+### What the 3.31 review found
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| 1 | Low | The README says "plus a generic CSV template for anything else" and gives no path or link to it; the guide has the path | Open; one line when the README is next touched |
+
+Not verified: `./start.sh` from a fresh clone as the README gives it (that is release step 5, the user's clean test).
+
+## Task 3.31 review checklist
+- **Tests and lint.**
+- **Guide:** every time and count traced to spike-findings.md; no time given for a run after the bundle ages; the privacy table unchanged and still true.
+- **README:** read it against the pitch's promises; no email-shaped string, no personal detail; the start command works as written.
+- **Deploy button:** make the browser test fail by removing the option; build the container and look at the page; check the menu is gone too and nothing else the page needs went with it.
+- **Command line:** one-position import, and the plural for several.
+- **Privacy scan** of the diff, commit message and tracked files.
+
 ## Task 3.30 review (2026-12-02)
 Passed. 799 tests, ruff clean. Deviations accepted, including the changed 3.29 test helper and the CLI wording left alone.
 
@@ -470,6 +523,7 @@ Not verified: the real request counts and that run 2 asks SEC nothing on the rea
 - **Look-through share:** the builder reports 95.6% of fund dollars; the reviewer measured 84.8% across all funds including Alternatives and did not reproduce the builder's denominator.
 - **Engine API has no login.** On a Python install any local program can call it, as it can already open the page. Decide before beta whether a token is needed.
 - **Before alpha testers:** the release steps in tasks.md ("Release steps before testers"). The squash must be a new root commit, because the contact email is in early commits.
+- **Bundle age:** the bundled lookups date from 2026-11-30 and pass 90 days about 2027-02-28. Rebuild the bundle before then (it needs a live run and the scrub of nothing personal, as in 3.10), or a first run refetches everything.
 - **Phase 4** is not broken into tasks: targets and drift, account-type view, history, the MCP source adapter. The engine API is what the adapter and the agent will call.
 
 ## Not verified so far
