@@ -467,7 +467,27 @@ Local HTTP, JSON. Default address `127.0.0.1:8502`; `PORTFOLIO_ENGINE_URL` tells
 | Writes | SEC contact, OpenFIGI key (save, clear), account name and type, name a waiting file, confirm or discard a held statement, dismiss an item, save a classification |
 | Maintenance | `POST /backup`, `POST /rebuild` |
 
-The builder fills in the exact paths in task 3.17 and 3.18 and lists them here.
+### Paths (task 3.17: reads)
+| Path | Returns |
+|---|---|
+| `GET /health` | `{ok, ready}` |
+| `GET /state` | `{contact_set, openfigi_key_set, counts{accounts, current_snapshots, open_review_items}, inbox, recovered}` |
+| `GET /inbox` | The files waiting: `[{name, size_bytes, source_id}]`. `name` has long digit runs masked; no path |
+| `GET /exposures?account=&account_type=&institution=` | `{columns, rows}` of current exposure rows. Each filter may repeat. A missing dimension reads `Unknown`, a missing account type `Unknown type` |
+| `GET /filters` | `[{account_key, label, institution, account_type}]` for the sidebar |
+| `GET /coverage/accounts` | One row per current account: label, institution, type, statement date, date source, status, cash included, value in cents |
+| `GET /coverage/lookthrough` | One row per look-through fund: oldest and newest filing date, value, tail and Other cents |
+| `GET /coverage/unclassified` | Why each Unclassified holding is: holding, reason, value, account label |
+| `GET /warnings` | Plain sentences (stale, mixed dates, incomplete, cash not included) |
+| `GET /review/counts` | `{by_kind, held_snapshots}` |
+| `GET /review/accounts` | Open accounts for naming and typing |
+| `GET /review/files` | Files that need an account name, with the name given so far |
+| `GET /review/items` | Open items that have no screen of their own: `{item_id, kind, ref}` |
+| `GET /unclassified` | Current Unclassified holdings, one row per security, biggest first |
+| `GET /sync` | The running or latest run: `{run_id, status, started_at, files[], stage, activity[], reason, summary}` |
+| `POST /sync` | Starts a run, or returns the running one: `{run_id, started}` |
+
+Reads use a read-only connection and never wait for a writer. They return committed rows only, so a snapshot still `building` is never in them. The data-frame shaping the page does (drill, top names, overlap, method shares) is done in the web app from `/exposures`, in `ui/frames.py` (task 3.20).
 
 Schema changes in 3c, edited in place: `sync_files` and `sync_activity` are removed; `sync_runs` keeps `run_id`, `started_at`, `finished_at`, `status` and `report` and loses `pid`, `heartbeat_at`, `stage`, `stage_done`, `stage_total` and `eta_seconds`. The journal stays WAL.
 

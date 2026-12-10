@@ -10,13 +10,13 @@ from __future__ import annotations
 import logging
 from collections.abc import Callable
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Annotated, Any
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Query, Request
 from fastapi.responses import JSONResponse
 
 from ..paths import DataPaths
-from .core import Engine
+from .core import Engine, NotReady
 
 CLIENT_HEADER = "X-Portfolio-Client"
 log = logging.getLogger("portfolio_xray.engine")
@@ -81,6 +81,12 @@ def create_app(
     async def api_error(_: Request, e: ApiError):
         return JSONResponse({"error": e.message}, status_code=e.status)
 
+    @app.exception_handler(NotReady)
+    async def not_ready(_: Request, e: NotReady):
+        return JSONResponse(
+            {"error": "The engine is starting. Try again in a moment."}, status_code=503
+        )
+
     @app.exception_handler(Exception)
     async def unexpected(_: Request, e: Exception):
         log.error("unexpected error: %s", type(e).__name__)  # the type only; never a value
@@ -93,6 +99,65 @@ def create_app(
     @app.get("/state")
     def state() -> dict:
         return eng.state()
+
+    # --- reads ------------------------------------------------------------------------
+    from datetime import date
+
+    from . import queries as q
+
+    @app.get("/inbox")
+    def inbox() -> list[dict]:
+        return eng.inbox()
+
+    @app.get("/exposures")
+    def exposures(
+        account: Annotated[list[str] | None, Query()] = None,
+        account_type: Annotated[list[str] | None, Query()] = None,
+        institution: Annotated[list[str] | None, Query()] = None,
+    ) -> dict:
+        f = q.Filters(tuple(account or ()), tuple(account_type or ()), tuple(institution or ()))
+        return q.exposures(eng.read(), f)
+
+    @app.get("/filters")
+    def filters() -> list[dict]:
+        return q.filter_options(eng.read())
+
+    @app.get("/coverage/accounts")
+    def coverage_accounts() -> list[dict]:
+        return q.accounts_table(eng.read())
+
+    @app.get("/coverage/lookthrough")
+    def coverage_lookthrough() -> list[dict]:
+        return q.lookthrough_coverage(eng.read())
+
+    @app.get("/coverage/unclassified")
+    def coverage_unclassified() -> list[dict]:
+        return q.unclassified_reasons(eng.read())
+
+    @app.get("/warnings")
+    def warnings() -> list[str]:
+        stale, mixed = eng.thresholds()
+        return q.warnings(eng.read(), date.today(), stale, mixed)
+
+    @app.get("/review/counts")
+    def review_counts() -> dict:
+        return q.review_counts(eng.read())
+
+    @app.get("/review/accounts")
+    def review_accounts() -> list[dict]:
+        return q.accounts_for_editing(eng.read())
+
+    @app.get("/review/files")
+    def review_files() -> list[dict]:
+        return q.files_needing_a_name(eng.read())
+
+    @app.get("/review/items")
+    def review_items() -> list[dict]:
+        return q.open_review_items(eng.read())
+
+    @app.get("/unclassified")
+    def unclassified() -> list[dict]:
+        return q.unclassified_holdings(eng.read())
 
     @app.post("/sync")
     def start_sync() -> dict:
