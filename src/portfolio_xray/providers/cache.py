@@ -3,7 +3,8 @@
 * A hit never calls the provider.
 * A miss ("the provider does not know this ticker") is cached too.
 * A transient `ProviderError` is not cached: the next run retries.
-* Entries older than `max_age_days` (monthly, per the design) are fetched again.
+* Entries older than `lookup_max_age_days` (90 by default) are asked for again. If that fails
+  for any reason the stored row is used and left unstamped, so the next run asks again.
 """
 
 from __future__ import annotations
