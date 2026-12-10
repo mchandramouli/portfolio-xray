@@ -14,8 +14,8 @@ Start here after a break. Check `git log` and the ticks in [tasks.md](tasks.md) 
 |---|---|
 | Built and reviewed | Phases 0, 1, 1b, 2, 3a, 3b, 3c-1, 3c-2, 3d and tasks 3.27, 3.28 and 3.29. 789 tests at the end of 3.29 |
 | What the app is now | One engine process owns the database and does all the work; the web app and the CLI call its local API; one container runs both; the data is a host folder |
-| With the builder | The live cold run, from the prompt given to the user on 2026-12-02 (pasting it is the user's go-ahead). Task 3.29 is commit `39687f4`, reviewed 2026-12-02 |
-| Next for the reviewer | Review the written results of the live cold run ("Live cold run" in spike-findings.md). |
+| With the builder | Task 3.30, the live cold run fixes (user said yes, 2026-12-02). Docs not yet committed by the user when this was written; the prompt was given the same day |
+| Next for the reviewer | Review 3.30 with the "Task 3.30 review checklist" below. Then release step 2, fix the docs |
 | After that | "Release steps before testers" in tasks.md: live cold run, fix docs, squash to a new root commit and push (user), the user's own clean test, then testers |
 | Then | Phase 4, not broken into tasks: targets and drift, account-type view, history, MCP source adapter |
 
@@ -258,6 +258,26 @@ Passed. 779 tests, ruff clean. Deviations accepted, including the memo clear bef
 - **Task 3.29:** a "no filing" answer from SEC is remembered per series for `lookup_max_age_days`. The user accepts that a fund which starts filing is picked up late: "if this is an issue we can come back and change it", or lower the setting for a while to force a refresh. Note: the setting is one number for every lookup, so lowering it also refetches everything else older than it.
 - **Live cold run by the builder** (user, to save cost): the reviewer writes the prompt and reviews the written results.
 
+## Live cold run review (2026-12-02)
+Run by the builder in the container on the real network; the reviewer read the write-up and the code, and reran nothing live.
+
+### What it showed
+- Run 1: 49.2 s for the four samples on the shipped bundle. Run 2, empty inbox: 1.0 s. $10,982,628.03, Unclassified 0.93%, look-through 32.28%: the offline numbers.
+- No failure, no warning line, no 429 or 5xx seen. UNKNOWN securities 92 before and after, so the provider did not answer "unknown" for known tickers (3.27 finding 5 did not show).
+- The "1 holding could not be looked up" line did not appear: SEC answered for the money-market fund inside GSIMX (3.27 finding 3 is an offline-only effect).
+- Zero occurrences of the SEC contact in the commit, its message and tracked files (reviewer's count).
+
+### Findings
+| # | Severity | Finding | Status |
+|---|---|---|---|
+| 1 | High (privacy promise) | The container log prints Streamlit's "External URL". Read in the code, not run: with the web app on 0.0.0.0 and headless, Streamlit's start-up asks `checkip.amazonaws.com` for the machine's public address. That is an outside call to a host that is not a lookup of a security, on every start, and the pitch says there are none. Setting `browser.serverAddress` takes the branch that prints one URL and makes no such call | 3.30 |
+| 2 | Medium | ARCIX, ECSWX, QDSRX and QLERX have filings at the real SEC. Run 1 downloaded and stored all four (`filings: 4`) and none is used: they are Alternatives, never looked through. Confirms 3.29 finding 1 with real data | 3.30 |
+| 3 | Medium | Requests per host could not be measured: the run report carries no counts (`HttpClient.requests_made` exists but is not reported). So the first-run request count, and whether run 2 asked SEC anything, are unknown | 3.30 |
+| 4 | Low | Save wait during a live run not measured: the builder's probe wrote the same value each time (slowest 0.163 s, median 0.004 s, 12 saves). 3c-2 finding 1 is still open | Open |
+| 5 | Low | Page: "1 positions"; "No files waiting" above four bars marked Done; account Name/Type forms with no hint of what the type is for; a Streamlit deprecation warning (`use_container_width`) in the log | 3.30 |
+
+Not verified: anything below the fold of the page; the filters; Linux and Windows; a portfolio with funds outside the bundle (the 49 s is for a portfolio the bundle covers).
+
 ## Task 3.29 review (2026-12-02)
 Passed. 789 tests, ruff clean. Deviations accepted, including the changed 3.28 assertion and the mark for a statement dated before every stored filing.
 
@@ -277,6 +297,15 @@ Passed. 789 tests, ruff clean. Deviations accepted, including the changed 3.28 a
 | 3 | Note | The mark for the money-market fund inside GSIMX (S000009242) is only rechecked when a look-through reaches it, not by an empty-inbox run | Accepted |
 
 Not verified: a marked held fund becoming looked through when a filing arrives, on the samples (all five are never looked through; the builder's test does it with a made-up holding). One reviewer probe result (QLERX) was thrown out: the probe reused an accession number.
+
+## Task 3.30 review checklist
+- **Tests and lint.**
+- **No outside call:** read the builder's test and make it fail by removing the option. Build the image, start it with a dead proxy under another project name; the log has no "External URL" or "Network URL"; the page opens. If possible, start it with the network on and watch for a connection to any host that is not SEC, OpenFIGI or the provider (not done so far by anyone).
+- **Funds never looked through:** stub SEC offering filings for ARCIX, ECSWX, QDSRX, QLERX; 1 feed request in run 1; nothing stored for them; rows equal 3.29 row for row. A fund whose class is not known yet is still asked. Check the rule is the classifier's, not a second copy.
+- **Request counts:** equal the stub's own counts; zeros on an empty-inbox run; a 503 and a timeout in the right column; nothing but counts in the report.
+- **Page:** "1 position", the last-run heading, the account-type hint; look at it.
+- **Docs:** guide privacy section, build-spec network rules.
+- **Afterwards, the user's call:** a short live rerun would give the real request counts and confirm run 2 asks nothing.
 
 ## Task 3.29 review checklist
 - **Tests and lint.**
