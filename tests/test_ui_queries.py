@@ -48,32 +48,61 @@ def test_children_sorted_largest_first_negatives_last():
     assert kids.iloc[-1]["value_cents"] == -50
 
 
-def test_levels_with_only_unknown_are_skipped():
-    # bonds: region US, then cap/style/sector are all Unknown, so land on the underlying level
-    path = q.drill_down(DF, [], "US Bonds")
-    assert path == ["US Bonds"]  # region has a real value; stop there
-    path = q.drill_down(DF, path, "US")
-    assert path == ["US Bonds", "US", "Unknown", "Unknown", "Unknown"]
-    assert q.next_level(DF, path) == "underlying_name"
+def test_levels_with_one_value_are_skipped():
+    # US Equity: every row is region US, so the drill goes straight to size
+    eq = q.drill_down(DF, [], "US Equity")
+    assert eq == ["US Equity", "US"] and q.next_level(DF, eq) == "cap"
+    # bonds: region US, then cap, style and sector are all Unknown: land on the underlying level
+    bonds = q.drill_down(DF, [], "US Bonds")
+    assert bonds == ["US Bonds", "US", "Unknown", "Unknown", "Unknown", "Fund"]
+    assert q.next_level(DF, bonds) == "source_holding"  # the one bond group has one name too
     # cash: region is already Unknown, so everything through sector is skipped at once
     cash = q.drill_down(DF, [], "Cash")
-    assert cash == ["Cash", "Unknown", "Unknown", "Unknown", "Unknown"]
-    assert q.next_level(DF, cash) == "underlying_name"
+    assert cash == ["Cash", "Unknown", "Unknown", "Unknown", "Unknown", "Sweep"]
+    assert q.next_level(DF, cash) == "source_holding"
 
 
-def test_a_level_with_unknown_and_real_values_is_not_skipped():
+def test_a_one_value_level_that_is_not_unknown_is_skipped_and_nothing_is_lost():
+    df = frame(
+        [dict(asset_class="A", region="US", cap="Large", style="Blend", value_cents=7),
+         dict(asset_class="A", region="US", cap="Mid", style="Blend", value_cents=5),
+         dict(asset_class="B", region="Intl", cap="Large", style="Blend", value_cents=3)]
+    )  # fmt: skip
+    # region is "US" in every row under A, and style is "Blend" in every row under A and cap
+    assert q.effective_path(df, ["A"]) == ["A", "US"]
+    big = q.drill_down(df, ["A"], "US")
+    assert big == ["A", "US"] and q.next_level(df, big) == "cap"
+    large = q.drill_down(df, big, "Large")
+    # style ("Blend") and sector, name and holding ("Unknown") each have one value: all skipped
+    assert large == ["A", "US", "Large", "Blend", "Unknown", "Unknown"]
+    # the rows under a path are the rows under its skipped prefix; the level total is unchanged
+    assert q.apply_path(df, ["A"])["value_cents"].sum() == 12
+    assert q.apply_path(df, q.effective_path(df, ["A"]))["value_cents"].sum() == 12
+    assert q.level_children(df, q.effective_path(df, ["A"]))["value_cents"].sum() == 12
+    # several levels in a row can be skipped
+    one = frame([dict(asset_class="Z", region="R", cap="C", style="S", sector="T", value_cents=4)])
+    assert q.effective_path(one, ["Z"]) == ["Z", "R", "C", "S", "T", "Unknown"]
+
+
+def test_a_level_with_two_values_is_not_skipped_even_if_one_is_unknown():
     mixed = frame(
         [dict(asset_class="A", region="US", cap="Large", value_cents=1),
          dict(asset_class="A", region="US", cap="Unknown", value_cents=1)]
     )  # fmt: skip
-    assert q.drill_down(mixed, [], "A") == ["A"]
+    assert q.drill_down(mixed, [], "A") == ["A", "US"]  # region has one value; cap has two
     assert q.effective_path(mixed, ["A", "US"]) == ["A", "US"]
 
 
-def test_breadcrumb_hides_skipped_unknown_steps_and_up_works_from_it():
+def test_breadcrumb_shows_the_values_chosen_and_not_the_skipped_levels():
+    eq = q.drill_down(DF, [], "US Equity")
+    assert [c[0] for c in q.breadcrumb(DF, eq)] == ["All", "US Equity"]  # "US" was skipped
+    large = q.drill_down(DF, eq, "Large")
+    crumbs = q.breadcrumb(DF, large)
+    assert [c[0] for c in crumbs] == ["All", "US Equity", "Large"]
+    assert [c[1] for c in crumbs] == [0, 1, 3]  # "Large" is the third step of the path
+    assert q.drill_up(large, 1) == ["US Equity"]  # a click on "US Equity" keeps its step only
     cash = q.drill_down(DF, [], "Cash")
-    crumbs = q.breadcrumb(cash)
-    assert [c[0] for c in crumbs] == ["All", "Cash", "Unknown"]  # one Unknown, not four
+    assert [c[0] for c in q.breadcrumb(DF, cash)] == ["All", "Cash"]  # four skipped steps
     assert q.drill_up(cash, 0) == [] and q.drill_up(cash, 1) == ["Cash"]
     assert q.drill_up(["a", "b", "c"], 99) == ["a", "b", "c"] and q.drill_up(["a"], -3) == []
 
@@ -81,13 +110,16 @@ def test_breadcrumb_hides_skipped_unknown_steps_and_up_works_from_it():
 def test_down_then_up_round_trip():
     path = []
     seen = [path]
-    for value in ("US Equity", "US", "Large"):
+    for value in ("US Equity", "Large"):  # the user's two clicks; "US" is skipped in between
         path = q.drill_down(DF, path, value)
         seen.append(path)
-    assert path == ["US Equity", "US", "Large"]
-    for i in (2, 1, 0):
-        path = q.drill_up(path, i)
-        assert path == seen[i]
+    assert seen[1] == ["US Equity", "US"]
+    assert seen[2] == ["US Equity", "US", "Large", "Blend"]  # style has one value: skipped too
+    assert [c[0] for c in q.breadcrumb(DF, path)] == ["All", "US Equity", "Large"]
+    path = q.drill_up(path, 1)  # the "US Equity" part: its own step only
+    assert path == ["US Equity"]
+    assert q.effective_path(DF, path) == seen[1]  # the page re-applies the skip
+    assert q.drill_up(path, 0) == []
 
 
 def test_last_level_does_not_go_deeper():
@@ -208,6 +240,137 @@ def test_app_renders_the_sample_database_without_errors(sample_db, monkeypatch):
         at.run()
         assert not at.exception
         labels = [b.label for b in at.button if b.key and b.key.startswith("crumb")]
-        assert labels[0] == "All" and labels[1] == "Cash"
+        assert labels[0] == "All >" and labels[1] == "Cash"  # the last part is the current one
     finally:
         emb.stop()
+
+
+# --- task 3.32 (g), (h), (i) and (j): the tables' own arithmetic ----------------------------
+def _stocks(n_funds=3, per=40):
+    """Stocks held through funds, plus funds not looked through, bonds and cash."""
+    rows = []
+    for f in range(n_funds):
+        for k in range(per):
+            rows.append(dict(
+                asset_class="US Equity", region="US", cap="Large", style="Blend",
+                sector="Tech", underlying_name=f"Co{k}", security_id=f"S{k}",
+                source_holding=f"FUND{f}", method="lookthrough", value_cents=100 + k + f,
+            ))  # fmt: skip
+    rows += [
+        dict(asset_class="US Equity", region="US", cap="Large", style="Blend", sector="Tech",
+             underlying_name="Fund as a whole", security_id=None, source_holding="X",
+             method="fund_level", value_cents=777),
+        dict(asset_class="US Bonds", underlying_name="Bonds (US)", security_id=None,
+             source_holding="B", method="lookthrough", value_cents=555),
+        dict(asset_class="Cash", underlying_name="Sweep", security_id="CASH1",
+             source_holding="C", method="heuristic", value_cents=333),
+        dict(asset_class="US Equity", underlying_name="Mystery", security_id=None,
+             source_holding="M", method="unclassified", value_cents=222),
+    ]  # fmt: skip
+    df = frame(rows)
+    df["security_id"] = df["security_id"].astype(object)
+    return df
+
+
+def test_contributors_title_count_and_not_shown_amount_come_from_the_frame():
+    df = _stocks()
+    sub = q.apply_path(df, ["US Equity"])
+    top, count, not_shown = q.contributors(sub)
+    groups = sub.groupby(["underlying_name", "source_holding", "method"])["value_cents"].sum()
+    here = int(sub["value_cents"].sum())
+    assert count == len(groups) and len(top) == 25
+    assert q.contributors_title(count) == f"Top 25 of {len(groups):,} contributors"
+    assert int(top["value_cents"].sum()) + not_shown == here  # shown plus not shown = the level
+    assert not_shown == int(groups.sort_values(ascending=False).iloc[25:].sum())
+    assert top["Share"].iloc[0] == q.pct(int(top["value_cents"].iloc[0]), here)
+
+
+def test_contributors_with_25_or_fewer_rows_has_a_plain_title_and_nothing_left_out():
+    sub = q.apply_path(DF, ["US Equity"])
+    top, count, not_shown = q.contributors(sub)
+    assert count <= 25 and not_shown == 0 and q.contributors_title(count) == "Contributors"
+
+
+@pytest.mark.parametrize("flt", [None, "FUND0"])
+def test_top_names_three_parts_add_to_the_total_to_the_cent(flt):
+    df = _stocks()
+    if flt:  # a filter, as an account filter would: only some rows remain
+        df = df[df["source_holding"].isin([flt, "B", "C"])]
+    parts = q.name_totals(df, 25)
+    total = int(df["value_cents"].sum())
+    assert parts["total"] == total
+    assert parts["top"] + parts["other_singles"] + parts["not_single"] == total
+    shown = q.top_names(df, 25)
+    assert parts["top"] == int(shown["value_cents"].sum()) and len(shown) == 25
+    singles = q.single_names(df)
+    assert parts["top"] + parts["other_singles"] == int(singles["value_cents"].sum())
+    assert q.name_count(df) == singles["security_id"].nunique() == 40
+    # the funds not looked through, the bond group, the cash line and Unclassified are not names;
+    # the filter keeps the bond (B) and cash (C) rows but not the others
+    kept = {"B", "C"} if flt else {"X", "B", "C", "M"}
+    assert parts["not_single"] == int(df[df["source_holding"].isin(kept)]["value_cents"].sum())
+    if not flt:
+        assert parts["not_single"] == 777 + 555 + 333 + 222
+
+
+def test_the_method_table_total_equals_the_portfolio_total_and_every_method_is_explained():
+    df = _stocks()
+    t = q.method_table(df)
+    assert t.iloc[-1]["Method"] == "Total" and t.iloc[-1]["Value"] == q.fmt_money(
+        int(df["value_cents"].sum())
+    )
+    listed = [m for m in t["Method"] if m != "Total"]
+    assert set(listed) == set(df["method"]) and listed == sorted(listed, key=q.METHODS.index)
+    for method in listed:  # each method that appears has a sentence
+        assert q.METHOD_EXPLANATIONS[method].endswith(".")
+        assert (
+            t.loc[t["Method"] == method, "What it means"].iloc[0] == q.METHOD_EXPLANATIONS[method]
+        )
+    assert set(q.METHODS) == set(q.METHOD_EXPLANATIONS)  # and no method is without one
+    parts = [int(df.loc[df["method"] == m, "value_cents"].sum()) for m in listed]
+    assert sum(parts) == int(df["value_cents"].sum())
+
+
+def test_the_drill_table_uses_plain_names_and_the_chart_has_no_here_label():
+    kids = q.level_children(DF, [])
+    shown = q.drill_table(kids, "asset_class", int(DF["value_cents"].sum()))
+    assert list(shown.columns) == ["Asset class", "Value", "Share"]
+    cap = q.drill_table(q.level_children(DF, ["US Equity", "US"]), "cap", 1000)
+    assert list(cap.columns) == ["Size", "Value", "Share"]
+    fig = q.level_chart(kids[kids["value_cents"] > 0], "asset_class")
+    assert "here" not in list(fig.data[0].labels) and (fig.data[0].parents == "").all()
+
+
+def test_held_holdings_with_no_symbol_or_cusip_have_empty_text_never_nan():
+    rows = [
+        dict(symbol=None, cusip=None, description="NO ID", reason="r", value_cents=100),
+        dict(symbol=None, cusip="123456789", description="BY CUSIP", reason="r", value_cents=200),
+        dict(symbol="AB", cusip=None, description="BY SYMBOL", reason="r", value_cents=300),
+    ]
+    held = q.held_frame(rows)
+    assert not held[["symbol", "cusip"]].isna().any().any()
+    labels = [q.holding_label(r) for r in held.to_dict("records")]
+    assert labels == ["NO ID | $1.00", "123456789 | BY CUSIP | $2.00", "AB | BY SYMBOL | $3.00"]
+    assert all("nan" not in label for label in labels)
+    body = q.classify_body(held.iloc[0].to_dict(), "VOO", None, "confirmed")
+    assert body["description"] == "NO ID" and body["symbol"] is None and body["cusip"] is None
+    import json
+
+    json.dumps(body, allow_nan=False)  # what the engine client does: no NaN gets through
+    cusip = q.classify_body(held.iloc[1].to_dict(), "VOO", None, "confirmed")
+    assert cusip["cusip"] == "123456789" and cusip["description"] is None
+    sym = q.classify_body(held.iloc[2].to_dict(), "VOO", None, "confirmed")
+    assert sym["symbol"] == "AB" and sym["cusip"] is None and sym["description"] is None
+
+
+def test_the_contact_form_joins_name_and_email_and_refuses_a_bad_email():
+    from portfolio_xray.ui.views.setup import join_contact
+
+    assert join_contact("  Test   Person ", " person@example.invalid ") == (
+        "Test Person person@example.invalid",
+        None,
+    )
+    for name, email in (("", "a@b.c"), ("N", ""), ("N", "no-at-sign"), ("N", "@b.c"),
+                        ("N", "a@"), ("N", "a b@c.d")):  # fmt: skip
+        contact, problem = join_contact(name, email)
+        assert contact == "" and problem

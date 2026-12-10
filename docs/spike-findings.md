@@ -794,3 +794,25 @@ Tests: **800 passed** (799 + 1 browser test); ruff clean. Four tests changed the
 | README has no email-shaped string | None found |
 
 **Could not verify.** The look of the page without the menu was checked only by the test's selectors, not by eye. The guide's placeholder `you@example.com` (an existing line) is the only email-shaped text in the guide.
+
+## Task 3.32 results (page fixes)
+Tests: **816 passed** (800 + 16); ruff clean. Browser tests ran on the four samples with no overrides file (shipped bundle, the provider answering from the recording).
+
+| Exit check | Result |
+|---|---|
+| Classify: pick "VANG 500 INDEX TRUST", proxy VOO, confirmed, save | Saved with no error and the holding left Unclassified. **Failed before the change** with "Out of range float values are not JSON compliant: nan" |
+| No label on the Classify screen contains "nan" | Checked in the dropdown's options and in `held_frame` |
+| Third row of the top table selects that holding in the form | The dropdown shows the third holding |
+| Drill into US Equity goes to size next; US Bonds likewise | Yes; unit test for a one-value level that is not "Unknown"; the level total after a skip equals the total before it |
+| Contributors under US Equity | Title N and the not-shown amount computed from the frame; shown plus not shown equals the level total |
+| Top names: 25 + other single names + not single names = total | Equal to the cent, computed in the test, with and without an account filter |
+| Coverage: Total row equals the portfolio total; every method has an explanation | Both checked |
+| Contact | Name and email joined into one value through the existing endpoint; no `@` refused on the page |
+| (e) a click anywhere on a row | Not possible in Streamlit 1.67.0: the checkbox stays (see `deviations.md`) |
+| (f) a click on a tile | The chart is now static; the browser test fails with the old config and passes with it |
+
+**Could not verify.**
+- The orientation figures in the task (10,166 contributor rows; 8,004 single names) were not compared: the tests compute their expected values from the data.
+- The table's own row count and the dollars figures on the real, un-recorded provider data: the samples ran against the recording.
+- Reading order and look of the new Coverage page by a person; only the text and numbers are tested.
+- Whether a screen reader reads the static chart (it carries no tooltip).

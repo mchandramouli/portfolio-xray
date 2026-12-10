@@ -26,21 +26,37 @@ def contact_panel(client, state: dict) -> bool:
     st.markdown(
         "Fund look-through reads each fund's public holdings filings from the SEC. The SEC asks "
         "everyone who downloads from it to say who they are, so each request carries a contact "
-        "you give here: a name and an email address, like `Your Name you@example.com`.\n\n"
+        "you give here: your name and an email address.\n\n"
         "- It is sent **only to sec.gov**, and to no other site.\n"
         "- It is saved in the config file in your data folder, readable only by you.\n"
         "- Until it is set, funds are classified from their category only (no look-through). "
         "Everything else works."
     )
     with st.form("sec_contact_form"):
-        val = st.text_input("Name and email", key="sec_contact_input")
+        name = st.text_input("Name", key="sec_contact_name")
+        email = st.text_input("Email", key="sec_contact_email")
         if st.form_submit_button("Save contact"):
-            _, err = _call(client, "POST", "/settings/contact", {"contact": val})
-            if err:
-                st.error(err)
+            contact, problem = join_contact(name, email)
+            if problem:
+                st.error(problem)
             else:
-                st.rerun()
+                _, err = _call(client, "POST", "/settings/contact", {"contact": contact})
+                if err:
+                    st.error(err)
+                else:
+                    st.rerun()
     return False
+
+
+def join_contact(name: str, email: str) -> tuple[str, str | None]:
+    """(`Name email`, None), or ("", the sentence to show). Both are required and the email must
+    have an @. The engine and the config key still see one value."""
+    name, email = " ".join(name.split()), email.strip()
+    if not name or not email:
+        return "", "Enter both a name and an email."
+    if "@" not in email or " " in email or email.startswith("@") or email.endswith("@"):
+        return "", "The email must look like name@host.tld."
+    return f"{name} {email}", None
 
 
 def key_panel(client, state: dict) -> None:

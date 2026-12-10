@@ -10,9 +10,9 @@ LEVELS = [
     "asset_class", "region", "cap", "style", "sector", "underlying_name", "source_holding",
 ]  # fmt: skip
 LEVEL_LABELS = {
-    "asset_class": "Asset class", "region": "Region", "cap": "Cap", "style": "Style",
-    "sector": "Sector", "underlying_name": "Underlying", "source_holding": "Source holding",
-}  # fmt: skip
+    "asset_class": "Asset class", "region": "Region", "cap": "Size", "style": "Style",
+    "sector": "Sector", "underlying_name": "Holding", "source_holding": "Source holding",
+}  # fmt: skip  # the plain name of each level: caption and table column alike
 UNKNOWN = "Unknown"
 METHODS = (
     "manual", "proxy", "lookthrough", "fund_level", "reference", "heuristic", "unclassified",
@@ -40,13 +40,15 @@ def level_children(df: pd.DataFrame, path: list[str], level: str | None = None) 
 
 
 def effective_path(df: pd.DataFrame, path: list[str]) -> list[str]:
-    """Skip levels whose only value is Unknown, so bonds and cash do not step through empty
-    cap, style and sector levels. The path stays a list of real values."""
+    """Skip every level whose rows all share one value, whatever the value, so a drill does not
+    step through a one-row table ("US" under US Equity, "Unknown" under bonds). The path stays a
+    list of real values and the rows under it are the same rows: nothing is added or dropped.
+    A path can skip several levels in a row."""
     path = list(path)
     while len(path) < len(LEVELS) - 1:
         kids = level_children(df, path)
-        if len(kids) == 1 and kids.iloc[0, 0] == UNKNOWN:
-            path.append(UNKNOWN)
+        if len(kids) == 1:
+            path.append(kids.iloc[0, 0])
         else:
             break
     return path
@@ -63,19 +65,102 @@ def drill_up(path: list[str], index: int) -> list[str]:
     return list(path[: max(0, min(index, len(path)))])
 
 
-def breadcrumb(path: list[str]) -> list[tuple[str, int]]:
-    """(label, keep) pairs. Hidden Unknown steps are folded into the step before them."""
+def chosen_steps(df: pd.DataFrame, path: list[str]) -> list[int]:
+    """The 1-based positions in `path` the user chose. A step is skipped, and so not shown in
+    the breadcrumb, when its level had one value to pick (the table had one row)."""
+    keep = []
+    for i in range(1, len(path) + 1):
+        if len(level_children(df, path[: i - 1])) > 1:
+            keep.append(i)
+    return keep
+
+
+def breadcrumb(df: pd.DataFrame, path: list[str]) -> list[tuple[str, int]]:
+    """(label, keep) pairs for `All > US Equity > Large`. Clicking a part keeps the path up to and
+    including it. A skipped level is not shown; the last part is the current one."""
     crumbs = [("All", 0)]
-    for i, v in enumerate(path, 1):
-        if v == UNKNOWN and i < len(path):
-            continue
-        crumbs.append((v, i))
+    for i in chosen_steps(df, path):
+        crumbs.append((path[i - 1], i))
     return crumbs
 
 
 def next_level(df: pd.DataFrame, path: list[str]) -> str | None:
     path = effective_path(df, path)
     return LEVELS[len(path)] if len(path) < len(LEVELS) else None
+
+
+COLUMN_NAMES = LEVEL_LABELS  # one set of names, so the caption and the columns agree
+
+
+def drill_table(kids: pd.DataFrame, level: str, here: int) -> pd.DataFrame:
+    """The table beside the chart: the level's plain name, "Value" and "Share" of this level."""
+    return pd.DataFrame(
+        {
+            COLUMN_NAMES.get(level, level): kids[level].to_numpy(),
+            "Value": kids["value_cents"].map(fmt_money).to_numpy(),
+            "Share": kids["value_cents"].map(lambda v: pct(int(v), here)).to_numpy(),
+        }
+    )
+
+
+CHART_CONFIG = {"staticPlot": True}  # a picture: no click, zoom or hover changes anything
+
+
+def level_chart(plot: pd.DataFrame, level: str):
+    """The treemap of one level. No root tile, so nothing reads "here"."""
+    import plotly.express as px
+
+    named = plot.rename(columns={level: COLUMN_NAMES.get(level, level)})
+    fig = px.treemap(named, path=[COLUMN_NAMES.get(level, level)], values="value_cents")
+    fig.update_traces(textinfo="label+percent root", hoverinfo="skip", hovertemplate=None)
+    fig.update_layout(margin={"t": 10, "l": 0, "r": 0, "b": 0})
+    return fig
+
+
+def contributors(sub: pd.DataFrame, n: int = 25) -> tuple[pd.DataFrame, int, int]:
+    """(the top `n` contributors with a Share column, how many there are in all, the cents in
+    the rows not shown). Share is the row's percent of this level's total. The shown rows plus
+    the not-shown cents are the level total."""
+    g = (
+        sub.groupby(["underlying_name", "source_holding", "method"], as_index=False)["value_cents"]
+        .sum()
+        .sort_values(["value_cents", "underlying_name"], ascending=[False, True], ignore_index=True)
+    )
+    here = int(g["value_cents"].sum())
+    top = g.head(n).copy()
+    top["Share"] = top["value_cents"].map(lambda v: pct(int(v), here))
+    return top, len(g), here - int(top["value_cents"].sum())
+
+
+def contributors_title(count: int, n: int = 25) -> str:
+    return f"Top {n} of {count:,} contributors" if count > n else "Contributors"
+
+
+def name_totals(df: pd.DataFrame, n: int = 25) -> dict[str, int]:
+    """The three parts of the portfolio total on the Top names tab, in cents: the top `n` single
+    names, the other single names, and everything that is not a single name (funds not looked
+    through, bond groups, cash, long-tail names). They sum to the total of `df` to the cent."""
+    total = int(df["value_cents"].sum())
+    named = single_names(df)
+    singles = int(named["value_cents"].sum()) if len(named) else 0
+    top = int(top_names(df, n)["value_cents"].sum()) if len(named) else 0
+    return {"top": top, "other_singles": singles - top, "not_single": total - singles,
+            "total": total}  # fmt: skip
+
+
+def name_count(df: pd.DataFrame) -> int:
+    """How many distinct single names there are (the N in "Top 25 of N names")."""
+    named = single_names(df)
+    return int(named["security_id"].nunique()) if len(named) else 0
+
+
+def single_names(df: pd.DataFrame) -> pd.DataFrame:
+    """The rows `top_names` counts as single stocks."""
+    return df[
+        df["security_id"].notna()
+        & df["asset_class"].isin(STOCK_CLASSES)
+        & ~df["method"].isin(["fund_level", "unclassified"])
+    ]
 
 
 def fmt_money(cents: int) -> str:
@@ -93,6 +178,45 @@ def method_share(df: pd.DataFrame) -> pd.DataFrame:
     g["share"] = g["value_cents"].map(lambda v: pct(int(v), total))
     order = {m: i for i, m in enumerate(METHODS)}
     return g.sort_values("method", key=lambda s: s.map(order)).reset_index(drop=True)
+
+
+METHOD_EXPLANATIONS = {
+    "manual": "You entered the classification yourself (an entry on the Classify tab, or in the "
+    "overrides file).",
+    "proxy": "You named a public fund that stands in for the holding, and its mix is used.",
+    "lookthrough": "A fund was opened up from its public filing, so each stock or bond inside "
+    "it is counted on its own.",
+    "fund_level": "A fund was classified as a whole from its category. Used when its filing "
+    "was not available or it is kept whole (cash and alternatives funds), and for the small "
+    "names left over when a fund was looked through.",
+    "reference": "A directly held stock, placed in region, size and style by the index funds "
+    "the app uses as a reference.",
+    "heuristic": "Worked out from the holding's own description or the data provider's "
+    "details: bonds and CDs read from their names, cash and money-market funds, stocks "
+    "without a reference match.",
+    "unclassified": "Nothing above could identify the holding. It is kept at its full value "
+    "so your totals still match your statements.",
+}  # one plain sentence per classification method, in the order METHODS gives
+
+
+def method_table(df: pd.DataFrame) -> pd.DataFrame:
+    """Dollars by method with an explanation of each and a Total row equal to the total of `df`.
+    Methods are in `METHODS` order; one that does not occur is not listed."""
+    m = method_share(df)
+    total = int(df["value_cents"].sum())
+    out = pd.DataFrame(
+        {
+            "Method": m["method"].to_numpy(),
+            "What it means": m["method"].map(METHOD_EXPLANATIONS).fillna("").to_numpy(),
+            "Value": m["value_cents"].map(fmt_money).to_numpy(),
+            "Share": m["share"].to_numpy(),
+        }
+    )
+    return pd.concat(
+        [out, pd.DataFrame([{"Method": "Total", "What it means": "", "Value": fmt_money(total),
+                             "Share": pct(total, total)}])],
+        ignore_index=True,
+    )  # fmt: skip
 
 
 def estimate_share(df: pd.DataFrame) -> tuple[int, int]:
@@ -115,11 +239,7 @@ def top_names(df: pd.DataFrame, n: int = 25) -> pd.DataFrame:
     three funds is one line. Single stocks only: funds, trusts, private funds, look-through
     tails, bond groups, cash and Other are left out.
     """
-    named = df[
-        df["security_id"].notna()
-        & df["asset_class"].isin(STOCK_CLASSES)
-        & ~df["method"].isin(["fund_level", "unclassified"])
-    ]
+    named = single_names(df)
     if named.empty:
         return pd.DataFrame(columns=["name", "value_cents", "share", "held_through", "funds"])
     total = int(df["value_cents"].sum())
@@ -195,6 +315,42 @@ def share_by_method_group(df: pd.DataFrame) -> dict[str, float]:
     resolved = int(df[df["method"].isin(["lookthrough", "proxy", "manual"])]["value_cents"].sum())
     unc = int(df[df["method"] == "unclassified"]["value_cents"].sum())
     return {"resolved": 100.0 * resolved / total, "unclassified": 100.0 * unc / total}
+
+
+def clean_text(v) -> str:
+    """A missing text value (None, or the NaN pandas makes of it) is the empty string."""
+    return "" if v is None or v != v else str(v).strip()
+
+
+def held_frame(rows: list[dict]) -> pd.DataFrame:
+    """The engine's `/unclassified` answer with `symbol` and `cusip` as plain text, empty when
+    missing, plus the display `value`. Pandas turns a column of text and None into NaN, which
+    reads "nan" on the page and cannot be sent back as JSON."""
+    held = pd.DataFrame(rows)
+    for col in ("symbol", "cusip", "description", "reason"):
+        held[col] = held[col].map(clean_text).astype(object)
+    held["value"] = held["value_cents"].map(lambda v: fmt_money(int(v)))
+    return held
+
+
+def holding_label(row: dict) -> str:
+    """One line for the Holding dropdown: symbol or CUSIP (the description's own words when
+    there is neither), description, value."""
+    ident = clean_text(row.get("symbol")) or clean_text(row.get("cusip"))
+    parts = [ident, clean_text(row.get("description")), fmt_money(int(row["value_cents"]))]
+    return " | ".join(p for p in parts if p)
+
+
+def classify_body(row: dict, proxy: str, rows: list[dict] | None, status: str) -> dict:
+    """The body for POST /classify. The engine matches a holding by symbol, else CUSIP, else
+    description; the description is sent only when the holding has neither."""
+    symbol, cusip = clean_text(row.get("symbol")), clean_text(row.get("cusip"))
+    return {
+        "symbol": symbol or None,
+        "cusip": None if symbol else (cusip or None),
+        "description": clean_text(row.get("description")) if not (symbol or cusip) else None,
+        "proxy": proxy or None, "rows": rows or None, "status": status,
+    }  # fmt: skip
 
 
 def exposures_frame(payload: dict) -> pd.DataFrame:

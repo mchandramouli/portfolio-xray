@@ -85,18 +85,18 @@ def test_drill_down_by_table_and_up_by_breadcrumb(app_url):
         page.goto(app_url)
         page.get_by_text(re.compile(r"Level: ")).first.wait_for(timeout=30000)
         assert level(page) == "Asset class"
-        assert "not clickable" in page.inner_text("body")
+        assert "does nothing when clicked" in page.inner_text("body")
 
-        click_first_row(page, "Region")  # US Equity
-        click_first_row(page, "Cap")  # US
-        click_first_row(page, "Style")  # Large
-        click_first_row(page, "Sector")  # Blend
-        assert level(page) == "Sector"
+        click_first_row(page, "Size")  # US Equity: its one-row "US" region level is skipped
+        # Large holds one sector, one stock and one holding here, so every level below is skipped
+        click_first_row(page, "Source holding")
+        assert level(page) == "Source holding"
 
         crumbs = page.locator("[data-testid='stHorizontalBlock']").first.locator(
             "button:not([disabled])"
         )
-        for expect in ("Style", "Cap", "Region", "Asset class"):
+        for expect in ("Size", "Asset class"):  # back by the path above the table
+            assert crumbs.count() >= 1
             crumbs.nth(crumbs.count() - 1).click()
             page.wait_for_function(
                 "t => document.body.innerText.includes('Level: ' + t)", arg=expect, timeout=10000
@@ -104,6 +104,7 @@ def test_drill_down_by_table_and_up_by_breadcrumb(app_url):
         assert level(page) == "Asset class"
 
         page.get_by_role("tab", name="Coverage").click()
-        page.get_by_text("Dollars by method").wait_for(timeout=10000)
-        assert "Accounts" in page.inner_text("body")
+        page.get_by_text("How each dollar was classified").wait_for(timeout=10000)
+        page.get_by_text("Details", exact=True).click()  # the accounts table is under Details
+        page.get_by_test_id("stTabs").get_by_text("Accounts", exact=True).wait_for(timeout=10000)
         b.close()
