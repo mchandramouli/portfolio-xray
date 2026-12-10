@@ -114,12 +114,19 @@ def stack(
         client.close()
 
 
+def no_error_block(page) -> None:
+    """Streamlit draws an uncaught exception as a `stException` block; none may be on a view."""
+    found = page.locator("[data-testid=stException]")
+    assert found.count() == 0, "an error block is on the page: " + found.first.inner_text()[:300]
+
+
 def open_portfolio(page, url: str) -> None:
     """Open the app and go to the Portfolio view the way a returning user does: the app opens on
     Import, whose "Go to Portfolio" button leads to the tabs."""
     page.goto(url)
     page.get_by_role("button", name="Go to Portfolio").click(timeout=30000)
     page.get_by_role("tab", name="Allocation").wait_for(timeout=30000)
+    no_error_block(page)
 
 
 def open_last_import(page, timeout: int = 120000) -> None:
@@ -132,6 +139,8 @@ def open_last_import(page, timeout: int = 120000) -> None:
     for _ in range(8):
         time.sleep(1.5)
         if shown.count() and shown.first.is_visible():
+            no_error_block(page)
             return
         head.click()
     shown.first.wait_for(timeout=10000)
+    no_error_block(page)

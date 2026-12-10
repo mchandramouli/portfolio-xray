@@ -327,3 +327,22 @@ def test_the_reader_connection_cannot_write(tmp_path):
 
 
 _ = (GuardedConnection, shutil)
+
+
+def test_the_client_round_trips_names_with_odd_characters_through_save_and_delete(tmp_path):
+    paths, app = make(tmp_path)
+    names = ["50% bonds?", "a#b", "ira & roth", "x y"]
+    with TestClient(app, base_url="http://127.0.0.1:8502") as raw:
+        c = EngineClient("http://testserver", http=raw)
+        raw.headers[CLIENT_HEADER] = "portfolio-xray"
+        for n in names:
+            c.post("/saved-filters", {"name": n, "accounts": [], "account_types": [],
+                                      "institutions": ["fidelity"]})  # fmt: skip
+        assert sorted(f["name"] for f in c.get("/saved-filters")) == sorted(names)
+        left = list(names)
+        for n in names:
+            c.delete_saved_filter(n)
+            left.remove(n)
+            assert sorted(f["name"] for f in c.get("/saved-filters")) == sorted(left)
+        with pytest.raises(EngineError):
+            c.delete_saved_filter("50% bonds?")  # gone: a sentence, not a cut name

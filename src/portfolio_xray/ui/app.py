@@ -202,6 +202,11 @@ def view_portfolio(client: EngineClient) -> None:
         classify(client)
 
 
+def _index_of(names: list[str], shown: str | None) -> int:
+    """The position in [None, *names] of the filter to show; 0 is "(none)"."""
+    return names.index(shown) + 1 if shown in names else 0
+
+
 def saved_filters(client, labels, types, institutions) -> None:
     """ "Saved filters": choose one to apply it, or delete it. Saved by account key; one whose
     account is closed or gone is applied without it, with no message."""
@@ -212,8 +217,10 @@ def saved_filters(client, labels, types, institutions) -> None:
     if not saved:
         return
     names = [f["name"] for f in saved]
+    n = st.session_state.get("saved_pick_n", 0)  # the key changes to show another choice
     pick = st.selectbox("Saved filters", [None, *names], format_func=lambda x: x or "(none)",
-                        key="saved_pick")  # fmt: skip
+                        index=_index_of(names, st.session_state.pop("saved_show", None)),
+                        key=f"saved_pick{n}")  # fmt: skip
     if pick is None:
         return
     if st.button("Apply", key="saved_apply"):
@@ -223,14 +230,14 @@ def saved_filters(client, labels, types, institutions) -> None:
         st.session_state["apply_institutions"] = flt["institutions"]
         st.session_state["filter_n"] = st.session_state.get("filter_n", 0) + 1
         st.rerun()
-    sure = st.checkbox(f"Yes, delete {pick}", key="saved_delete_ok")
+    sure = st.checkbox(f"Yes, delete {pick}", key=f"saved_delete_ok{n}")
     if st.button("Delete", key="saved_delete", disabled=not sure):
         try:
-            client.delete(f"/saved-filters/{pick}")
+            client.delete_saved_filter(pick)
         except (EngineError, EngineUnreachable) as e:
             st.error(str(e))
         else:
-            st.session_state["saved_pick"] = None
+            st.session_state["saved_pick_n"] = n + 1  # a new key: the list starts at (none)
             st.rerun()
 
 
@@ -248,7 +255,8 @@ def save_filter_form(client, accounts, types, institutions) -> None:
             st.error(str(e))
         else:
             st.session_state["save_filter_n"] = n + 1
-            st.session_state["saved_pick"] = name
+            st.session_state["saved_pick_n"] = st.session_state.get("saved_pick_n", 0) + 1
+            st.session_state["saved_show"] = name  # the new list opens on the filter just saved
             st.rerun()
 
 

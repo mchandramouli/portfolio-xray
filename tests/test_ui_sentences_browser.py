@@ -11,7 +11,7 @@ import threading
 
 import pytest
 
-from browser_helpers import _stop, free_port, stack, wait_port
+from browser_helpers import _stop, free_port, no_error_block, stack, wait_port
 from engine_helpers import Pace, pace_context
 from portfolio_xray.engine.client import EngineClient
 from portfolio_xray.engine.job import FAIL_REASON, STOPPED_REASON
@@ -47,11 +47,13 @@ def test_a_failed_run_shows_the_new_sentence_and_no_view_says_sync_or_processing
             page.get_by_text(FAIL_REASON, exact=True).wait_for(timeout=120000)
             snap = st.client.get("/sync")
             assert snap["status"] == "failed" and snap["reason"] == FAIL_REASON
+            no_error_block(page)
             views = {"Import": visible_text(page)}
             for name in ("Portfolio", "App settings", "Account settings"):
                 link(page, name).click()
                 page.get_by_role("heading").first.wait_for(timeout=30000)
                 page.wait_for_timeout(1500)
+                no_error_block(page)
                 views[name] = visible_text(page)
             for name, text in views.items():
                 assert not BAD.search(text), (name, BAD.search(text).group(0))
@@ -65,6 +67,7 @@ def test_the_setup_view_names_neither_word(tmp_path):
             page.goto(st.url)
             page.get_by_text("a contact for the SEC").wait_for(timeout=40000)
             assert not BAD.search(visible_text(page))
+            no_error_block(page)
             b.close()
 
 
