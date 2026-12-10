@@ -17,7 +17,7 @@ Start here after a break. Check `git log` and the ticks in [tasks.md](tasks.md) 
 | With the builder | Nothing. Release steps 1 to 4 are complete: the user squashed 0.1 to 1.15 into one commit and pushed `main` to a remote on 2026-12-03 (74 commits; the reviewer found no contact email in any commit before the push). Commit ids quoted in these notes from before the squash no longer resolve |
 | Clean test, first pass | The user ran the four sample files from a fresh clone on 2026-12-03 (no 401(k) overrides, so Unclassified 10.6%). Eight notes; they became Phase 3e, tasks 3.32 and 3.33. The notes are kept outside the repo in `portfolio-xray-recordings/clean-test-notes.md` |
 | Second manual test | Done on the sample files, 2026-12-03 and 2026-12-04. Notes 9 to 19 and the decisions on each are in `portfolio-xray-recordings/clean-test-notes.md` (outside the repo). They became tasks 3.36 to 3.38 |
-| Next for the reviewer | Review 3.36 at its review point, then 3.37, then 3.38 (checklist below). Tasks 3.32, 3.33 and 3.35 were reviewed and passed (841 tests); 3.34 (Sectors tab) had its sums checked only. A local branch `backup` still holds the old history with the email: never push it |
+| Next for the reviewer | 3.36 was reviewed 2026-12-04: one fault (a column-header click drills, so the tables cannot be sorted), written as task 3.36b. Review 3.36b, then 3.37, then 3.38. A local branch `backup` still holds the old history with the email: never push it |
 | After that | The user's clean test with real statements, then testers |
 | Then | Phase 4, not broken into tasks: targets and drift, account-type view, history, MCP source adapter |
 
@@ -487,6 +487,21 @@ Findings:
 Not verified: a run in progress while moving between views (the builder's browser test covers it; not rerun by hand); a save on Account settings during a run; the container; the guide followed from nothing; the page with look-through on (the browser stack has no SEC answers).
 
 Checked for 3.34 (2026-12-03): classifying VANG 500 INDEX TRUST by proxy VOO moved $266,074.21 out of Unclassified into 313 rows across 12 sectors, 94.7% of it with a sector; a holding classified by a hand-entered US Equity row with no sector went wholly to no sector. Sector numbers on the samples: stock dollars (US Equity + Intl Equity) $5,801,550.63, 52.8% of the portfolio, 11 named sectors; no sector $179,694.71 (3.1%).
+
+## Task 3.36 review (2026-12-04): one fault, task 3.36b
+Commit `e2fa5f8`. 845 tests and lint pass (run by the reviewer). No engine file changed.
+
+Checked by the reviewer in a browser (samples, no overrides):
+- First click after a fresh load drilled 6 of 6, in three different columns, with and without a wait.
+- Sectors: caption under the title; clicking Technology shows "Top 25 of 1,252 holdings in Technology", shown plus not shown equals the bar; the Total row does nothing; "No sector" opens.
+- Coverage: the line, the table, the legend, nothing after it.
+- Classify: clicking the row chose the holding; after the save "Classified: VANG 500 INDEX TRUST.", no identifier, ticker field empty; Save again at once showed the error and saved nothing (one override entry).
+- OpenFIGI text: new wording, no speed figure.
+
+Fault:
+- **A click on a column header drills.** One click on the name, Value or Share header of the Allocation table, with no row click, drilled into the first row of the newly sorted table (Alternatives, Unclassified, Other). The builder's sorted-table test passes because of it: the header click drills and the following row click lands a level lower. Not checked on the Classify and Sectors tables, which use the same selection mode.
+
+Not verified: the keychain message; the guide text; the tabs by eye beyond the screenshots' numbers; the removed tests (4 and part of one) against what they covered.
 
 ## Tasks 3.36 to 3.38 review checklist
 Spike by the reviewer (2026-12-04, scratch page, Streamlit 1.67.0): cell selection gives a click on a row with no checkbox, keeps sorting, reports the original row position after a sort and keeps a sidebar filter; the first click of five reported nothing; a link column drew links that did nothing.
