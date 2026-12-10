@@ -353,3 +353,44 @@ def test_two_nameless_files_from_one_source_naming_one_closes_only_its_item(tmp_
 
 
 _ = FID
+
+
+# a save does not wait for a whole large file ---------------------------------------------------
+def test_a_save_during_a_large_statement_waits_for_a_few_hundred_positions_not_the_file(tmp_path):
+    pace = Pace(delay=0.001)  # about 1 ms a position: 8,000 positions take about 8 s
+    c = engine_client(tmp_path, make_ctx=pace_context(pace))
+    try:
+        rows = "\n".join(
+            f"Acme,A-1,Main,taxable,S{i},Stock {i},STOCK,{100 + i}.00,2026-11-20"
+            for i in range(8000)
+        )
+        c.paths.inbox.mkdir(parents=True, exist_ok=True)
+        (c.paths.inbox / "big.csv").write_text(HDR + rows + "\n")
+        eng = c.app.state.engine
+        with eng.db.write() as repo:
+            repo.conn.execute(
+                "INSERT INTO accounts (account_key, institution, label, authoritative_source) "
+                "VALUES ('k1','x','X','x')"
+            )
+        c.post("/sync")
+        deadline = time.monotonic() + 30
+        while time.monotonic() < deadline:
+            f = c.get("/sync").json()["files"]
+            if f and f[0]["done"] >= 500:
+                break
+            time.sleep(0.01)
+        took = []
+        for t in ("IRA", "Roth", "401k", "HSA", "taxable"):
+            t0 = time.perf_counter()
+            r = c.post("/accounts/k1/type", json={"account_type": t})
+            took.append(time.perf_counter() - t0)
+            assert r.status_code == 200
+            time.sleep(0.4)
+        snap = c.get("/sync").json()
+        assert snap["status"] == "running", (
+            "the run ended before the saves did; they did not overlap"
+        )
+        assert max(took) < 2.0, took
+        wait_done(c, 120)
+    finally:
+        finish(c)

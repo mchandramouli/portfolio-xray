@@ -121,8 +121,10 @@ class FileEvents:
     Progress lives in the engine's memory, so nothing here commits: a file's snapshot is
     written in one transaction and becomes visible all at once."""
 
-    def __init__(self, sink: SyncSink, name: str, should_stop=None):
-        self.sink, self.name, self.should_stop = sink, name, should_stop
+    COMMIT_EVERY = 250  # positions between commits; each commit lets a waiting save in
+
+    def __init__(self, sink: SyncSink, name: str, should_stop=None, repo=None):
+        self.sink, self.name, self.should_stop, self.repo = sink, name, should_stop, repo
         self.done = self.total = 0
 
     def parsed(self, positions: int) -> None:
@@ -139,6 +141,13 @@ class FileEvents:
         self.done += 1
         self.sink.file_counts(self.name, self.done, self.total)
         self.check()
+        if self.repo is not None and self.done % self.COMMIT_EVERY == 0:
+            # The snapshot is `building`, so nothing reads it yet: committing the rows so far
+            # costs nothing in consistency. It ends the write transaction, which releases the
+            # engine's write lock, so a save from the page waits for 250 positions at most,
+            # not for the whole file. A kill leaves a `building` snapshot that start-up
+            # recovery deletes, as before.
+            self.repo.commit()
 
 
 @dataclass
@@ -236,7 +245,7 @@ def _detach(clf) -> None:
 def _process_file(ctx, f: InboxFile, sink: SyncSink, run_id: int, should_stop=None) -> FileOutcome:
     repo, paths = ctx.repo, ctx.paths
     sink.file_status(f.name, "working", "reading")
-    events = FileEvents(sink, f.name, should_stop)
+    events = FileEvents(sink, f.name, should_stop, repo)
     try:
         rep = import_file(
             repo, ctx.accounts, ctx.classifier, f.path, run_id=run_id, events=events,
