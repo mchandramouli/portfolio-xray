@@ -309,3 +309,82 @@ def test_coverage_opens_with_each_method_explained_and_a_total_row(samples):
         )
         assert page.get_by_text("Unclassified:", exact=False).count() >= 1  # the warning stays
         b.close()
+
+
+def sector_checks(st, **flt):
+    """What the Sectors tab must show for these filters, computed from the exposures."""
+    from portfolio_xray.ui import frames as fr
+
+    df = exposures(st, **flt)
+    t, stocks = fr.sector_totals(df), fr.stock_dollars(df)
+    assert int(t["value_cents"].sum()) == stocks  # the bars sum to the stock dollars
+    table = fr.sector_table(df)
+    if not stocks:
+        assert t.empty and table.empty  # no stocks: the page says so and draws no chart
+        return df, t, stocks
+    assert table.iloc[-1]["Value"] == money(stocks)  # the Total row is the stock dollars
+    if fr.NO_SECTOR in set(t["sector"]):
+        assert t["sector"].iloc[-1] == fr.NO_SECTOR  # last, whatever its size
+        assert table["Sector"].iloc[-2] == fr.NO_SECTOR
+    return df, t, stocks
+
+
+def no_sector_cents(t) -> int:
+    from portfolio_xray.ui import frames as fr
+
+    row = t[t["sector"] == fr.NO_SECTOR]
+    return int(row["value_cents"].sum())
+
+
+def test_sectors_tab_reads_the_stock_total_and_no_sector_and_follows_classify(samples):
+    from portfolio_xray.ui import frames as fr
+
+    st = samples
+    one = st.client.get("/filters")[0]["account_key"]
+    for acct in st.client.get("/filters"):  # every account on its own, and all together
+        sector_checks(st, account=[acct["account_key"]])
+    sector_checks(st, account=[one])
+    sector_checks(st)
+    df, t, stocks = sector_checks(st)
+    total = int(df["value_cents"].sum())
+    assert fr.NO_SECTOR in set(t["sector"])
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport={"width": 1400, "height": 1400})
+        open_portfolio(page, st.url)
+        page.get_by_role("tab", name="Sectors").click()
+        page.get_by_text("Stock dollars", exact=True).wait_for(timeout=30000)
+        body = page.inner_text("body")
+        assert money(stocks) in body and fr.pct(stocks, total) in body
+        page.locator(".js-plotly-plot:visible").first.wait_for(timeout=30000)
+        canvas = page.locator("[data-testid='stDataFrame']:visible canvas").first
+        canvas.scroll_into_view_if_needed()
+        time.sleep(1)
+        # the table is a canvas: read its rows from the page's own dataframe through a download-free
+        # check of the chart's text labels instead
+        labels = [x.text_content() for x in page.locator(".js-plotly-plot:visible .bartext").all()]
+        want = fr.sector_label(no_sector_cents(t), stocks)
+        assert labels[-1].replace(" ", "") == want.replace(" ", ""), (labels, want)
+        assert len(labels) == len(t)
+        b.close()
+
+    # a holding with no symbol, by proxy VOO: the stock dollars rise by its stock part
+    held = {h["description"]: h for h in st.client.get("/unclassified")}
+    vang = held["VANG 500 INDEX TRUST"]
+    res = st.client.post("/classify", fr.classify_body(vang, "VOO", None, "confirmed"))
+    assert res["saved"]
+    df2, t2, stocks2 = sector_checks(st)
+    assert stocks2 > stocks  # the stock part of the holding is now counted
+    assert stocks2 - stocks <= int(vang["value_cents"])
+    named = [s for s in t2["sector"] if s != fr.NO_SECTOR]
+    assert len(named) >= len(
+        [s for s in t["sector"] if s != fr.NO_SECTOR]
+    )  # a proxy fund has sectors
+
+    # a holding classified by one row, US Equity with no sector: all of it goes to No sector
+    other = next(h for d, h in held.items() if d != "VANG 500 INDEX TRUST" and h["value_cents"] > 0)
+    row = {"asset_class": "US Equity", "weight": 1.0}
+    st.client.post("/classify", fr.classify_body(other, "", [row], "estimate"))
+    df3, t3, stocks3 = sector_checks(st)
+    assert stocks3 == stocks2 + int(other["value_cents"])
+    assert no_sector_cents(t3) == no_sector_cents(t2) + int(other["value_cents"])
