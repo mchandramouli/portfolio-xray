@@ -608,3 +608,25 @@ All in `deviations.md` under Phase 3c-2. The ones that matter: a save no longer 
 - **The bundle was not rebuilt**, so its dates are still the build dates; they cross 90 days in late February 2027.
 - **Slow or partial answers** (a host that answers but very slowly) beyond the timeout handling.
 - Release steps before testers were not done (not builder tasks).
+
+## Task 3.27 results (Phase 3d review fixes)
+Tests: **775 passed** (756 + 19 new in `tests/test_lookup_failures.py` and `tests/test_lookup_age.py`); ruff clean. One browser test (`test_ui_firstrun_browser`) failed once in a full run and passed alone and in the next full run.
+
+| Exit check | Result |
+|---|---|
+| No bundle, four samples, the 5th provider lookup fails once | 211 distinct tickers asked, as with no failure. Unclassified **4.23%**, the same as no failure; the failed ticker (AMZN) is asked once more at the end of the run and repaired (212 calls). Before the fix: 5 calls, 70.64% |
+| Three failures in a row stop a host; a success between does not | Failures at calls 3, 5, 7, 9: host never out, every ticker asked. Failures at 3, 4, 5: out after the 5th call, the rest not asked, reported as missing |
+| Bundle aged 120 days, no network | Provider asked 3 times, sec.gov 3 times at most; total $10,982,628.03, Unclassified 0.93%, look-through 32.3%; **rows equal a fresh run row for row, GSIMX included** (before: 57 rows differed, GSIMX fell to fund level only in the fresh run). Line: "Could not refresh data for 70 funds and their holdings ..." (6,277 stored lookups in `failed`) |
+| A missing lookup shows in the line and is repaired by the next run | `test_a_missing_lookup_is_asked_for_and_repaired_by_the_next_run`: first run "1 holding could not be looked up ...", the next run (network back, nothing dropped in the inbox) asks for it and reclassifies |
+| After an offline save, the next save with the network back asks the provider | `test_a_save_made_offline_does_not_stop_the_next_save_asking_the_provider`; the first save's reason says the lookup failed, not "does not know". Fails without `new_run()` |
+| "Network answering" test | A feed listing each fund's stored filings: total, Unclassified and look-through shares equal a fresh run. An empty feed with a statement date keeps look-through (32.3%) |
+| No amount in either sentence | Checked on the report line of the aged run and on `line()` outputs |
+
+**Found beyond the brief.** The task expected the aged run to differ from fresh only in the line. It also differed in GSIMX: in a fresh offline run the money-market child fund's feed request raised `NotRecorded`, which lost the whole parent's look-through (the fresh run was the worse one). (f) fixes that, so both runs now look GSIMX through.
+
+**Could not verify.**
+- No live call was made; every answer was a stub or a refusal. A real host answering slowly, with 429s, or with half a feed, has not been seen.
+- The three-strike rule against real Yahoo throttling: a real 5-in-a-row throttle would put the host out for the run and show up as missing holdings; the next run asks again.
+- Three timeouts in a row cost three real waits before a host is out (accepted in the task).
+- The wording of the line in a real session, and the container, were not run.
+- The `list` case ("Could not refresh the list of funds") has wording the task does not give; I chose it.

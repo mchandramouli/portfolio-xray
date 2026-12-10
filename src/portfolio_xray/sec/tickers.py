@@ -36,6 +36,9 @@ class TickerMap:
         self.repo, self.http, self.max_age = repo, http, self.freshness.max_age
         self._checked = False
 
+    def new_run(self) -> None:
+        self._checked = False  # the fund list is asked for again, once, in the next run
+
     def _stale(self) -> bool:
         ts = self.repo.funds_fetched_at()
         if ts is None:
@@ -74,9 +77,12 @@ class TickerMap:
             self._checked = True  # once per run, whatever happens
             try:
                 self.load()
+                self.freshness.success("sec.gov", "fund list")
             except Exception as e:  # any reason: the stored list is used; nothing stored: no match
                 stored = self.repo.funds_fetched_at()
-                self.freshness.failure("sec.gov", "fund list", e, stored=stored is not None)
+                self.freshness.failure(
+                    "sec.gov", "fund list", e, stored=stored is not None, kind="list"
+                )
                 self.freshness.used_stored(stored)
         row = self.repo.get_fund(t.upper())
         if row is None:

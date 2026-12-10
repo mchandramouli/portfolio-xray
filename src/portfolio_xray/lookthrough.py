@@ -4,7 +4,8 @@ Per filing row (weights are already normalized over included + other rows, colla
 - other (derivative element, or payoff not Long) -> one netted "Other/Derivatives" leaf per fund
 - STIV / repurchase agreements (a fund's cash sweep) -> one Cash leaf per fund, never looked through
 - issuer category RF (a registered fund) -> expanded through the child fund's own latest filing,
-  depth limit 3; a child with no ticker or no filing stays a leaf (`unresolved_fund`)
+  depth limit 3; a child with no ticker, no filing, or that cannot be looked up for any reason
+  stays a leaf (`unresolved_fund`) and the parent is still looked through
 - equity -> one leaf per security (share-class FIGI). Names outside the resolved set are grouped
   per country into a `tail` leaf and classified at fund level later
 - debt -> never one by one: grouped by bond type, maturity bucket and region
@@ -94,6 +95,10 @@ class LookThrough:
         self.coverage, self.progress = coverage, progress
         self._memo: dict[tuple[str, date | None], LookThroughResult | None] = {}
         self.activity: Callable[[str], None] | None = None  # set by sync
+
+    def new_run(self) -> None:
+        self._memo.clear()  # an expansion that failed offline is tried again
+        self.tickers.new_run()
 
     # --- public ------------------------------------------------------------------------
     def expand_ticker(self, ticker: str, as_of: date | None = None) -> LookThroughResult | None:
@@ -212,7 +217,12 @@ class LookThrough:
         if r["security_id"]:
             sec = self.repo.get_security(r["security_id"])
             ticker = sec["ticker"] if sec else None
-        child = self.tickers.lookup(ticker) if ticker else None
+        try:
+            child = self.tickers.lookup(ticker) if ticker else None
+        except Exception as e:  # any reason: the child stays a fund; the parent is looked through
+            res.warnings.append(f"{r['name']}: could not be looked up ({type(e).__name__}); "
+                                "kept as a fund")  # fmt: skip
+            return stay
         if child is None:
             res.warnings.append(f"{r['name']}: no SEC series; kept as a fund")
             return stay
@@ -226,6 +236,11 @@ class LookThrough:
             )  # fmt: skip
         except FilingNotFound:
             res.warnings.append(f"{r['name']}: no filing for {child.series_id}; kept as a fund")
+            return stay
+        except Exception as e:  # no network, a status, a bad filing: the same, for any reason
+            res.warnings.append(
+                f"{r['name']}: could not be looked up ({type(e).__name__}); kept as a fund"
+            )
             return stay
 
     # --- merging -----------------------------------------------------------------------

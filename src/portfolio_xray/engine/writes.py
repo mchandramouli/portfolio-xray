@@ -150,6 +150,7 @@ class Writes:
             raise ActionError("Say which holding to classify.")
         key, value = holding_key(symbol, cusip, description or "")
         ctx = self.e.write_ctx  # never the run's own classifier: it is not safe to share
+        ctx.classifier.new_run()  # no memory of an earlier failure (say, a save made offline)
         with self.e.db.write() as repo:
             try:
                 res = save_and_reclassify(
@@ -177,6 +178,7 @@ class Writes:
 
         try:
             with self.e.job.exclusive():
+                self.e.write_ctx.classifier.new_run()
                 return rebuild_all(self.e.db.repo, self.e.write_ctx.classifier)
         except Busy as e:
             raise ActionError(str(e)) from None
@@ -199,6 +201,7 @@ class Writes:
         ctx = self.e.write_ctx
         try:
             with self.e.job.exclusive():
+                ctx.classifier.new_run()
                 rep = import_file(
                     self.e.db.repo, ctx.accounts, ctx.classifier, p,
                     as_of=when, account_name=account_name, force=force,

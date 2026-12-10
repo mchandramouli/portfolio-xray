@@ -291,8 +291,19 @@ def _refresh_stale(ctx, sink: SyncSink) -> dict[str, int]:
         return out
     cutoff = fresh.cutoff()
     tickers = sorted({t for s in repo.held_symbols() if (t := normalize_symbol(s, clf.aliases))})
-    before = len(fresh.failed)
     funds, secs = repo.stale_provider_tickers(cutoff, tickers)
+    # a held symbol whose lookup failed with nothing stored is asked for again (and once it is
+    # answered the positions are reclassified below)
+    repaired = 0
+    for t in repo.unanswered_provider_tickers(tickers):
+        if fresh.host_down(provider.HOST):
+            break
+        sink.activity(f"Looking up ticker {t} again...")
+        getattr(provider, "retry", lambda _t: None)(t)  # once more, at the end of the run
+        if provider.fund(t) is None:
+            provider.security(t)
+        if not fresh.lookup_missing(t):
+            repaired += 1
     for t in funds:
         if fresh.host_down(provider.HOST):  # one failed host is asked once per run
             break
@@ -316,7 +327,7 @@ def _refresh_stale(ctx, sink: SyncSink) -> dict[str, int]:
                 out["filings"] += 1
             except Exception:  # counted by freshness; the stored filing stays in use
                 continue
-    if any(out.values()) and len(fresh.failed) == before:  # something was refreshed, nothing failed
+    if any(out.values()) or repaired:  # anything refreshed counts, even if another refresh failed
         sink.activity("Applying refreshed data...")
         reclassify_current(repo, clf)
     return out
@@ -364,11 +375,23 @@ def _report(ctx, run_id, started, outcomes, refreshed, removed, review_mark) -> 
         "new_review_items": kinds,
         "open_review_items": len(repo.list_review_items("open")),
         "refreshed": refreshed,
-        "refresh_failures": getattr(ctx.classifier.provider, "freshness", None).report()
-        if getattr(ctx.classifier.provider, "freshness", None)
-        else {"failed": 0, "hosts": [], "oldest_used": None, "line": None},
+        "refresh_failures": _failures(ctx),
         "processed_files_removed": removed,
     }
+
+
+def _failures(ctx) -> dict[str, Any]:
+    fresh = getattr(ctx.classifier.provider, "freshness", None)
+    if fresh is None:
+        return {"failed": 0, "funds": 0, "stocks": 0, "missing": 0, "hosts": [],
+                "oldest_used": None, "line": None}  # fmt: skip
+    repo = ctx.repo
+
+    def series_of(ticker: str) -> str | None:
+        row = repo.get_fund(ticker.upper())
+        return row["series_id"] if row else None
+
+    return fresh.report(series_of)
 
 
 def _write_report(paths: DataPaths, run_id: int, started: datetime, report: dict) -> Path:
