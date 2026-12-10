@@ -79,3 +79,15 @@ Phase 3a review, 2026-12-01: all entries are accepted, with two changes made in 
 | 2026-11-30 | 3.7 | Stale lock cleared on start | Cleared when the app builds its context (`make_context`) and on every "Start Processing" press, so a kill is recovered without a restart. Clearing marks the run `interrupted`, puts its unfinished files back to `waiting`, and discards the snapshots of a file that was still `importing` | An interrupted import commits per position (3.6); without discarding, the views would show an account with some positions missing |
 | 2026-11-30 | 3.7 | A container stop | The sync child turns SIGTERM into an interrupt, so a stop ends the run as `interrupted` with files waiting, not as a row stuck on `running` | Clearer than waiting for the next start to notice |
 | 2026-11-30 | 3.7 | none | `PORTFOLIO_NO_KEYCHAIN=1` makes the secret store use its file only | Tests and containers that must never touch a keychain |
+
+## Phase 3b
+
+Entries are the builder's smallest reasonable choice, for review after task 3.14.
+
+| Date | Task | What the design says | What was built | Why |
+|---|---|---|---|---|
+| 2026-12-01 | 3.8 | Reads progress and "never fetches or processes" | The page refreshes its processing panel every 2 s with `st.fragment(run_every=2)`, reading the newest run only. When a run ends it reruns the whole page once so the views below refresh. A child that exits with an error leaves the run `failed` with a one-sentence reason (in `sync_runs.report`), written by a thread in the app that waits on the child; a killed child (signal) is left to recovery | The page must say "could not start" at once, without the raw log; a kill must stay `running` until recovery so the 3.7 behaviour holds |
+| 2026-12-01 | 3.8 | none | `PORTFOLIO_SYNC_COMMAND` (a JSON list with `{data_dir}` and `{run_id}`) replaces the child command. Tests only; unset in normal use | The browser test needs a slow, offline stand-in for the sync, and the app starts its child itself |
+| 2026-12-01 | 3.9 | A file needing a name is named in the web app | The name is stored in a new table `file_account_names` (keyed by the file's hash) through `actions.name_waiting_file`; the next sync reads it and imports the file. The web app does not import | The page must not process; `import_file` already takes an account name |
+| 2026-12-01 | 3.9 | Web app writes | All writes go through `actions.py`, each on its own short connection: settings, account name and type, confirm or discard a held snapshot, dismiss an item, name a waiting file. Messages are plain sentences with no values in them | Keeps the UI free of SQL and of engine calls |
+| 2026-12-01 | 3.9 | none | A saved contact turns look-through on at the next start of a sync (the child reads the config). The browser test's sync child uses a replay-only HTTP client so a saved test contact still reaches no network | Tests stay offline |

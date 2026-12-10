@@ -19,7 +19,7 @@ st.set_page_config(page_title="Portfolio X-Ray", layout="wide")
 def main() -> None:
     from portfolio_xray.db.repo import Repo
     from portfolio_xray.paths import DataPaths
-    from portfolio_xray.ui.views import processing
+    from portfolio_xray.ui.views import processing, review, setup
 
     paths = DataPaths.for_root(DATA_DIR)
     paths.ensure()
@@ -27,8 +27,14 @@ def main() -> None:
     if not db.exists():
         Repo.open(db).close()  # first start: an empty database, so the page can open at once
     st.title("Portfolio X-Ray")
+    setup.contact_panel(paths)
     processing.render(paths)
     conn = q.connect_readonly(db)
+    if msg := st.session_state.get("review_msg"):  # stays until the next action replaces it
+        st.success(msg)  # outside the panel, which closes itself when nothing needs review
+    with st.expander("Accounts and review", expanded=bool(q.review_count(conn))):
+        review.render(paths, conn)
+        setup.key_panel(paths)
     if not q.current_snapshot_count(conn):
         st.info("No portfolio yet. Put statements in the inbox and press Start Processing.")
         return
