@@ -23,7 +23,10 @@ CREATE TABLE sync_runs (
   run_id      INTEGER PRIMARY KEY,
   started_at  TEXT NOT NULL,
   finished_at TEXT,
-  report      TEXT
+  status      TEXT NOT NULL DEFAULT 'running',   -- running | done | failed | interrupted
+  pid         INTEGER,
+  heartbeat_at TEXT,                             -- a running sync touches this; a stale one is dead
+  report      TEXT                               -- JSON run report
 );
 
 CREATE TABLE snapshots (

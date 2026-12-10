@@ -159,6 +159,13 @@ class NPortStore:
     def _fresh(self, row) -> bool:
         return datetime.now(UTC) - datetime.fromisoformat(row["fetched_at"]) <= self.max_age
 
+    def refresh(self, series_id: str, cik: str):
+        """Look for a newer filing of a fund whose newest stored one is stale, and stamp the
+        newest as checked so a quiet fund is not asked again until it is stale again."""
+        row = self.ensure(series_id, cik)
+        self.repo.mark_filing_checked(row["filing_id"])
+        return row
+
     def ensure(self, series_id: str, cik: str, as_of: date | None = None):
         """The stored filing row to use. `as_of` None: the latest. Otherwise the newest filing
         whose period is on or before `as_of` (the one nearest the statement date)."""
