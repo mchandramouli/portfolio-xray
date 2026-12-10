@@ -29,7 +29,7 @@ portfolio-xray/
     secrets/  reports/  backups/   # backups/ keeps the engine's last three database copies
   statements/                  # a second folder on the user's machine (mounted at /statements)
     inbox/  processed/  failed/
-  docs/                        # design, build-spec, user-guide, known-limits, planned
+  docs/                        # design, build-spec, user-guide, known-limits, planned, screenshots/ (for the README)
   src/portfolio_xray/
     models.py                  # Position, SecurityInfo, FundInfo, enums
     config.py                  # loads and validates the YAML files
