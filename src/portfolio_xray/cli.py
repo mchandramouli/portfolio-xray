@@ -427,6 +427,11 @@ def sync_cmd(
     for f in report["files"]:
         typer.echo(f"{f['name']}: {f['status']}" + (f" ({f['detail']})" if f["detail"] else ""))
     for a in report["accounts"]:
+        if (
+            run_id is not None
+        ):  # started by the app: this text goes to a log file, which holds no amounts
+            typer.echo(f"  {a['account']}: {a['positions']} positions as of {a['statement_date']}")
+            continue
         chg = "" if a["change_cents"] is None else f", change {_fmt(a['change_cents'])}"
         typer.echo(f"  {a['account']}: {_fmt(a['total_cents'])} as of {a['statement_date']}{chg}")
     ns = report["new_securities"]
