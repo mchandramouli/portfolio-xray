@@ -1,0 +1,132 @@
+# Portfolio X-Ray: user guide
+
+See what you really own. Drop your brokerage statements in a folder, press one button, and get your whole portfolio in one view, looking through every fund to the stocks and bonds inside it.
+
+Everything runs on your own computer. Your statements and your numbers never leave it.
+
+## What you need
+- **Docker** (Docker Desktop on Mac or Windows, or Docker Engine on Linux).
+- A folder for your statements.
+- About 1 GB of disk for the app, plus room for your data.
+
+## Install and start
+1. Get the project folder (the one with `Dockerfile` and `start.sh` in it) and open a terminal there.
+2. Start it:
+   ```
+   ./start.sh
+   ```
+   The first start builds the app, which takes a few minutes. After that it starts in seconds.
+3. Open **http://127.0.0.1:8501** in your browser.
+
+The page is available on your computer only. Nothing on your network can reach it.
+
+To stop it: `docker compose stop`. To start it again: `./start.sh`. To use another port: `PORTFOLIO_PORT=8600 ./start.sh`.
+
+## The two folders
+| What | Where | Holds |
+|---|---|---|
+| **Statements** | `./statements` (or the folder you name: `./start.sh ~/Documents/statements`) | `inbox/` for new files, `processed/` for files already read, `failed/` for files the app could not read |
+| **Data** | A Docker volume called `portfolio-xray_portfolio-data` | Your database, settings, a key that protects account numbers, run reports, backups |
+
+Put new statements in `statements/inbox`. The app moves each file out of the inbox when it has read it. Files the app writes there belong to you, not to root.
+
+You do not need to open the data folder. It is owner-only and the app manages it.
+
+*Why a volume and not a folder?* On Docker Desktop for Mac a folder shared from your Mac does not support the file locking the database needs. The app checks for this and shows a warning if it finds it. On Linux you can keep the data in a folder of your own: `./start.sh --data-folder ~/portfolio-data`.
+
+## First run
+Open the page. At the top you will see **One thing to set up: a contact for the SEC**.
+
+### The SEC contact
+To look inside a fund, the app reads the fund's public holdings filings from the US Securities and Exchange Commission (sec.gov). The SEC asks everyone who downloads from it to say who they are, so each request carries a contact.
+
+- Enter a name and an email address, for example `Your Name you@example.com`.
+- It is sent **only to sec.gov**. No other site ever sees it.
+- It is saved in the settings file in your data folder, readable only by you.
+- Until you set it, funds are sorted from their category only, with no look-through. Everything else works.
+
+### Dropping statements and Start Processing
+1. Put your statement files in `statements/inbox`.
+2. On the page, the **Processing** section lists the files waiting: name, size, and which brokerage it recognised. Press **Refresh list** if you just added one.
+3. Press **Start Processing**.
+
+Each file gets its own progress bar. Below them, a box says what the app is doing right now ("Looking up ticker XYZ...", "Looking up 1,240 identifiers..."), with an estimate for long steps. The button is greyed out while it runs, and pressing it twice starts nothing extra. You can close the page and come back; the run continues in the background.
+
+When it finishes, the page refreshes and a summary shows what changed: each account's total and the change since the last statement, new securities found, and anything that needs your attention.
+
+Nothing is ever processed until you press the button.
+
+### Why the first run is slower
+The app comes with the lookups for the most common funds and stocks already built in, so a typical first run is quick. Anything not in that set (a fund or stock it has not met) is looked up once, then remembered. The first time you hold something unusual, that step takes longer, and the box says so. Later runs only look up what is new.
+
+## Your accounts
+Under **Accounts and review** you can:
+- **Name** an account and set its **type** (taxable, IRA, Roth, 401k, HSA). The type is used for filtering. Until you set it the account shows as "Unknown type".
+- **Name a file with no account number.** Some exports do not say which account they are. They stay in the inbox and appear under "Files that need an account name". Type a name, press Save name, then Start Processing.
+- **Confirm or discard a held statement.** If a new statement is much smaller than the one before it (a quarter less in value or in number of holdings), the app holds it: it looks like a truncated export. Confirm if the drop is real, or Discard it. Until you decide, the earlier statement stays current.
+- **Dismiss** other items you have looked at.
+
+### Classifying a holding
+Some holdings cannot be identified automatically: a 401(k) plan fund, a collective trust, a private fund. They show as **Unclassified** at their full value, so your totals always match your statements.
+
+To fix one, open the **Classify** tab:
+1. Pick the holding.
+2. Either give a **proxy ticker**, a public fund that behaves like it (for a plan's "500 index" fund, `VOO`), or enter the **rows** yourself: asset class, region, and so on, with weights.
+3. Choose **confirmed** if you are sure, or **estimate** if it is a best guess. Estimates are shown as estimates.
+4. Save. Your portfolio is reclassified at once, and the choice is remembered for future statements.
+
+## Reading the portfolio
+- **Allocation**: asset class, then region, size, style, sector, the stock, and the fund it came from. Click a row to go deeper; use the breadcrumb to go back.
+- **Top names**: your biggest single stocks across everything you own, funds included.
+- **Overlap**: how much two of your funds hold the same stocks.
+- **Coverage**: how each dollar was classified, what is Unclassified and why, and warnings (an old statement, mixed statement dates, an export with no cash).
+
+## The optional OpenFIGI key
+OpenFIGI is a free service that turns securities identifiers into a common form. The app works without a key. A key makes the lookups faster, which matters on a large first run.
+
+- **How to get one:** register for a free key at openfigi.com.
+- **Where to put it:** on the page, under **Accounts and review**, open **OpenFIGI key (optional)**, paste it and press Save key. You can remove it there too. Alternatively set `OPENFIGI_API_KEY` before `./start.sh`.
+- **What it shares:** OpenFIGI sees which securities you look up (tickers and identifiers), never amounts, and with a key it can tie those lookups to your OpenFIGI account.
+
+## Backing up your data
+Your database holds everything, and once a processed file is deleted the database is the only record. It also holds the key that protects your account numbers: **without it, new files stop matching your existing accounts.** Back up the whole data folder, not just the database.
+
+**A copy of the whole data volume** (the app should be stopped: `docker compose stop`):
+```
+docker run --rm -v portfolio-xray_portfolio-data:/data:ro -v "$PWD":/backup \
+  --user "$(id -u):$(id -g)" --entrypoint tar portfolio-xray:latest \
+  czf /backup/portfolio-data.tgz -C /data .
+```
+Keep `portfolio-data.tgz` somewhere safe. It holds your financial data, so treat it as you would a statement.
+
+**A dated copy of the database alone**, while running: `docker exec portfolio-xray portfolio backup`. It is written to the data folder's `backups/`. This does not include the key, so use the full copy above for a real backup.
+
+**To restore** into an empty volume:
+```
+docker volume create portfolio-xray_portfolio-data
+docker run --rm -v portfolio-xray_portfolio-data:/data -v "$PWD":/backup:ro --user 0:0 \
+  --entrypoint sh portfolio-xray:latest \
+  -c "tar xzf /backup/portfolio-data.tgz -C /data && chown -R $(id -u):$(id -g) /data && chmod 700 /data"
+```
+then `./start.sh`.
+
+## If something goes wrong
+- **The app or computer stopped in the middle of a run.** Start it again. The files that were not finished are listed as waiting, nothing half-read is shown, and your portfolio is as it was before the run. Press Start Processing to continue; what was already looked up is kept.
+- **A file is in `failed/`.** The app could not read it: the layout is not one it knows, or the file is damaged. The page lists it with a reason. Brokerages are added one at a time.
+- **A statement is held.** See "Your accounts" above.
+- **Something is Unclassified.** See "Classifying a holding".
+- **You want to start over.** `docker compose down -v` removes the app and **deletes the data volume**. Take a backup first.
+
+## What leaves your computer
+| What | Where it goes | What it contains |
+|---|---|---|
+| Fund holdings lookups | sec.gov | Fund tickers, and your SEC contact in the request header |
+| Security identifier lookups | api.openfigi.com | Tickers, CUSIPs and ISINs. With a key: the key |
+| Stock and fund details | Yahoo Finance (through the `yfinance` library) | Tickers |
+
+That is all. Your statements, account numbers, holdings amounts, account names and totals are never sent anywhere. The SEC contact goes only to sec.gov. The app has no accounts, no analytics, and no outside service of its own.
+
+Your files: a statement's account number is stored only as a salted fingerprint and its last four digits, never in full. Account and plan names in a file are not stored.
+
+## Supported brokerages
+Fidelity, Wealthscape (Fidelity's advisor platform), Wealthfront and Wells Fargo Advisors, plus a generic CSV template (`tests/fixtures/brokers/generic/template.csv` in the project) for anything else. More are added over time, each as a small plugin.
