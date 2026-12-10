@@ -498,3 +498,65 @@ def test_the_open_sector_closes_when_a_filter_leaves_it_no_dollars():
     no_tech = DF[DF["sector"] != "Technology"]
     assert fr.kept_sector("Technology", None, no_tech) is None
     assert fr.kept_sector("Energy", None, no_tech) == "Energy"
+
+
+STAMP = "2026-12-06T01:21:47+00:00"
+
+
+@pytest.mark.parametrize(
+    ("tz", "want"),
+    [
+        ("America/Chicago", "2026-12-05"),  # an evening import in Chicago: still the 5th
+        ("UTC", "2026-12-06"),
+        ("Asia/Kolkata", "2026-12-06"),
+        (None, "2026-12-06 (UTC)"),  # the browser gave no timezone
+        ("", "2026-12-06 (UTC)"),
+        ("Not/AZone", "2026-12-06 (UTC)"),  # a name that does not resolve is no timezone
+    ],
+)
+def test_the_imported_date_is_the_users_own_day(tz, want):
+    from portfolio_xray.ui import frames as fr
+
+    assert fr.imported_on(STAMP, tz) == want
+
+
+def test_imported_on_reads_a_timestamp_with_no_offset_as_utc():
+    from portfolio_xray.ui import frames as fr
+
+    assert fr.imported_on("2026-12-06T01:21:47", "America/Chicago") == "2026-12-05"
+
+
+def test_the_container_image_resolves_timezone_names():
+    """The image installs `tzdata` (a dependency of the locked environment); without it a
+    zone name would not resolve there and the page would fall back to the UTC date."""
+    from zoneinfo import ZoneInfo
+
+    ZoneInfo("America/Chicago")
+    import importlib.util
+
+    assert importlib.util.find_spec("tzdata") is not None
+
+
+def test_applied_filter_skips_what_is_closed_or_gone():
+    from portfolio_xray.ui import frames as fr
+
+    saved = {"accounts": ["a", "b", "c"], "account_types": ["IRA", "HSA"],
+             "institutions": ["fidelity", "gone"]}  # fmt: skip
+    got = fr.applied_filter(saved, {"a": "A", "c": "C"}, ["IRA", "Roth"], ["fidelity"])
+    assert got == {"accounts": ["a", "c"], "account_types": ["IRA"], "institutions": ["fidelity"]}
+
+
+def test_saved_frame_names_a_held_and_a_not_held_entry():
+    from portfolio_xray.ui import frames as fr
+
+    entries = [
+        {"key": "cusip", "value": "59515R401", "proxy": "VOO", "rows": [], "status": "confirmed",
+         "description": "VANG 500 INDEX TRUST", "value_cents": 123},
+        {"key": "symbol", "value": "ZZ", "proxy": None, "status": "estimate",
+         "rows": [{"asset_class": "Cash"}, {"asset_class": "US Bonds"}],
+         "description": None, "value_cents": 0},
+    ]  # fmt: skip
+    t = fr.saved_table(fr.saved_frame(entries))
+    assert t["Holding"].tolist() == ["VANG 500 INDEX TRUST", "ZZ (not held)"]
+    assert t["Classified as"].tolist() == ["as VOO", "rows: Cash, US Bonds"]
+    assert t["Value"].tolist() == [fr.fmt_money(123), fr.fmt_money(0)]

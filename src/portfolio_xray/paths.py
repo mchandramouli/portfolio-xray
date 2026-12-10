@@ -44,6 +44,10 @@ class DataPaths:
         return self.config_dir / "overrides.yaml"
 
     @property
+    def filters_file(self) -> Path:
+        return self.config_dir / "filters.yaml"
+
+    @property
     def secrets_dir(self) -> Path:
         return self.root / "secrets"
 

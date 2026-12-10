@@ -482,7 +482,9 @@ Local HTTP, JSON. Default address `127.0.0.1:8502`; `PORTFOLIO_ENGINE_URL` tells
 | `GET /coverage/unclassified` | Why each Unclassified holding is: holding, reason, value, account label |
 | `GET /warnings` | Plain sentences (stale, mixed dates, incomplete, cash not included) |
 | `GET /review/counts` | `{by_kind, held_snapshots}` |
-| `GET /review/accounts` | Open accounts for naming and typing, with `statement_date` (the holdings' date) and `imported_on` (the day the app read that statement); both null with no visible snapshot |
+| `GET /review/accounts` | Open accounts for naming and typing, with `statement_date` (the holdings' date) and `imported_at` (the full UTC timestamp the app read that statement; the page turns it into the user's own date); both null with no visible snapshot |
+| `GET /classifications` | Every entry of `overrides.yaml`: `{key, value, proxy, rows, status}` and the held holding it applies to now: `description` and `value_cents` (None and 0 when it applies to nothing held) |
+| `GET /saved-filters` | The named filters in file order: `{name, accounts, account_types, institutions}` |
 | `GET /review/files` | Files that need an account name, with the name given so far |
 | `GET /review/items` | Open items that have no screen of their own: `{item_id, kind, ref}` |
 | `GET /unclassified` | Current Unclassified holdings, one row per security, biggest first |
@@ -504,6 +506,9 @@ Bodies are JSON; unknown fields are refused (422). Errors are `{error: "a plain 
 | `POST /snapshots/{snapshot_id}/discard` | | Deletes a held statement and forgets its file, so the same file imports again |
 | `POST /review/items/{item_id}/dismiss` | | Dismisses an item |
 | `POST /classify` | `{symbol\|cusip\|description, proxy\|rows, status}` | Saves an override and reclassifies the current snapshots |
+| `DELETE /classifications?key=&value=` | | Removes one saved classification (`key` is `symbol`, `cusip` or `description`) and reclassifies the current snapshots in the same write; 400 when there is none |
+| `POST /saved-filters` | `{name, accounts[], account_types[], institutions[]}` | Saves a named filter in `filters.yaml`; a name that exists is replaced in its place. Accounts must be account keys; a label or number is refused |
+| `DELETE /saved-filters/{name}` | | Deletes one; 400 when there is none |
 | `POST /backup` | | Writes a database copy to `backups/`, keeps the last three |
 | `POST /rebuild` | | Recomputes every stored snapshot's exposure rows |
 | `POST /purge` | `{overrides: bool}` | Empties every user table, deletes `backups/` and `reports/` (and `overrides.yaml` when `overrides`), leaves lookups, config, secrets and statement files. One write transaction; refused with 400 while a run is going. No backup first. Returns counts only: `tables_emptied`, `files_deleted`, `overrides_deleted` |
@@ -533,6 +538,7 @@ CLI: `portfolio engine` starts the engine; `portfolio ui` starts the web app; `p
 | `config.yaml` | `keep_processed`, `stale_account_days`, `lookup_max_age_days` (default 90: age after which a stored lookup is checked again), `mixed_dates_days`, `drop_guard_pct`, `cd_short_as_cash`, `stable_value_as`, `sec_user_agent` (contact for SEC requests; no default), `llm_enabled`. The optional OpenFIGI key is in the secrets store (or `OPENFIGI_API_KEY`), not here. Clearing it removes it from the keychain and the file |
 | `sources.yaml` | MCP and API sources, tool allowlists, mappings |
 | `overrides.yaml` | Manual classifications and symbol aliases. Format below. Written by the classify screen as well as by hand |
+| `filters.yaml` | Named filters for the Portfolio sidebar: a name, account keys, account types and institutions. No label, number, amount or contact. Written by the sidebar; kept by a purge |
 | `targets.yaml` | Target allocation weights |
 
 ### `overrides.yaml` format
@@ -562,7 +568,7 @@ These are for tests only, and unset in normal use: `PORTFOLIO_PROVIDER_FIXTURE` 
 | Path | Content |
 |---|---|
 | `portfolio.db` | The database |
-| `config/` | `config.yaml`, `overrides.yaml`, later `sources.yaml` and `targets.yaml` |
+| `config/` | `config.yaml`, `overrides.yaml`, `filters.yaml`, later `sources.yaml` and `targets.yaml` |
 | `secrets/` | Salt and API keys when no OS keychain exists; owner-only |
 | `inbox/`, `processed/`, `failed/` | Statement files (Phase 3). `PORTFOLIO_INBOX_DIR` can point the inbox at a separate folder |
 | `reports/`, `backups/` | Run reports and database copies |
@@ -576,7 +582,7 @@ In the container the data folder and the statements folder are two host folders 
 | `portfolio accounts list \| name \| set-type \| close` | 1 | Manage accounts |
 | `portfolio review list \| resolve \| dismiss` | 1 | Work the review queue |
 | `portfolio ui` | 1 | Start the Streamlit app |
-| `portfolio classify list \| set` | 1b | List Unclassified holdings; save an override from the command line |
+| `portfolio classify list \| set \| saved \| remove` | 1b | List Unclassified holdings; save an override; list the saved ones with their held value; remove one and reclassify |
 | `portfolio rebuild` | 2 | Recompute exposures for stored snapshots |
 | `portfolio sync` | 3 | Inbox scan + import + refresh + run report, writing progress as it runs |
 | `portfolio bundle export` | 3 | Write the lookup cache tables to one compressed file |

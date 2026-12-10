@@ -9,10 +9,11 @@ next sync reads it.
 from __future__ import annotations
 
 import json
+import threading
 
-from .. import settings, snapshots
+from .. import saved_filters, settings, snapshots
 from ..accounts import ACCOUNT_TYPES, Accounts
-from ..classifying import holding_key, rebuild_all, save_and_reclassify
+from ..classifying import holding_key, rebuild_all, remove_and_reclassify, save_and_reclassify
 from ..config import ConfigError, load_config
 from ..secrets import SecretStore
 
@@ -24,6 +25,7 @@ class ActionError(ValueError):
 class Writes:
     def __init__(self, engine):
         self.e = engine
+        self._filters_mu = threading.Lock()  # filters.yaml is rewritten whole
 
     @property
     def paths(self):
@@ -163,6 +165,46 @@ class Writes:
             "saved": value, "snapshots": res.snapshots,
             "still_unclassified": res.still_unclassified, "reason": res.reason,
         }  # fmt: skip
+
+    def remove_classification(self, key: str, value: str) -> dict:
+        """Take one saved classification out of overrides.yaml and rebuild the current snapshots
+        in the same write: the holding it covered is Unclassified again."""
+        if key not in ("symbol", "cusip", "description") or not value.strip():
+            raise ActionError("Say which saved classification to remove.")
+        ctx = self.e.write_ctx
+        ctx.classifier.new_run()
+        with self.e.db.write() as repo:
+            try:
+                n = remove_and_reclassify(
+                    repo, ctx.classifier, self.paths.overrides_file, key, value
+                )
+            except ConfigError as e:
+                raise ActionError(f"Not removed: {e}") from None
+        if n is None:
+            raise ActionError("There is no saved classification for that holding.")
+        return {"removed": value.strip(), "snapshots": n}
+
+    # --- named filters ----------------------------------------------------------------
+    def save_filter(self, body) -> dict:
+        try:
+            flt = saved_filters.clean_filter(
+                body.name, body.accounts, body.account_types, body.institutions
+            )
+            with self._filters_mu:
+                saved_filters.save(self.paths.filters_file, flt)
+        except saved_filters.FilterError as e:
+            raise ActionError(str(e)) from None
+        return {"saved": flt["name"]}
+
+    def delete_filter(self, name: str) -> dict:
+        try:
+            with self._filters_mu:
+                gone = saved_filters.delete(self.paths.filters_file, name.strip())
+        except saved_filters.FilterError as e:
+            raise ActionError(str(e)) from None
+        if not gone:
+            raise ActionError("There is no saved filter with that name.")
+        return {"deleted": name.strip()}
 
     # --- maintenance ------------------------------------------------------------------
     def purge(self, overrides: bool) -> dict:

@@ -173,14 +173,16 @@ def test_account_settings_shows_both_dates_and_closing_removes_the_account_from_
             )
         }
         victim = accounts[0]
-        value = sum(
-            r[st.client.get("/exposures")["columns"].index("value_cents")]
-            for r in st.client.get("/exposures", account=victim["account_key"])["rows"]
-        )
+        exp = st.client.get("/exposures", account=victim["account_key"])
+        value = sum(r[exp["columns"].index("value_cents")] for r in exp["rows"])
         before = total(st)
         assert value > 0
         with playwright_sync.sync_playwright() as p:
-            b, page = new_page(p)
+            b = p.chromium.launch(executable_path=SHELLS[-1])
+            # a browser in UTC, so the "Imported" date is the database's own UTC date
+            page = b.new_context(
+                viewport={"width": 1400, "height": 1400}, timezone_id="UTC"
+            ).new_page()
             page.goto(st.url)
             link(page, "Account settings").click(timeout=40000)
             page.get_by_role("button", name="Mark as closed").first.wait_for(timeout=30000)
@@ -240,3 +242,33 @@ def test_a_later_statement_for_a_closed_account_is_not_imported_and_the_page_say
         assert db_rows(st, "SELECT snapshot_id FROM snapshots") == snaps
         assert total(st) == before
         assert list((tmp_path / "data" / "processed").rglob("*2026-12-29*"))
+
+
+def test_the_imported_line_is_the_browsers_own_date(tmp_path):
+    from datetime import UTC, datetime
+    from zoneinfo import ZoneInfo
+
+    with stack(tmp_path / "data") as st:
+        st.drop(WFR)
+        run_to_end(st)
+        (acct,) = st.client.get("/review/accounts")
+        stamp = db_rows(st, "SELECT imported_at FROM v_current_snapshots")[0]["imported_at"]
+        assert acct["imported_at"] == stamp  # the engine gives the full timestamp
+        moment = datetime.fromisoformat(stamp).astimezone(UTC)
+        # a timezone where the date differs from UTC now when one exists, else UTC itself
+        zones = ["Pacific/Kiritimati", "Pacific/Pago_Pago", "America/Chicago", "UTC"]
+        differ = [
+            z for z in zones if str(moment.astimezone(ZoneInfo(z)).date()) != str(moment.date())
+        ]
+        for zone in (differ[:1] or ["UTC"]) + ["UTC"]:
+            with playwright_sync.sync_playwright() as p:
+                b = p.chromium.launch(executable_path=SHELLS[-1])
+                ctx = b.new_context(viewport={"width": 1400, "height": 1400}, timezone_id=zone)
+                page = ctx.new_page()
+                page.goto(st.url)
+                link(page, "Account settings").click(timeout=40000)
+                want = str(moment.astimezone(ZoneInfo(zone)).date())
+                line = f"Holdings as of {acct['statement_date']}. Imported {want}."
+                page.get_by_text(line, exact=True).wait_for(timeout=30000)
+                assert "(UTC)" not in page.inner_text("body")
+                b.close()

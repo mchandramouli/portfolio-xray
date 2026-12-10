@@ -130,10 +130,25 @@ def test_a_file_without_an_account_number_is_named_in_the_page_and_imported(tmp_
             page.get_by_role("textbox", name="Account name").fill("Joint savings")
             page.get_by_role("button", name="Save name").click()
             page.get_by_text("Saved. Press Start importing").wait_for(timeout=20000)
-            page.get_by_role("button", name="Start importing", exact=True).click()
+            first_run = st.client.get("/sync")["run_id"]
+            for _ in range(5):  # a click made while the page redraws is lost: press until the
+                page.get_by_role("button", name="Start importing", exact=True).click()
+                for _ in range(24):  # engine says a new run began
+                    if st.client.get("/sync")["run_id"] != first_run:
+                        break
+                    time.sleep(0.25)
+                else:
+                    continue
+                break
+            assert st.client.get("/sync")["run_id"] != first_run, "no second run started"
             page.get_by_text("Files that need an account name").wait_for(
                 state="detached", timeout=90000
             )
             b.close()
+        end = time.monotonic() + 90
+        while time.monotonic() < end:  # the second run's snapshot
+            if st.client.get("/state")["counts"]["current_snapshots"]:
+                break
+            time.sleep(0.2)
         assert st.client.get("/state")["counts"]["current_snapshots"] == 1
         assert "Joint savings" in st.client.get("/review/accounts")[0]["label"]

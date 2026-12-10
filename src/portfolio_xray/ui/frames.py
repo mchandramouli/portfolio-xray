@@ -180,6 +180,59 @@ CLASSIFY_COLUMNS = {
 }  # fmt: skip
 
 
+SAVED_COLUMNS = {
+    "Holding": ("holding", "text"), "Classified as": ("how", "text"),
+    "Status": ("status", "text"), "Value": ("value_cents", "number"),
+}  # fmt: skip
+
+
+def saved_frame(entries: list[dict]) -> pd.DataFrame:
+    """The engine's `/classifications` answer as a frame: the holding it applies to (its
+    description, or the key's own value and "not held" when nothing held matches), what it is
+    classified as (a proxy ticker or the asset classes of its rows), status and value."""
+    rows = []
+    for e in entries:
+        how = (
+            f"as {e['proxy']}"
+            if e["proxy"]
+            else "rows: " + ", ".join(r.get("asset_class", "?") for r in e["rows"])
+        )
+        held = e["description"] is not None
+        rows.append(
+            {
+                "holding": clean_text(e["description"]) if held else f"{e['value']} (not held)",
+                "how": how, "status": e["status"], "value_cents": int(e["value_cents"]),
+                "key": e["key"], "value": e["value"], "proxy": e["proxy"], "rows": e["rows"],
+            }
+        )  # fmt: skip
+    return pd.DataFrame(
+        rows,
+        columns=["holding", "how", "status", "value_cents", "key", "value", "proxy", "rows"],
+    )
+
+
+def saved_table(ordered: pd.DataFrame) -> pd.DataFrame:
+    """The columns drawn: Holding, Classified as, Status, Value."""
+    return pd.DataFrame(
+        {
+            "Holding": ordered["holding"].to_numpy(), "Classified as": ordered["how"].to_numpy(),
+            "Status": ordered["status"].to_numpy(),
+            "Value": ordered["value_cents"].map(fmt_money).to_numpy(),
+        }
+    )  # fmt: skip
+
+
+def applied_filter(saved: dict, accounts: dict[str, str], types, institutions) -> dict:
+    """What choosing a saved filter selects now: its accounts that are still open and current
+    (`accounts` maps account key to label), its account types and institutions that still
+    exist. Anything closed or gone is left out, with no message."""
+    return {
+        "accounts": [a for a in saved["accounts"] if a in accounts],
+        "account_types": [t for t in saved["account_types"] if t in set(types)],
+        "institutions": [i for i in saved["institutions"] if i in set(institutions)],
+    }
+
+
 def drill_table(kids: pd.DataFrame, level: str, here: int) -> pd.DataFrame:
     """The table beside the chart: the level's plain name, "Value" and "Share" of this level."""
     return pd.DataFrame(
@@ -302,6 +355,25 @@ def sector_holdings(df: pd.DataFrame, sector: str, n: int = 25) -> tuple[pd.Data
     top = g.head(n).copy()
     top["Share"] = top["value_cents"].map(lambda v: pct(int(v), whole))
     return top, len(g), whole - int(top["value_cents"].sum())
+
+
+def imported_on(stamp: str, tz_name: str | None) -> str:
+    """The date a statement was read, in the user's timezone, from the engine's UTC timestamp
+    (`2026-12-06T01:21:47+00:00`). With no timezone, or one that does not resolve, the UTC date
+    followed by "(UTC)". Only this date is converted: a statement's own date is not."""
+    from datetime import UTC, datetime
+    from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+    moment = datetime.fromisoformat(stamp)
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    utc = moment.astimezone(UTC)
+    if tz_name:
+        try:
+            return str(utc.astimezone(ZoneInfo(tz_name)).date())
+        except (ZoneInfoNotFoundError, ValueError, OSError):
+            pass
+    return f"{utc.date()} (UTC)"
 
 
 def kept_sector(chosen: str | None, clicked: str | None, df: pd.DataFrame) -> str | None:

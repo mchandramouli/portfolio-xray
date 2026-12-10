@@ -6,6 +6,7 @@ from __future__ import annotations
 import streamlit as st
 
 from portfolio_xray.engine.client import EngineError, EngineUnreachable
+from portfolio_xray.ui import frames as fr
 
 ACCOUNT_TYPES = ("taxable", "IRA", "Roth", "401k", "HSA")  # what the engine accepts
 
@@ -18,6 +19,14 @@ PLAIN = {
     "drop_guard": "A statement is much smaller than the one before it",
     "agent_proposal": "A proposal",
 }
+
+
+def browser_timezone() -> str | None:
+    """The browser's timezone name, or None when it gives none."""
+    try:
+        return st.context.timezone or None
+    except Exception:  # an old browser, or a test with no browser: the UTC date is shown
+        return None
 
 
 def show_message() -> None:
@@ -77,7 +86,8 @@ def account_settings(client) -> None:
                 st.markdown(f"**{a['label']}** ({a['institution']})")
                 if a.get("statement_date"):
                     st.caption(
-                        f"Holdings as of {a['statement_date']}. Imported {a['imported_on']}."
+                        f"Holdings as of {a['statement_date']}. "
+                        f"Imported {fr.imported_on(a['imported_at'], browser_timezone())}."
                     )
                 name = st.text_input("Name", value=a["label"], key=f"an_{key}")
                 types = ["(not set)", *ACCOUNT_TYPES]

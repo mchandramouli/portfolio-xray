@@ -25,6 +25,7 @@ from .models import (
     CloseBody,
     ContactBody,
     FileName,
+    FilterBody,
     ImportBody,
     KeyBody,
     PurgeBody,
@@ -252,6 +253,40 @@ def create_app(
             body.symbol, body.cusip, body.description,
             proxy=body.proxy, rows=body.rows, status=body.status,
         )  # fmt: skip
+
+    @app.get("/classifications")
+    def classifications() -> list[dict]:
+        from ..classify.overrides_file import saved_entries
+        from ..config import ConfigError
+
+        try:
+            entries = saved_entries(eng.paths.overrides_file)
+        except ConfigError:
+            raise ApiError(
+                "The classifications file could not be read. Check config/overrides.yaml.", 400
+            ) from None
+        return q.saved_classifications(eng.read(), entries)
+
+    @app.delete("/classifications")
+    def remove_classification(key: str, value: str) -> dict:
+        return eng.writes.remove_classification(key, value)
+
+    @app.get("/saved-filters")
+    def saved_filters_list() -> list[dict]:
+        from .. import saved_filters
+
+        try:
+            return saved_filters.load(eng.paths.filters_file)
+        except saved_filters.FilterError as e:
+            raise ApiError(str(e), 400) from None
+
+    @app.post("/saved-filters")
+    def saved_filters_save(body: FilterBody) -> dict:
+        return eng.writes.save_filter(body)
+
+    @app.delete("/saved-filters/{name}")
+    def saved_filters_delete(name: str) -> dict:
+        return eng.writes.delete_filter(name)
 
     @app.post("/backup")
     def backup() -> dict:

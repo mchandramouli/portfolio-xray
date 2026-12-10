@@ -53,6 +53,11 @@ class EngineClient:
     def post(self, path: str, body: Any = None) -> Any:
         return self.request("POST", path, json=body if body is not None else {})
 
+    def delete(self, path: str, **params: Any) -> Any:
+        return self.request(
+            "DELETE", path, params={k: v for k, v in params.items() if v is not None}
+        )
+
     def health(self) -> dict:
         return self.get("/health")
 

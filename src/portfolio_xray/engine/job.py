@@ -15,11 +15,14 @@ from typing import Any
 from ..progress import MemorySink
 from ..sync import KEEP_BACKUPS, StopRequested, backup_database, run_sync
 
-FAIL_REASON = "The sync stopped because of an error. Press Start importing to try again."
+# Shown on the page and in the command line, so they name neither the page's button nor the
+# command: the engine does not know which one is showing them.
+FAIL_REASON = "The run stopped because of an error. Start it again to try again."
 STOPPED_REASON = (
-    "The sync was stopped before it finished. The unfinished files are waiting; "
-    "press Start importing to continue."
+    "The run was stopped before it finished. The unfinished files are waiting; "
+    "start it again to continue."
 )
+BUSY = "A run is in progress. Try again when it finishes."
 
 
 class Busy(RuntimeError):
@@ -34,7 +37,7 @@ class _Exclusive:
         self.job._mu.acquire()
         if self.job.running:
             self.job._mu.release()
-            raise Busy("A sync is running. Try again when it finishes.")
+            raise Busy(BUSY)
         return self
 
     def __exit__(self, *exc):
