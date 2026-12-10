@@ -67,11 +67,13 @@ CREATE TABLE snapshots (
   source_id      TEXT NOT NULL,
   file_hash      TEXT REFERENCES import_files(file_hash),
   run_id         INTEGER REFERENCES sync_runs(run_id),
-  status         TEXT NOT NULL,
+  status         TEXT NOT NULL,               -- building | active | held | incomplete
   cash_included  INTEGER NOT NULL DEFAULT 1,
-  imported_at    TEXT NOT NULL,
-  UNIQUE (account_key, statement_date)
+  imported_at    TEXT NOT NULL
 );
+-- one visible snapshot per account and date; one `building` row may exist beside the one it replaces
+CREATE UNIQUE INDEX idx_snapshots_visible  ON snapshots(account_key, statement_date) WHERE status != 'building';
+CREATE UNIQUE INDEX idx_snapshots_building ON snapshots(account_key, statement_date) WHERE status = 'building';
 
 CREATE TABLE positions (
   position_id       INTEGER PRIMARY KEY,

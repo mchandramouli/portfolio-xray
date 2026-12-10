@@ -21,6 +21,7 @@ Handoff between review sessions. The reviewer reads this first, then updates it 
 | 2026-11-30 | Phase 1b built and reviewed. Passed. 5 deviations accepted. Unclassified fell from 13.9% to 4.2% with the example 401(k) mappings |
 | 2026-11-30 | Phase 2 built and reviewed. Passed. Fund look-through 97.5% of fund dollars; cold start 82 minutes with nothing cached |
 | 2026-11-30 | Phase 3 written in two halves, at the user's request, for a checkpoint halfway. Next: review of 3a after task 3.7, then 3b after task 3.14 |
+| 2026-12-01 | Phase 3a built and reviewed. Passed with fixes. 606 tests. The fixes are tasks 3.7b to 3.7d, placed at the start of 3b. Next: review of 3b after task 3.14 |
 
 ## Decisions so far
 - **Treasury-bill and ultrashort funds are US Bonds**, not Cash. A bond fund's reported cash is counted as bonds. Only money market funds and bank sweeps are Cash.
@@ -42,6 +43,32 @@ Handoff between review sessions. The reviewer reads this first, then updates it 
 - **Progress in the web app (user requirement):** the web app starts as soon as the container starts and shows a progress bar for each file being processed, with a line saying what is happening, so the user knows it is working. Written into the design as "Progress in the web app". It needs the sync to run in the background and write progress to the database; today progress only prints in the terminal.
 - **Start of processing (user, 2026-11-30):** nothing is processed automatically. The page lists the files waiting in the inbox and the user presses "Start Processing".
 
+## Decisions in the Phase 3a review (2026-12-01)
+- **Shape for 3b:** `sync_runs`, `sync_files` and `sync_activity` are enough for a bar per file and an activity zone. No table change is needed for the web app.
+- **Snapshot being built (user chose the engine fix):** status `building` until complete; never visible. The alternative, hiding the views in the web app during a run, was rejected because the database would still be wrong after a kill and the agent will read it.
+- **Held file:** moves to `processed/`; only a needs-a-name file stays in the inbox.
+- **Deviations:** all Phase 3a entries accepted, with the two changes above.
+- **OpenFIGI limits:** checked by the reviewer on the documentation page: 25 a minute and 10 jobs without a key, 250 and 100 with one.
+
+### What the review found
+| # | Finding | Fixed in |
+|---|---|---|
+| 1 | Mid-run, the current view showed an account with all its positions and 2% of its exposures; after a kill it stayed so until recovery ran | 3.7b |
+| 2 | A held file was reported held and left in the inbox, then "done, already imported" and moved on the next run | 3.7c |
+| 3 | A value-drop hold writes amounts into `sync_files.detail` and the run log (read in the code, not run) | 3.7c |
+| 4 | Clearing an OpenFIGI key left the keychain copy | 3.7d |
+| 5 | The stale refresh fired on a new database (placeholder rows have no fetch date) | 3.7d |
+| 6 | 195 of 200 activity lines said "Looking up fund" for stocks | 3.7d |
+| 7 | Database, reports and `reports/` were 0644 and 0755 | 3.12 |
+| 8 | Docs disagreed on commit frequency and a step name | Done in this review; schema comment in 3.7d |
+
+### How the 3a review was done (reusable)
+- Probes are plain scripts run with `uv run python`, kept outside the repo. They were in `/tmp/pxr-review/` and will not survive.
+- Sync: `cli.make_context(tmp, FixedSalt("s"), RECORDED.get)`, copy fixtures to `ctx.paths.inbox`, `run_sync(ctx, sink=DbSink(ctx.paths.db))`, then SQL.
+- Background: `background.start_processing(paths, command=..., env=...)` with `tests/helpers/slow_sync.py` as the child (it pauses after each file's first position and writes `ready-N`). Read with a `mode=ro` connection mid-run, SIGKILL the pid from `sync_runs`, then `background.active_run`.
+- Held file: copy the Wealthfront fixture with a later date on line 1 and the first 19 lines only.
+- Privacy: load the contact through `load_config`, count occurrences in `git diff`, commit messages and tracked files; print counts only.
+
 ## For the user guide (do not lose these)
 - **Optional OpenFIGI key:** tell users that a free key from openfigi.com speeds up the first run, how to get one and where to put it, and that it ties their lookups (which securities, never amounts) to their OpenFIGI account.
 - **First run is slower than later runs:** holdings not in the bundle are looked up once and then cached.
@@ -59,12 +86,18 @@ Handoff between review sessions. The reviewer reads this first, then updates it 
 - **Shape for 3b:** is what 3a stores enough to draw a bar per file and an activity zone, without the web app doing any work? Fix the design here if not.
 - **Privacy:** grep the diff and fixtures for the SEC contact, API keys and account identifiers; nothing pushed.
 
-## Phase 3b review checklist (tasks 3.8 to 3.14)
+## Phase 3b review checklist (tasks 3.7b to 3.14)
 - **Tests and lint:** run them; do not trust the builder's report.
+- **3.7b, building:** rerun the mid-run probe with a later statement and with a same-date replacement. Poll `v_current_exposures` against positions throughout; kill and read before recovery. Check `rebuild`, the drop guard and the overlap and history queries ignore `building`.
+- **3.7c, held and unnamed:** truncated later statement twice; no-account-number fixture three times; a value-drop hold with a grep of `sync_files.detail`, `sync_activity` and the run log for amounts.
+- **3.7d:** clear a key on the keychain path; first sync reports nothing refreshed; activity wording.
+- **Method label on the full samples:** with look-through on (`tests/p2world`), direct stocks are `reference` and Top names holds no fund. Not checked in the 3a review.
 - **Image and bundle hold nothing personal:** unpack the bundle and grep the image layers for the SEC contact, any API key, account identifiers and statement rows. The bundle must hold lookup tables only.
 - **Run the container yourself:** build, start with two empty folders, open the page, and go through the 3.12 exit check by hand. Look at the page; do not rely on the browser test.
 - **Progress:** each file has its own bar; the activity zone names what is being done; the button is disabled during a run; a second click starts nothing.
-- **Interrupted run:** kill the sync mid-run, restart, and check the unfinished files are listed as waiting and no lock is stuck.
+- **Interrupted run:** kill the sync mid-run, restart, and check the unfinished files are listed as waiting and no lock is stuck. Do the same with `docker stop`. Check WAL mode and `sync.lock` on the mounted folder.
+- **Permissions:** data folder 0700; database, reports and logs 0600.
+- **Bars after an interrupted run:** the page shows the newest run's files only.
 - **Secrets file:** owner-only mode; survives a restart; the salt and key are in no log.
 - **First run with the bundle:** request count and time for the four samples; a second run makes no requests.
 - **Web app does no work:** confirm it only starts a sync and reads the database.
@@ -105,7 +138,9 @@ Handoff between review sessions. The reviewer reads this first, then updates it 
 - **Six 401(k) mappings are estimates:** the user should check them against the plan's fund fact sheets.
 - **Container work** is in Phase 3 and not yet broken into tasks.
 - **Scrub scripts:** the scripts that made the fixtures were in `/tmp/pxray-scrub/` and are not in the repo. They must be rewritten if a new sample needs scrubbing.
+- **Rejecting a held snapshot:** its file is already `processed`, so dropping the same file again is skipped. Decide in 3.9 whether discard should let the file be imported again.
 
 ## Not verified so far
 - Phase 0: the timing and rate-limit figures, which exist only as the builder's notes.
 - Phase 1 and 1b: the keychain salt on first run, live provider calls, and how the UI and the Classify screen look (the browser tests pass, but nobody has looked at them).
+- Phase 3a: a needs-a-name file through sync (no fixture existed); the `reference` label and Top names on the full samples (probes ran with look-through off); a real keychain; Windows; any live call; a value-drop hold end to end.

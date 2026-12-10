@@ -20,6 +20,8 @@ class WriteResult:
     replaced: bool
     position_ids: tuple[int, ...]
     note: str | None = None
+    replaces: int | None = None  # the visible snapshot this one will replace
+    account_key: str | None = None
 
 
 def resolve_date(
@@ -74,10 +76,12 @@ def write_snapshot(
     file_hash: str | None = None,
     run_id: int | None = None,
     incomplete: bool = False,
+    defer: bool = False,
 ) -> WriteResult:
-    """Write one account's statement.
+    """Write one account's statement as a `building` snapshot, invisible to every view.
 
-    * The positions replace nothing but the snapshot for the same account and date.
+    * Nothing is replaced until `finalize` runs, after the exposure rows are built. With
+      `defer=False` (tests, simple callers) it runs at once.
     * Quantities and values are never added to an earlier snapshot.
     * A drop of more than `drop_guard_pct` against the previous snapshot holds the new one.
     * An older statement is added as history; the current view stays on the latest date.
@@ -85,15 +89,12 @@ def write_snapshot(
     stmt_date, date_source = resolve_date(st, as_of, mtime)
     iso = stmt_date.isoformat()
     existing = repo.find_snapshot(account_key, iso)
-    replaced = existing is not None
     try:
-        if existing:
-            repo.delete_snapshot(
-                existing["snapshot_id"], commit=False
-            )  # cascades to positions and exposures
+        leftover = repo.find_building(account_key, iso)
+        if leftover:  # a dead run's half-built copy
+            repo.delete_snapshot(leftover["snapshot_id"], commit=False)
         sid = repo.insert_snapshot(
-            account_key, iso, date_source, st.source_id,
-            SnapshotStatus.INCOMPLETE.value if incomplete else SnapshotStatus.ACTIVE.value,
+            account_key, iso, date_source, st.source_id, SnapshotStatus.BUILDING.value,
             st.cash_included, file_hash, run_id,
         )  # fmt: skip
         ids = tuple(repo.insert_position(sid, position_row(p)) for p in positions)
@@ -112,11 +113,25 @@ def write_snapshot(
         )
         if note:
             status = SnapshotStatus.HELD
-            repo.set_snapshot_status(sid, status.value)
-            repo.add_review_item(
-                "drop_guard", {"snapshot": sid, "account": account_key, "reason": note}
-            )
-    return WriteResult(sid, status.value, stmt_date, date_source, replaced, ids, note)
+    res = WriteResult(
+        sid, status.value, stmt_date, date_source, existing is not None, ids, note,
+        replaces=existing["snapshot_id"] if existing else None, account_key=account_key,
+    )  # fmt: skip
+    if not defer:
+        finalize(repo, res)
+    return res
+
+
+def finalize(repo: Repo, res: WriteResult) -> None:
+    """Make a built snapshot visible: one transaction replaces the old one for the same
+    account and date, sets the final status and files the drop-guard review item."""
+    review = None
+    if res.status == SnapshotStatus.HELD.value:
+        review = (
+            "drop_guard",
+            {"snapshot": res.snapshot_id, "account": res.account_key, "reason": res.note},
+        )
+    repo.finalize_snapshot(res.snapshot_id, res.status, res.replaces, review)
 
 
 def confirm_held(repo: Repo, snapshot_id: int) -> None:
