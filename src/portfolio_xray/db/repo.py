@@ -505,3 +505,50 @@ class Repo:
             "UPDATE fund_holdings SET security_id = ? WHERE filing_id = ? AND line_no = ?",
             [(sid, filing_id, line) for line, sid in mapping.items()],
         )
+
+    # --- reference sets ---------------------------------------------------------------
+    def replace_reference_set(self, set_name: str, members: dict[str, str]) -> None:
+        """members: security_id -> period date. Replaces the whole set."""
+        self.conn.execute("DELETE FROM reference_sets WHERE set_name = ?", (set_name,))
+        self.conn.executemany(
+            "INSERT INTO reference_sets (set_name, security_id, period_date) VALUES (?,?,?)",
+            [(set_name, sid, d) for sid, d in members.items()],
+        )
+
+    def reference_sets_for(self, security_ids: list[str]) -> dict[str, set[str]]:
+        """security_id -> names of the sets it belongs to."""
+        out: dict[str, set[str]] = {}
+        for i in range(0, len(security_ids), 500):
+            chunk = security_ids[i : i + 500]
+            q = ",".join("?" * len(chunk))
+            for r in self.conn.execute(
+                f"SELECT security_id, set_name FROM reference_sets "  # noqa: S608
+                f"WHERE security_id IN ({q})",
+                chunk,
+            ):
+                out.setdefault(r["security_id"], set()).add(r["set_name"])
+        return out
+
+    def reference_set_names(self) -> dict[str, int]:
+        return {
+            r["set_name"]: r["n"]
+            for r in self.conn.execute(
+                "SELECT set_name, COUNT(*) AS n FROM reference_sets GROUP BY set_name"
+            )
+        }
+
+    def reference_period(self, set_name: str) -> str | None:
+        r = self.conn.execute(
+            "SELECT MAX(period_date) FROM reference_sets WHERE set_name = ?", (set_name,)
+        ).fetchone()
+        return r[0] if r else None
+
+    def set_min_market_cap(self, set_name: str) -> int | None:
+        """Smallest known market cap among a set's members (None when none is known)."""
+        r = self.conn.execute(
+            "SELECT MIN(s.market_cap) FROM reference_sets r "
+            "JOIN securities s ON s.security_id = r.security_id "
+            "WHERE r.set_name = ? AND s.market_cap > 0",
+            (set_name,),
+        ).fetchone()
+        return r[0] if r else None
