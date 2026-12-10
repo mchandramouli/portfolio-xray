@@ -382,9 +382,7 @@ def test_held_holdings_with_no_symbol_or_cusip_have_empty_text_never_nan():
     ]
     held = q.held_frame(rows)
     assert not held[["symbol", "cusip"]].isna().any().any()
-    labels = [q.holding_label(r) for r in held.to_dict("records")]
-    assert labels == ["NO ID | $1.00", "123456789 | BY CUSIP | $2.00", "AB | BY SYMBOL | $3.00"]
-    assert all("nan" not in label for label in labels)
+    assert held["value"].tolist() == ["$1.00", "$2.00", "$3.00"]  # was: the dropdown labels
     body = q.classify_body(held.iloc[0].to_dict(), "VOO", None, "confirmed")
     assert body["description"] == "NO ID" and body["symbol"] is None and body["cusip"] is None
     import json

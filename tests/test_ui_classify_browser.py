@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from browser_helpers import open_portfolio, press_ok
+from browser_helpers import click_grid_row, open_portfolio, press_ok
 from test_ui_browser import RAW, SHELLS, playwright_sync
 
 pytestmark = pytest.mark.skipif(not SHELLS, reason="no Chromium installed for Playwright")
@@ -75,12 +75,16 @@ def test_classify_screen_end_to_end(env):
         page = b.new_page(viewport={"width": 1400, "height": 1000})
         open_portfolio(page, url)
         page.get_by_role("tab", name="Classify").click()
-        box = page.get_by_label("Public fund ticker to classify it as")
-        box.wait_for(timeout=30000)
+        page.get_by_text("Click a row to classify that holding.").wait_for(timeout=30000)
+        click_grid_row(page, "symbol", 0)  # the one Unclassified holding: its modal opens
+        page.get_by_role("dialog").get_by_role("heading", name="Mystery Fund").wait_for(
+            timeout=30000
+        )
+        box = page.get_by_role("dialog").get_by_label("Public fund ticker to classify it as")
         box.fill("VTI")
         box.press("Enter")  # commit the text before the click
-        page.get_by_role("button", name="Save", exact=True).click()
-        page.get_by_text("Classified: Mystery Fund.").wait_for(timeout=30000)
+        page.get_by_role("dialog").get_by_role("button", name="Save", exact=True).click()
+        page.get_by_role("dialog").get_by_text("Classified: Mystery Fund.").wait_for(timeout=30000)
         press_ok(page)
         page.get_by_role("tab", name="Classify").click()
         page.get_by_text("Nothing is Unclassified.").wait_for(timeout=10000)

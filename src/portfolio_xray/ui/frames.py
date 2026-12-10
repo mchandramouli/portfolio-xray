@@ -645,14 +645,6 @@ def held_frame(rows: list[dict]) -> pd.DataFrame:
     return held
 
 
-def holding_label(row: dict) -> str:
-    """One line for the Holding dropdown: symbol or CUSIP (the description's own words when
-    there is neither), description, value."""
-    ident = clean_text(row.get("symbol")) or clean_text(row.get("cusip"))
-    parts = [ident, clean_text(row.get("description")), fmt_money(int(row["value_cents"]))]
-    return " | ".join(p for p in parts if p)
-
-
 def classify_message(description: str, still_unclassified: bool, reason: str | None) -> str:
     """The line after a save. It names the holding by its description, never an identifier."""
     name = clean_text(description)

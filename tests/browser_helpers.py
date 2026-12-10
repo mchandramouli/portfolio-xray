@@ -421,3 +421,42 @@ def modal_frames(page) -> list:
 
 def modal_press(page) -> dict:
     return page.evaluate("() => window.__md.press")
+
+
+def non_get(st, since: int = 0) -> int:
+    """How many calls other than GET the web app has sent to the engine (after the first `since`),
+    from the counting proxy: a save, a remove or any other write."""
+    return sum(1 for m, _ in st.calls[since:] if m != "GET")
+
+
+def grid_index(page, first_header: str) -> int:
+    """Which visible grid (as the click helpers count them) has this first header. Each grid
+    has a second, empty canvas, so a position is found from the header row, not assumed."""
+    canvases = page.locator("[data-testid='stDataFrame']:visible canvas")
+    for i in range(canvases.count()):
+        heads = canvases.nth(i).evaluate(
+            "e => [...e.querySelectorAll('th')].map(t => t.textContent)"
+        )
+        if heads and heads[0].startswith(first_header):
+            return i
+    raise AssertionError(f"no grid starts with {first_header!r}")
+
+
+def click_grid_row(page, first_header: str, row: int = 0, x: int = 100) -> float:
+    """Click row `row` of the visible grid whose first header starts with `first_header`, the way
+    a person does: the pointer is put on the grid and left a moment first (a click on a grid that
+    is being drawn is lost). Headers and rows are 35 px high. Returns the page's scrollTop just
+    before the click."""
+    time.sleep(1.2)
+    canvas = page.locator("[data-testid='stDataFrame']:visible canvas").nth(
+        grid_index(page, first_header)
+    )
+    canvas.scroll_into_view_if_needed()
+    time.sleep(0.5)
+    box = canvas.bounding_box()
+    px, py = box["x"] + x, box["y"] + 54 + 35 * row
+    page.mouse.move(px, py)
+    time.sleep(0.6)
+    scroll = page.evaluate("() => document.querySelector('[data-testid=stMain]').scrollTop")
+    page.mouse.click(px, py)
+    return scroll

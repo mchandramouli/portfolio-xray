@@ -296,7 +296,7 @@ Five views under a row of links: Setup, Import, Portfolio, App settings, Account
 | Top names | The biggest single stocks across everything, with what is not shown, adding to the portfolio total |
 | Overlap | Dollars two funds hold in the same stocks |
 | Coverage | Dollars by method, with a total and a legend |
-| Classify | Unclassified holdings, the form, and the saved classifications |
+| Classify | Two tables, Unclassified holdings and saved classifications. A click on a row opens the form in a modal |
 
 Rules for the page:
 - **One row per company:** rows are grouped by security identifier, not by name, because each fund spells a name its own way. The name shown is the spelling with the most dollars. Rows with no identifier keep their name.
@@ -304,7 +304,8 @@ Rules for the page:
 - **Sorting** is done by the page, by a click on a column header.
 - **Named filters** are saved in `filters.yaml` by account key and kept by a purge.
 - **A click redraws its own tab:** Sectors and Classify are drawn as fragments (`st.fragment`); a click on a sector, a saved row or a header reruns that tab only, with no new fetch of the exposures. A save or remove on Classify, and any filter change, rerun the whole view, because they change the dollars on every tab. The exposures are never cached: each full run fetches them.
-- **The page says it is working:** Save and Remove on Classify run in one modal (`st.dialog`, not dismissible by a click outside or Escape). It opens at once with "Saving…" or "Removing…", shows the engine's answer in place of that line ("Classified: …", "… is still Unclassified: …", "Removed …", "Not saved: …", "Not removed: …"), and closes on OK. The outcome is kept in session state so one press makes one engine call, and is dropped when the modal closes or the page is loaded again. After OK on a success the whole view reruns (`finish_classify`) and the result is left once on the tab; after a failure the form is as it was. "Loading…" and "Loading holdings…" are `st.spinner`: those clicks take about 0.3 s.
+- **The Classify form is a modal:** the tab is the two tables. A click on an Unclassified row opens `st.dialog(width="large", dismissible=False)` titled with the holding's name and holding the whole form (proxy ticker or the rows editor, status) with Save and Cancel; a click on a saved row opens the same modal with the entry loaded and Remove too. There is no form or Holding dropdown on the page, and no tick box: Remove in the modal is the confirmation. Both tables are redrawn on a new key after a click, so the same row can be clicked again after Cancel. Cancel sends nothing.
+- **The page says it is working:** Save and Remove replace the form in the modal with "Saving…" or "Removing…", then with the engine's answer ("Classified: …", "… is still Unclassified: …", "Removed …", "Not saved: …", "Not removed: …"), and OK closes it. The outcome is kept in session state so one press makes one engine call, and is dropped when the modal closes or the page is loaded again. What was entered is kept in session state too: after a failure OK draws the form again from it, on new widget keys. After OK on a success the whole view reruns (`finish_classify`) and the result is left once on the tab. Page scroll is kept: browser scroll anchoring is off for the page, and a small script puts the page back where it was when OK is pressed, because the full rerun is for a moment one window high. "Loading holdings…" is an `st.spinner`.
 - **Scroll:** after a sector click the page scrolls smoothly to the holdings title, once, after the table is drawn; a redraw with no click never scrolls.
 - The web app makes no outside call of its own.
 

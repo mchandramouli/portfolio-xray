@@ -77,7 +77,7 @@ def test_the_menu_says_import_the_panel_is_computed_from_the_engine_and_classify
         order = [t.strip() for t in panel.locator("button").all_inner_texts()]
         assert order == ["Set account types", "Classify holdings", "Go to Portfolio"]
         page.get_by_role("button", name="Classify holdings").click()
-        page.get_by_text("Public fund ticker to classify it as").wait_for(timeout=40000)
+        page.get_by_text("Click a row to classify that holding.").wait_for(timeout=40000)
         assert page.get_by_role("tab", name="Classify").get_attribute("aria-selected") == "true"
         b.close()
 

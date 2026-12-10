@@ -9,10 +9,17 @@ import time
 import pytest
 
 import test_ui_fixes_browser as fx
-from browser_helpers import no_error_block, open_portfolio, press_ok
+from browser_helpers import no_error_block, non_get, open_portfolio, press_ok
 from portfolio_xray.ui import frames as fr
 from test_ui_browser import SHELLS, playwright_sync
-from test_ui_fixes_browser import exposures, open_classify
+from test_ui_fixes_browser import (
+    exposures,
+    fill_proxy,
+    modal_button,
+    open_classify,
+    open_holding,
+    proxy_box,
+)
 
 pytestmark = pytest.mark.skipif(not SHELLS, reason="no Chromium installed for Playwright")
 
@@ -51,33 +58,33 @@ def test_classify_after_a_save_is_back_to_its_defaults_and_save_again_saves_noth
         b = p.chromium.launch(executable_path=SHELLS[-1])
         page = b.new_page(viewport=VIEW)
         open_classify(page, st)
-        click_cell(page, 0, 0.5, row)  # a click on a cell of the row chooses that holding
-        page.wait_for_function(
-            "t => [...document.querySelectorAll('input[aria-label=Holding]')]"
-            ".some(i => i.value.includes(t))",
-            arg=target, timeout=20000,
-        )  # fmt: skip
-        page.get_by_label("Public fund ticker to classify it as").fill("VOO")
-        page.keyboard.press("Enter")
-        time.sleep(0.8)
-        page.get_by_role("button", name="Save", exact=True).click()
-        page.get_by_text(f"Classified: {target}.", exact=True).wait_for(timeout=40000)
-        press_ok(page)  # the result is in a modal until OK; after it the form is empty
+        open_holding(page, st, target)  # a click on a row opens that holding's modal
+        fill_proxy(page, "VOO")
+        modal_button(page, "Save").click()
+        page.get_by_role("dialog").get_by_text(f"Classified: {target}.", exact=True).wait_for(
+            timeout=40000
+        )
+        press_ok(page)  # the result is in the modal until OK; after it the modal is gone
         page.get_by_text(f"Classified: {target}.", exact=True).wait_for(timeout=20000)  # kept once
         body = page.inner_text("body")
         assert ident not in body and f"Saved {ident}" not in body  # no identifier anywhere
         assert "Saved " not in body.replace("Saved classifications", "")  # the heading is allowed
         after = st.client.get("/unclassified")
         assert target not in [r["description"] for r in after]
-        # the form is back to its defaults: first holding, Proxy ticker, confirmed, empty ticker
-        first = fr.clean_text(after[0]["description"])
-        assert first in page.get_by_label("Holding").input_value()
-        assert page.get_by_label("Public fund ticker to classify it as").input_value() == ""
-        assert page.get_by_role("radio", name="Proxy ticker").is_checked()
-        assert page.get_by_label("Status").input_value() == "confirmed"
-        # pressing Save again at once saves nothing
-        page.get_by_role("button", name="Save", exact=True).click()
-        page.get_by_text(re.compile("Enter a proxy ticker")).wait_for(timeout=20000)
+        # the next holding's modal starts from the defaults: Proxy ticker, confirmed, no ticker
+        second = fr.clean_text(after[0]["description"])
+        open_holding(page, st, second)
+        assert proxy_box(page).input_value() == ""
+        assert page.get_by_role("dialog").get_by_role("radio", name="Proxy ticker").is_checked()
+        assert page.get_by_role("dialog").get_by_label("Status").input_value() == "confirmed"
+        # pressing Save at once saves nothing: a sentence in the modal, no call to the engine
+        calls = len(st.calls)
+        modal_button(page, "Save").click()
+        page.get_by_role("dialog").get_by_text(re.compile("Enter a proxy ticker")).wait_for(
+            timeout=20000
+        )
+        time.sleep(1)
+        assert non_get(st, calls) == 0
         assert st.client.get("/unclassified") == after
         b.close()
 
@@ -90,11 +97,13 @@ def test_a_still_unclassified_save_names_the_holding_by_description(samples):
         b = p.chromium.launch(executable_path=SHELLS[-1])
         page = b.new_page(viewport=VIEW)
         open_classify(page, st)
-        page.get_by_label("Public fund ticker to classify it as").fill("ZZZZNOSUCH")
-        page.keyboard.press("Enter")
+        open_holding(page, st, first)
+        fill_proxy(page, "ZZZZNOSUCH")
         time.sleep(0.8)
-        page.get_by_role("button", name="Save", exact=True).click()
-        line = page.get_by_text(re.compile(rf"^{re.escape(first)} is still Unclassified: "))
+        modal_button(page, "Save").click()
+        line = page.get_by_role("dialog").get_by_text(
+            re.compile(rf"^{re.escape(first)} is still Unclassified: ")
+        )
         line.wait_for(timeout=40000)
         assert "Classified:" not in line.first.inner_text()
         press_ok(page)
@@ -350,43 +359,42 @@ CLASSIFY_HEADERS = [  # (header, a click in its left part)
 ]  # fmt: skip
 
 
-def test_a_header_click_on_classify_does_not_change_the_holding_and_sorting_reorders(samples):
+def test_a_header_click_on_classify_opens_no_modal_and_sorting_reorders_the_rows(samples):
+    # was: a header click did not change the holding in the dropdown below. With no dropdown
+    # (3.41) the check is that a header click opens no modal; the sort checks are unchanged.
+    # The old end of the test, a row click after a sort chooses the row shown, is now a click
+    # that opens the modal titled with the row shown.
     held = samples.client.get("/unclassified")
     names = [fr.clean_text(r["description"]) for r in held]
     with playwright_sync.sync_playwright() as p:
         b = p.chromium.launch(executable_path=SHELLS[-1])
         page = b.new_page(viewport=VIEW)
         open_classify(page, samples)
-        box = page.locator("input[aria-label=Holding]")
-        before = box.input_value()
-        assert names[0] in before
-        # each of the five headers: a click sorts (an arrow on it and on no other) and the
-        # holding below does not change; a second click on the same header reverses it
+        # each of the five headers: a click sorts (an arrow on it and on no other) and no modal
+        # opens; a second click on the same header reverses it
         for header, col in CLASSIFY_HEADERS:
             first = fr.click_sort(None, header, fr.CLASSIFY_COLUMNS)[
                 1
             ]  # text A-Z, number big-first
             click_and_see_sort(page, 0, col, header, up=first)
-            assert box.input_value() == before, f"a click on {header} changed the holding"
+            assert page.locator("[role=dialog]").count() == 0, f"a click on {header} opened it"
             click_and_see_sort(page, 0, col, header, up=not first)  # the second click reverses it
-            assert box.input_value() == before
-        # sort by description (a click, then a second for descending); the first row shown follows
+            assert page.locator("[role=dialog]").count() == 0
+        # sort by description (a click, then a second for descending); the row clicked is the
+        # first row shown, and the modal is for it
         for hdr_clicks, want in (
             (1, sorted(names, key=str.lower)[0]),
             (2, sorted(names, key=str.lower)[-1]),
         ):
             page.reload()
             page.get_by_role("tab", name="Classify").click(timeout=40000)
-            page.get_by_text("Public fund ticker to classify it as").wait_for(timeout=40000)
+            page.get_by_text("Click a row to classify that holding.").wait_for(timeout=40000)
             for n in range(hdr_clicks):
                 click_and_see_sort(page, 0, 0.26, "description", up=(n == 0))
-            assert box.input_value() == before
             click_cell(page, 0, 0.26, 0)
-            page.wait_for_function(
-                "t => [...document.querySelectorAll('input[aria-label=Holding]')]"
-                ".some(i => i.value.includes(t))",
-                arg=want, timeout=20000,
-            )  # fmt: skip
+            page.get_by_role("dialog").get_by_role("heading", name=want).wait_for(timeout=20000)
+            modal_button(page, "Cancel").click()
+            page.locator("[role=dialog]").wait_for(state="detached", timeout=20000)
         b.close()
 
 
@@ -509,18 +517,13 @@ def test_classify_sort_by_value_then_first_row_shows_that_holding(samples):
         b = p.chromium.launch(executable_path=SHELLS[-1])
         page = b.new_page(viewport=VIEW)
         open_classify(page, samples)
-        box = page.locator("input[aria-label=Holding]")
-        before = box.input_value()
         click_and_see_sort(page, 0, 0.58, "value", up=False)  # the first click: largest first
         click_and_see_sort(page, 0, 0.58, "value", up=True)  # the second: smallest first
-        assert box.input_value() == before  # a header click does not change the holding
-        click_cell(page, 0, 0.26, 0)
-        page.wait_for_function(
-            "ts => [...document.querySelectorAll('input[aria-label=Holding]')]"
-            ".some(i => ts.some(t => i.value.includes(t)))",
-            arg=smallest, timeout=20000,
-        )  # fmt: skip
-        assert not any(t in before for t in smallest) or before in box.input_value()
+        assert page.locator("[role=dialog]").count() == 0  # a header click opens no modal
+        click_cell(page, 0, 0.26, 0)  # was: the Holding dropdown follows; now the modal's title
+        dialog = page.get_by_role("dialog")
+        dialog.get_by_role("heading").first.wait_for(timeout=20000)
+        assert dialog.get_by_role("heading").first.inner_text() in smallest
         b.close()
 
 
