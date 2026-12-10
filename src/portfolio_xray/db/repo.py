@@ -460,3 +460,48 @@ class Repo:
         return self.conn.execute(
             "SELECT * FROM fund_holdings WHERE filing_id = ? ORDER BY line_no", (filing_id,)
         ).fetchall()
+
+    # --- OpenFIGI results (identifier_map) -------------------------------------------
+    def get_identifiers(self, id_type: str, values: list[str]) -> dict[str, str | None]:
+        """Looked-up identifiers only. A value mapped to None was looked up and not found."""
+        out: dict[str, str | None] = {}
+        for i in range(0, len(values), 500):
+            chunk = values[i : i + 500]
+            q = ",".join("?" * len(chunk))
+            for r in self.conn.execute(
+                f"SELECT id_value, security_id FROM identifier_map "  # noqa: S608
+                f"WHERE id_type = ? AND id_value IN ({q})",
+                (id_type, *chunk),
+            ):
+                out[r["id_value"]] = r["security_id"]
+        return out
+
+    def put_identifier(self, id_type: str, id_value: str, security_id: str | None) -> None:
+        self.conn.execute(
+            "INSERT INTO identifier_map (id_type, id_value, security_id, fetched_at) "
+            "VALUES (?,?,?,?) ON CONFLICT(id_type, id_value) DO UPDATE SET "
+            "security_id = excluded.security_id, fetched_at = excluded.fetched_at",
+            (id_type, id_value, security_id, now()),
+        )
+
+    def upsert_security_identity(self, security_id: str, **fields: object) -> None:
+        """Identity columns only (figi, ticker, cusip, isin, name, security_type). Keeps any
+        sector, country or market cap the data provider has already stored."""
+        cols = ("figi", "ticker", "cusip", "isin", "name", "security_type")
+        bad = set(fields) - set(cols)
+        if bad:
+            raise ValueError(f"unknown security fields {sorted(bad)}")
+        vals = [fields.get(c) for c in cols]
+        sets = ", ".join(f"{c} = COALESCE(excluded.{c}, securities.{c})" for c in cols)
+        self.conn.execute(
+            f"INSERT INTO securities (security_id, {', '.join(cols)}) "  # noqa: S608
+            f"VALUES (?, {', '.join('?' * len(cols))}) "
+            f"ON CONFLICT(security_id) DO UPDATE SET {sets}",
+            (security_id, *vals),
+        )
+
+    def set_holding_securities(self, filing_id: int, mapping: dict[int, str | None]) -> None:
+        self.conn.executemany(
+            "UPDATE fund_holdings SET security_id = ? WHERE filing_id = ? AND line_no = ?",
+            [(sid, filing_id, line) for line, sid in mapping.items()],
+        )
