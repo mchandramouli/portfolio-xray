@@ -65,6 +65,17 @@ Reviewed 2026-11-30. The 12 build deviations in [deviations.md](deviations.md) a
 | Distribution | Added: the app ships as a container that anyone can run against their own statements folder. No OS keychain is required |
 | Review queue | Items for a replaced snapshot are closed with it |
 
+### Changes after the Phase 2 review
+Reviewed 2026-11-30. The ten Phase 2 deviations in [deviations.md](deviations.md) are accepted or settled.
+
+| Area | Change |
+|---|---|
+| Coverage measure | Look-through coverage is measured on fund dollars that can be looked through, not on all dollars. Individual stocks, cash, alternatives and private equity cannot be looked through |
+| Cold start | Lookups already done are bundled with the app. An OpenFIGI key is optional |
+| Progress | The web app starts with the container, lists the waiting files with a "Start Processing" button, and shows per-file progress while they are processed in the background |
+| Overlap | Measured by dollars in shared stocks, not a count of shared names |
+| US-membership list | Covers the stocks making up about 97% of a US total-market fund |
+
 Product direction, stated by the user on 2026-11-30: anyone can download the app and run it locally as a container pointed at the folder where they drop new statements; brokerages are added over time; it later becomes an interactive agent.
 
 ## Goal
@@ -255,7 +266,11 @@ sources:
 - **Rounding:** largest-remainder allocation, so each position's rows sum to its market value to the cent.
 - **Long tail:** resolve the names making up ~95% of portfolio dollars. The rest stay as "Other (N names)" per fund, classified at fund level.
 - **Bonds held by funds:** a bond fund can hold over 16,000 bonds. They are not looked up one by one. Each fund's debt rows are grouped by bond type, maturity bucket and region, and each group becomes one exposure row with no underlying security.
-- **First run is slow:** OpenFIGI allows about 250 identifiers a minute without a key, and the data provider takes about a third of a second per ticker. A portfolio of several funds takes minutes the first time. The run shows progress, and misses are cached so they are not retried. An OpenFIGI key is optional.
+- **First run:** measured at 82 minutes for the four sample files with nothing cached and no OpenFIGI key. OpenFIGI allows about 250 identifiers a minute without a key, and the data provider takes about a third of a second per ticker.
+- **Bundled lookups:** the app ships with the lookups already done, so a first run fetches only what is new: the size, style and US-membership lists, the identifier map, the holdings of the funds seen so far, and per-stock sector data. Bundled data is refreshed on the usual cache schedule.
+- **OpenFIGI key:** optional. The app works without one. A user can add their own free key to speed up a first run. No key ships with the app. The user guide must explain this.
+- **Before beta:** check that the data provider's terms allow its per-stock data to be redistributed in the bundle.
+- The run shows progress, and misses are cached so they are not retried.
 - **Not in N-PORT:** CITs, non-US funds, private equity → fund-level classification or manual entry.
 - **Caching:** SQLite. Fund holdings refresh quarterly, and each filing period is kept rather than overwritten, so history can be rebuilt. Security details refresh monthly. Requests are rate-limited and SEC calls send a configured User-Agent contact.
 
@@ -428,7 +443,7 @@ A file is rejected only when it can't be read at all. An unknown security never 
 ### Triggers
 | Trigger | How |
 |---|---|
-| Manual | `portfolio sync`, or the Sync button in the UI |
+| Manual | `portfolio sync`, or the "Start Processing" button in the UI |
 | Scheduled | cron, launchd or systemd timer (e.g. monthly) |
 | On file drop | OS-level folder trigger (launchd `WatchPaths`, systemd path unit) that starts `sync` on demand |
 | Agent | An agent session or skill that calls `sync` and handles the review queue |
@@ -440,7 +455,7 @@ The app is distributed as a container image so that anyone can run it without in
 |---|---|
 | Statements folder | The user mounts one folder. New statements go in its `inbox/`. Processed and failed files are moved to sibling folders |
 | Data folder | The database, config and overrides live in a second mounted folder, so they survive a new image version |
-| Start | One command starts the web app on a local port. A Sync button and `portfolio sync` both process the inbox. Nothing watches the folder |
+| Start | One command starts the container. The web app is available at once. Nothing is processed until the user asks: the page lists the files waiting in the inbox and offers a "Start Processing" button. `portfolio sync` does the same from the command line. Nothing watches the folder |
 | Network | The app listens on the local machine only. Outbound calls go to the data sources, with tickers and security identifiers only |
 | Secrets | A container has no OS keychain. The account salt and any API key are stored in a file in the data folder, readable only by the owner. On a desktop install the OS keychain is still used when present |
 | Losing the salt | Backing up the data folder backs up the salt with it. Without the salt, new files stop matching existing accounts |
@@ -451,6 +466,19 @@ The app is distributed as a container image so that anyone can run it without in
 
 - The Python install and the container run the same code. The container only sets the folder paths.
 - The agent, when added, runs inside the same container and is off by default.
+
+### Progress in the web app
+The user must always be able to see that the app is working. A terminal is not available in a container, so progress is shown in the web app.
+
+- **The web app never waits for processing.** It starts with the container and shows whatever is already in the database.
+- **Waiting files are listed first.** The page shows each new file in the inbox with its name, size and detected brokerage, and a "Start Processing" button. Nothing is processed until the user presses it. The list is read when the page loads or is refreshed.
+- **Processing runs in the background,** as one sync started by that button. Only one sync runs at a time, and the button is disabled while it runs.
+- **Per-file progress bar:** every file in the run has its own bar, filled as that file is processed, with a status: waiting, reading, looking up funds, classifying, done, held for review, or failed. Files are processed one after another, so the bars fill in turn.
+- **Activity zone:** a display area below the bars says what is being done right now, in plain text, e.g. "Looking up ticker XYZ...", "Fetching holdings for VXUS...", "Looking up 1,240 securities (about 5 minutes left)". It updates as each step starts and keeps the last few lines visible, so the user can see the app is working. Slow steps show a count and an estimate.
+- **How it is carried:** the sync runs as a separate process and writes its progress to the database as it goes. The web app reads it on a short timer. The web app itself still does no fetching and no processing.
+- **Review items in the web app:** naming an account, setting its type, confirming a held snapshot and entering the SEC contact are all done in the web app. A container user has no command line.
+- **When it finishes:** the views refresh and a summary shows what changed and what needs review. A failed file shows its reason and does not stop the others.
+- **If the container stops mid-run:** on the next start the unfinished files are listed again as waiting, and the user presses "Start Processing" to continue. Finished lookups are already cached.
 
 ### Agent layer (later phase, optional)
 The pipeline stays deterministic. The agent only handles what the pipeline can't, and proposes rather than applies.
@@ -507,9 +535,9 @@ Python, pandas, SQLite, yfinance, `mcp`, `keyring`, Streamlit, Plotly, pytest
 | 0. Spike (done) | One fund end-to-end: ticker → N-PORT → OpenFIGI → classified rows. Streamlit drill prototype | VOO resolves to ~500 classified names; drill works |
 | 1. Core (done) | `Position`, CSV plugins, account snapshots, fact table, fund-level classification, drill-down UI | Real exports load and reconcile |
 | 1b. Fixes and manual classification | Phase 1 review fixes, override status, the manual classification screen | A new Unclassified holding can be classified in the UI and stays classified |
-| 2. Look-through | N-PORT pipeline, normalization, reference-set cap/style, bonds and CDs, top names, overlap, coverage panel | ≥ 90% of dollars at `lookthrough` or `manual` |
-| 3. Sync, container and sources | `sync` command, inbox folder, run report, triggers, container image, file-based secrets, first-run setup, MCP adapter | A new user starts the container, drops a file in the inbox, presses Sync and sees the update |
-| 4. Insights | Targets and drift, account-type view, history | — |
+| 2. Look-through (done) | N-PORT pipeline, normalization, reference-set cap/style, bonds and CDs, top names, overlap, coverage panel | At least 90% of fund dollars that can be looked through are looked through. Measured: 97.5% |
+| 3. Container, processing and progress | `sync` command, inbox folder, run report, "Start Processing" with per-file progress, bundled lookups, optional OpenFIGI key, file-based secrets, first-run setup, container image, user guide | A new user starts the container, sees the web app at once, drops a file in the inbox, sees it listed, presses "Start Processing", watches per-file progress and sees the update |
+| 4. Insights and sources | Targets and drift, account-type view, history, MCP source adapter | — |
 | 5. Agent | Review queue, agent tasks above, interactive use inside the app | — |
 
 Adding a brokerage is not a phase: it is one plugin file, a scrubbed sample and the shared contract tests, and can happen at any time.
