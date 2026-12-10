@@ -53,7 +53,7 @@ class GenericCsv(CsvSource):
                     "dates": set(),
                 },
             )
-            raw = {k: v for k, v in r.items() if v}
+            raw = {k: v for k, v in r.items() if k != "account_name"}
             if "account" in raw:
                 raw["account"] = mask(raw["account"])
             g["pos"].append(

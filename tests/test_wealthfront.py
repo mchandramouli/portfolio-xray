@@ -1,4 +1,5 @@
 import csv
+import json
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -20,8 +21,8 @@ def test_lots_are_summed_per_symbol():
         assert p.market_value == sum(Decimal(r["Market Value"]) for r in mine)
         assert p.quantity == sum(Decimal(r["Quantity"]) for r in mine)  # eight decimals kept
         assert p.cost_basis == sum(Decimal(r["Cost Basis"]) for r in mine)
-        assert p.raw["lots"] == str(len(mine))
-    assert sum(int(p.raw["lots"]) for p in s.positions) == 193
+        assert json.loads(p.raw["lots"]) == mine  # every lot, every column
+    assert sum(len(json.loads(p.raw["lots"])) for p in s.positions) == 193
 
 
 def test_snapshot_flags_and_dates():

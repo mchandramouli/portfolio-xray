@@ -21,6 +21,19 @@ HEADER = (
     "Shares With No Redemption Fees,Security Type,Shares With Redemption Fees,Symbol"
 ).split(",")
 NCOLS = len(HEADER)
+
+
+def _unique(names: list[str]) -> list[str]:
+    """`Currency Code` appears nine times; repeats become `Currency Code (2)` and so on."""
+    seen: dict[str, int] = {}
+    out = []
+    for n in names:
+        seen[n] = seen.get(n, 0) + 1
+        out.append(n if seen[n] == 1 else f"{n} ({seen[n]})")
+    return out
+
+
+UNIQUE_HEADER = _unique(HEADER)
 C_ACCOUNT, C_DESC, C_QTY, C_PRICE, C_CCY, C_VALUE, C_COST, C_TYPE, C_SYMBOL = (
     2, 3, 5, 6, 7, 10, 15, 27, 29,
 )  # fmt: skip
@@ -54,12 +67,8 @@ class WealthscapeCsv(CsvSource):
                 break  # the first line without 30 fields ends the data
             acct = r[C_ACCOUNT].strip()
             symbol = r[C_SYMBOL].strip() or r[1].strip() or None
-            raw = {
-                "symbol": symbol or "",
-                "account": mask(acct),
-                "security_type": r[C_TYPE],
-                "margin_type": r[14],
-            }
+            raw = dict(zip(UNIQUE_HEADER, (c.strip() for c in r), strict=True))
+            raw[UNIQUE_HEADER[C_ACCOUNT]] = mask(acct)
             groups.setdefault(acct, []).append(
                 Position(
                     description=strip_excel_formula(r[C_DESC]).strip() or symbol or "(none)",

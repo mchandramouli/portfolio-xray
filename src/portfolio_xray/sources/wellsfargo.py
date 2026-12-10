@@ -117,7 +117,10 @@ class WellsFargoXls(XlsSource):
                         quantity=cell_decimal(sec.get(row, "Shares")),
                         price=cell_decimal(sec.get(row, "Last Price ($)")),
                         cost_basis=cell_decimal(sec.get(row, "Total Cost")),
-                        raw={"section": sec.name, "symbol": symbol or "", "description": desc},
+                        raw={
+                            "section": sec.name,
+                            **{c: cell_text(sec.get(row, c)) for c in sec.columns},
+                        },
                     )
                 )
             stated = _section_total(sec)
