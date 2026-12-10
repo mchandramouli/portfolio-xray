@@ -19,37 +19,60 @@ Purpose: test the facts the design depends on before building on them. Code goes
 
 | # | Task | Exit check |
 |---|---|---|
-| [ ] 0.1 | Repo setup: `git init`, `.gitignore` (with `data/`), `pyproject.toml`, `ruff`, `pytest` | `pytest` runs one passing test |
-| [ ] 0.2 | Ticker → series: load SEC `company_tickers_mf.json`; look up VOO, IVV, FXAIX, BND, a target-date fund, an actively managed fund, and IAU and IBIT (expected to be absent) | Coverage recorded per ticker, including whether ETFs are present; fallback named for any miss |
-| [ ] 0.3 | N-PORT: fetch and parse the latest filing for VOO; save the XML as a fixture | ~500 holdings parsed; actual field names for asset category, issuer category, country, maturity and derivatives recorded |
-| [ ] 0.4 | OpenFIGI: map the VOO CUSIPs, and the three collective-trust CUSIPs in the Fidelity fixture | Hit rate, batch size, rate limit and total time recorded; whether collective trusts resolve at all |
-| [ ] 0.5 | yfinance: sector, country and market cap for the VOO names; `category`, `asset_classes`, `sector_weightings` for the six funds | Failure rate and time recorded; fields confirmed present |
-| [ ] 0.6 | Bonds and fund-of-funds: parse BND and the target-date fund | Issuer-category split for BND; one level of recursion resolved; weight normalization checked against the design's rule |
-| [ ] 0.7 | Streamlit drill prototype on fake data: breadcrumb, treemap, table | Drill four levels down and back up using table and breadcrumb clicks |
-| [ ] 0.8 | Write `docs/spike-findings.md`: what held, what didn't, proposed design changes | **Review point** — stop for design review before Phase 1 |
+| [x] 0.1 | Repo setup: `git init`, `.gitignore` (with `data/`), `pyproject.toml`, `ruff`, `pytest` | `pytest` runs one passing test |
+| [x] 0.2 | Ticker → series: load SEC `company_tickers_mf.json`; look up VOO, IVV, FXAIX, BND, a target-date fund, an actively managed fund, and IAU and IBIT (expected to be absent) | Coverage recorded per ticker, including whether ETFs are present; fallback named for any miss |
+| [x] 0.3 | N-PORT: fetch and parse the latest filing for VOO; save the XML as a fixture | ~500 holdings parsed; actual field names for asset category, issuer category, country, maturity and derivatives recorded |
+| [x] 0.4 | OpenFIGI: map the VOO CUSIPs, and the three collective-trust CUSIPs in the Fidelity fixture | Hit rate, batch size, rate limit and total time recorded; whether collective trusts resolve at all |
+| [x] 0.5 | yfinance: sector, country and market cap for the VOO names; `category`, `asset_classes`, `sector_weightings` for the six funds | Failure rate and time recorded; fields confirmed present |
+| [x] 0.6 | Bonds and fund-of-funds: parse BND and the target-date fund | Issuer-category split for BND; one level of recursion resolved; weight normalization checked against the design's rule |
+| [x] 0.7 | Streamlit drill prototype on fake data: breadcrumb, treemap, table | Drill four levels down and back up using table and breadcrumb clicks |
+| [x] 0.8 | Write `docs/spike-findings.md`: what held, what didn't, proposed design changes | **Review point** — stop for design review before Phase 1 |
+
+Phase 0 was reviewed on 2026-11-29. The accepted findings are in design-v2.md ("Changes after the Phase 0 spike") and build-spec.md ("Network rules"). Read both before Phase 1.
 
 ## Phase 1 — Core
 Purpose: real exports load, reconcile and display, with fund-level classification.
 
+Expect a large "Unclassified" share at the end of Phase 1: mutual funds with no provider category and all 401(k) plan funds stay there until Phase 2 look-through or an override. That is correct behaviour, not a bug.
+
 | # | Task | Exit check |
 |---|---|---|
-| [ ] 1.1 | `models.py`: `Position`, `SecurityInfo`, `FundInfo`, enums | Unit tests for construction and validation |
-| [ ] 1.2 | `db/`: migration runner, `0001_init.sql` (Phase 1 tables and `v_current_exposures`), `repo.py` basics | Fresh database migrates; running migrate twice is a no-op |
-| [ ] 1.3 | `config.py`: load and validate `config.yaml` and `overrides.yaml`, with defaults | Tests for defaults, bad values and missing files |
-| [ ] 1.4 | `sources/`: protocol, registry, auto-detect, `FileSource`, `CsvSource`, `GenericCsv`, shared contract test suite | Generic template parses; contract suite runs against it |
-| [ ] 1.5 | Fidelity plugin, following "Broker format notes" in `build-spec.md` | Contract suite passes on the fixture: 1 account, 9 positions (6 with no symbol, 3 with a CUSIP), total $1,164,341.83, statement date 2026-11-29 from the footer. `SPAXX**` handling covered by a hand-written test row |
-| [ ] 1.6 | Wealthscape plugin, following "Broker format notes" in `build-spec.md` | Contract suite passes on the fixture: 8 accounts, 206 positions, total $9,454,828.05, statement date 2026-11-29 from the filename |
-| [ ] 1.7 | Wealthfront plugin, following "Broker format notes" in `build-spec.md` | Contract suite passes on the fixture: 193 lots summed into 99 positions, total $134,965.02, statement date 2026-11-27 from line 1, snapshot marked "cash not included" |
-| [ ] 1.7a | `XlsSource` and the Wells Fargo plugin, following "Broker format notes" in `build-spec.md` | Contract suite passes on the fixture: 1 account, 6 positions (1 cash, 5 ETFs), total $228,493.13, statement date 2026-11-27 from "Priced as of"; section totals and the portfolio total reconcile |
-| [ ] 1.8 | `accounts.py`: salted hash, label, user-given name and type, close, duplicate warning | Tests for each rule in the design's "Account rules" table |
-| [ ] 1.9 | `snapshots.py`: full-statement semantics, statement date and fallback, current view, same-date replace, drop guard | Snapshot semantics tests from the design's Testing section |
-| [ ] 1.10 | Row handling and `review.py`: no market value, non-ordinary rows, non-USD, review items | Row tests from the design; snapshot marked incomplete where required |
-| [ ] 1.11 | `providers/`: protocol, yfinance implementation, cache in `securities` and `fund_profiles`, recorded fixtures | Tests run offline; cache hit avoids a second call |
-| [ ] 1.12 | `classify/`: precedence, overrides (including `proxy`), fund-level (category lookup table, asset-class and sector splits), direct stocks, MMF, alternatives, private-markets funds, bonds and CDs from description, unclassified | Tests per method; lookup table covers the categories of the sample holdings |
-| [ ] 1.13 | `exposure.py`: row building per method, largest-remainder rounding, reconciliation | Every position's rows sum to its market value to the cent, including negative values |
-| [ ] 1.14 | `cli.py`: `import`, `accounts`, `review`, `ui` | Import a fixture file end to end from the command line |
-| [ ] 1.15 | `ui/`: drill-down with breadcrumb, contributors table, coverage panel, filters | Manual check in the browser against a fixture database |
+| [x] 1.1 | `models.py`: `Position`, `SecurityInfo`, `FundInfo`, enums | Unit tests for construction and validation |
+| [x] 1.2 | `db/`: migration runner, `0001_init.sql` (Phase 1 tables and `v_current_exposures`), `repo.py` basics | Fresh database migrates; running migrate twice is a no-op |
+| [x] 1.3 | `config.py`: load and validate `config.yaml` and `overrides.yaml`, with defaults | Tests for defaults, bad values and missing files |
+| [x] 1.4 | `sources/`: protocol, registry, auto-detect, `FileSource`, `CsvSource`, `GenericCsv`, shared contract test suite | Generic template parses; contract suite runs against it |
+| [x] 1.5 | Fidelity plugin, following "Broker format notes" in `build-spec.md` | Contract suite passes on the fixture: 1 account, 9 positions (6 with no symbol, 3 with a CUSIP), total $1,164,341.83, statement date 2026-11-29 from the footer. `SPAXX**` handling covered by a hand-written test row |
+| [x] 1.6 | Wealthscape plugin, following "Broker format notes" in `build-spec.md` | Contract suite passes on the fixture: 8 accounts, 206 positions, total $9,454,828.05, statement date 2026-11-29 from the filename |
+| [x] 1.7 | Wealthfront plugin, following "Broker format notes" in `build-spec.md` | Contract suite passes on the fixture: 193 lots summed into 99 positions, total $134,965.02, statement date 2026-11-27 from line 1, snapshot marked "cash not included" |
+| [x] 1.7a | `XlsSource` and the Wells Fargo plugin, following "Broker format notes" in `build-spec.md` | Contract suite passes on the fixture: 1 account, 6 positions (1 cash, 5 ETFs), total $228,493.13, statement date 2026-11-27 from "Priced as of"; section totals and the portfolio total reconcile |
+| [x] 1.8 | `accounts.py`: salted hash, label, user-given name and type, close, duplicate warning | Tests for each rule in the design's "Account rules" table |
+| [x] 1.9 | `snapshots.py`: full-statement semantics, statement date and fallback, current view, same-date replace, drop guard | Snapshot semantics tests from the design's Testing section |
+| [x] 1.10 | Row handling and `review.py`: no market value, non-ordinary rows, non-USD, review items | Row tests from the design; snapshot marked incomplete where required |
+| [x] 1.11 | `providers/`: protocol, yfinance implementation, cache in `securities` and `fund_profiles`, recorded fixtures. Fund category from the fund overview, then the info field. Symbol normalization function with the alias table | Tests run offline; cache hit avoids a second call; `BRKB`, `BRK.B` and `BRK/B` all map to the provider's `BRK-B`; a fund with no category returns none |
+| [x] 1.12 | `classify/`: precedence, overrides (including `proxy`), fund-level (category lookup table, asset-class and sector splits), direct stocks, MMF, alternatives, private-markets funds, bonds and CDs from description, unclassified. A fund with no category is Unclassified and queued for review. Direct-stock region uses the provider's country, marked `heuristic`. Sector names are the provider's 11 | Tests per method; lookup table covers the categories of the sample holdings; a no-category fund lands in Unclassified at full value |
+| [x] 1.13 | `exposure.py`: row building per method, largest-remainder rounding, reconciliation | Every position's rows sum to its market value to the cent, including negative values |
+| [x] 1.14 | `cli.py`: `import`, `accounts`, `review`, `ui` | Import a fixture file end to end from the command line |
+| [x] 1.15 | `ui/`: drill-down with breadcrumb, contributors table, coverage panel, filters. Table key changes on every move (stale-selection bug from the spike); levels with only "Unknown" are skipped; caption says the chart is not clickable. Move `streamlit`, `plotly` and `pandas` to the main dependencies. Delete `spike/` and `tests/test_spike_*.py` | Logic covered by unit tests on pure functions; one browser smoke test drills down by table clicks and back up by breadcrumb against a fixture database; the test suite passes without the `spike` dependency group |
 | [ ] 1.16 | End-to-end test: all sample files → snapshots → exposures → queries | Totals equal the sample totals; **Review point** |
 
-## Phases 2–5
-Not broken down yet. Phase 2 tasks are written after the Phase 0 review, since the spike findings may change them.
+## Phase 2 — Look-through
+Purpose: funds resolve to their underlying stocks and bond groups. Starts after the Phase 1 review.
+
+| # | Task | Exit check |
+|---|---|---|
+| [ ] 2.1 | International check (spike-style, results appended to `spike-findings.md`): parse the latest filings for `VXUS` and `AVDE`; resolve their equity rows by ISIN through OpenFIGI; look up a sample of 200 in the data provider. Re-run the 29 VOO names by ISIN and save the responses as a fixture. Try SEC's per-series filing lookup | Recorded: share of dollars resolved to a share-class FIGI, share with a usable provider ticker, which exchange suffixes are needed. **Review point** if under 80% of dollars resolve |
+| [ ] 2.2 | `http.py`: per-host headers and rate limits, record/replay, SEC contact from config | A request to a non-SEC host never carries the SEC contact; no request to SEC is made when the contact is unset; tests run offline |
+| [ ] 2.3 | Migration `0002`: Phase 2 tables from `build-spec.md` | Migrates a Phase 1 database; running it twice is a no-op |
+| [ ] 2.4 | `sec/tickers.py`: ticker → CIK, series, class, cached and keyed on series | VOO, VTI and VB (one CIK) resolve to three series; `IAU` and `SPY` return none |
+| [ ] 2.5 | `sec/nport.py`: find the filing (scan and cache, or the direct lookup if 2.1 proved it), parse into `fund_filings` and `fund_holdings` | The three recorded filings parse to 518, 7 and 16,291 rows; each period is kept, not overwritten |
+| [ ] 2.6 | `figi.py`: equity rows only; CUSIP then ISIN; US listing preferred; share-class FIGI as the ID; 10 per request; misses cached; optional key | 503 of 503 VOO names resolve from recorded responses; a second run makes no requests |
+| [ ] 2.7 | `lookthrough.py`: normalization, "Other" rows, lending collateral, cash sweeps, fund-of-funds recursion to depth 3, bond grouping, per-row dates | Weights sum to exactly 100% for VOO, BND and VFFVX; BND yields bond groups, not 16,000 rows; VFFVX resolves through its four child funds |
+| [ ] 2.8 | `classify/reference_sets.py`: cap and style from the reference ETFs; the US reference set for region | Chubb, Linde and Medtronic classify as US; a stock in both growth and value sets is Blend |
+| [ ] 2.9 | `classify/` updates: region order, bond types and maturity labels, directly held bonds and CDs through OpenFIGI and description | Each bond type in the design's table has a test; mortgage pools are labelled "Mortgage" |
+| [ ] 2.10 | `exposure.py`: look-through rows, long tail, reconciliation with negative "Other" values; `portfolio rebuild` | Every position's rows sum to its market value to the cent; rebuild recomputes stored snapshots |
+| [ ] 2.11 | Cases the spike did not cover: a derivatives-heavy fund, a fund with lending collateral, a fund with no filing. Record a fixture for each | The 10% flag fires; collateral is excluded; the no-filing fund falls back to fund level |
+| [ ] 2.12 | UI: top names, overlap matrix, coverage panel additions, progress during a cold start | Browser smoke test covers the two new views |
+| [ ] 2.13 | End-to-end on all sample files | At least 90% of dollars are `lookthrough`, `proxy` or `manual`, not counting 401(k) plan funds without a proxy; **Review point** |
+
+## Phases 3–5
+Not broken down yet.

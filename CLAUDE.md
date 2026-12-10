@@ -32,6 +32,15 @@ Local Python app that imports brokerage holdings and shows portfolio allocation 
 - Never store or log a clear account number; use the salted hash and last-four label.
 - Outbound requests carry only tickers, CUSIPs and ISINs.
 
+## Personal details
+In Phase 0 the user's contact email was hard-coded in spike code, committed, and sent to a service it was not meant for. Do not repeat this.
+- Never write an email address, name, account number or other personal detail into code, tests, fixtures, docs, logs or commit messages.
+- A detail the user gives you for one purpose is for that purpose only. The SEC contact goes to SEC hosts and nowhere else.
+- Read the SEC contact from `sec_user_agent` in `data/config/config.yaml` (git-ignored) or the `SEC_USER_AGENT` environment variable. If it is unset, stop and ask.
+- Before every commit, check the staged diff for email addresses and account numbers.
+- Never push, add a remote or publish this repo. Commits 0.2 to 0.8 contain the email in `spike/sec_common.py`, and the user will clean the history first.
+- Do not rewrite git history yourself.
+
 ## Commands
 ```
 uv sync                 # install

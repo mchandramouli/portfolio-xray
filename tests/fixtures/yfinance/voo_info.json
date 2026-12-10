@@ -1,0 +1,3778 @@
+{
+"A": {
+"sector": "Healthcare",
+"industry": "Diagnostics & Research",
+"country": "United States",
+"marketCap": 50746986496,
+"quoteType": "EQUITY",
+"longName": "Agilent Technologies, Inc."
+},
+"AAPL": {
+"sector": "Technology",
+"industry": "Consumer Electronics",
+"country": "United States",
+"marketCap": 5210368901120,
+"quoteType": "EQUITY",
+"longName": "Apple Inc."
+},
+"ABBV": {
+"sector": "Healthcare",
+"industry": "Drug Manufacturers - General",
+"country": "United States",
+"marketCap": 515931832320,
+"quoteType": "EQUITY",
+"longName": "AbbVie Inc."
+},
+"ABNB": {
+"sector": "Consumer Cyclical",
+"industry": "Travel Services",
+"country": "United States",
+"marketCap": 106912333824,
+"quoteType": "EQUITY",
+"longName": "Airbnb, Inc."
+},
+"ABT": {
+"sector": "Healthcare",
+"industry": "Medical Devices",
+"country": "United States",
+"marketCap": 187170930688,
+"quoteType": "EQUITY",
+"longName": "Abbott Laboratories"
+},
+"ADBE": {
+"sector": "Technology",
+"industry": "Software - Application",
+"country": "United States",
+"marketCap": 91380269056,
+"quoteType": "EQUITY",
+"longName": "Adobe Inc."
+},
+"ADI": {
+"sector": "Technology",
+"industry": "Semiconductors",
+"country": "United States",
+"marketCap": 167006044160,
+"quoteType": "EQUITY",
+"longName": "Analog Devices, Inc."
+},
+"ADM": {
+"sector": "Consumer Defensive",
+"industry": "Farm Products",
+"country": "United States",
+"marketCap": 32276840448,
+"quoteType": "EQUITY",
+"longName": "Archer-Daniels-Midland Company"
+},
+"ADP": {
+"sector": "Technology",
+"industry": "Software - Application",
+"country": "United States",
+"marketCap": 126097997824,
+"quoteType": "EQUITY",
+"longName": "Automatic Data Processing, Inc."
+},
+"ADSK": {
+"sector": "Technology",
+"industry": "Software - Application",
+"country": "United States",
+"marketCap": 52391038976,
+"quoteType": "EQUITY",
+"longName": "Autodesk, Inc."
+},
+"AEE": {
+"sector": "Utilities",
+"industry": "Utilities - Regulated Electric",
+"country": "United States",
+"marketCap": 31806271488,
+"quoteType": "EQUITY",
+"longName": "Ameren Corporation"
+},
+"AEP": {
+"sector": "Utilities",
+"industry": "Utilities - Regulated Electric",
+"country": "United States",
+"marketCap": 69519679488,
+"quoteType": "EQUITY",
+"longName": "American Electric Power Company, Inc."
+},
+"AES": {
+"sector": "Utilities",
+"industry": "Utilities - Diversified",
+"country": "United States",
+"marketCap": 10724877312,
+"quoteType": "EQUITY",
+"longName": "The AES Corporation"
+},
+"AFL": {
+"sector": "Financial Services",
+"industry": "Insurance - Life",
+"country": "United States",
+"marketCap": 63032725504,
+"quoteType": "EQUITY",
+"longName": "Aflac Incorporated"
+},
+"AIG": {
+"sector": "Financial Services",
+"industry": "Insurance - Diversified",
+"country": "United States",
+"marketCap": 42797129728,
+"quoteType": "EQUITY",
+"longName": "American International Group, Inc."
+},
+"AIZ": {
+"sector": "Financial Services",
+"industry": "Insurance - Property & Casualty",
+"country": "United States",
+"marketCap": 16102759424,
+"quoteType": "EQUITY",
+"longName": "Assurant, Inc."
+},
+"AJG": {
+"sector": "Financial Services",
+"industry": "Insurance Brokers",
+"country": "United States",
+"marketCap": 75001389056,
+"quoteType": "EQUITY",
+"longName": "Arthur J. Gallagher & Co."
+},
+"AKAM": {
+"sector": "Technology",
+"industry": "Software - Infrastructure",
+"country": "United States",
+"marketCap": 13070047232,
+"quoteType": "EQUITY",
+"longName": "Akamai Technologies, Inc."
+},
+"ALB": {
+"sector": "Basic Materials",
+"industry": "Specialty Chemicals",
+"country": "United States",
+"marketCap": 9786556416,
+"quoteType": "EQUITY",
+"longName": "Albemarle Corporation"
+},
+"ALGN": {
+"sector": "Healthcare",
+"industry": "Medical Instruments & Supplies",
+"country": "United States",
+"marketCap": 11698737152,
+"quoteType": "EQUITY",
+"longName": "Align Technology, Inc."
+},
+"ALL": {
+"sector": "Financial Services",
+"industry": "Insurance - Property & Casualty",
+"country": "United States",
+"marketCap": 67432468480,
+"quoteType": "EQUITY",
+"longName": "The Allstate Corporation"
+},
+"AMAT": {
+"sector": "Technology",
+"industry": "Semiconductor Equipment & Materials",
+"country": "United States",
+"marketCap": 255570132992,
+"quoteType": "EQUITY",
+"longName": "Applied Materials, Inc."
+},
+"AMD": {
+"sector": "Technology",
+"industry": "Semiconductors",
+"country": "United States",
+"marketCap": 702641537024,
+"quoteType": "EQUITY",
+"longName": "Advanced Micro Devices, Inc."
+},
+"AME": {
+"sector": "Industrials",
+"industry": "Specialty Industrial Machinery",
+"country": "United States",
+"marketCap": 52823404544,
+"quoteType": "EQUITY",
+"longName": "AMETEK, Inc."
+},
+"AMGN": {
+"sector": "Healthcare",
+"industry": "Drug Manufacturers - General",
+"country": "United States",
+"marketCap": 256435306496,
+"quoteType": "EQUITY",
+"longName": "Amgen Inc."
+},
+"AMP": {
+"sector": "Financial Services",
+"industry": "Asset Management",
+"country": "United States",
+"marketCap": 44024340480,
+"quoteType": "EQUITY",
+"longName": "Ameriprise Financial, Inc."
+},
+"AMT": {
+"sector": "Real Estate",
+"industry": "REIT - Specialty",
+"country": "United States",
+"marketCap": 85763792896,
+"quoteType": "EQUITY",
+"longName": "American Tower Corporation"
+},
+"AMZN": {
+"sector": "Consumer Cyclical",
+"industry": "Internet Retail",
+"country": "United States",
+"marketCap": 2747834564608,
+"quoteType": "EQUITY",
+"longName": "Amazon.com, Inc."
+},
+"ANET": {
+"sector": "Technology",
+"industry": "Computer Hardware",
+"country": "United States",
+"marketCap": 220754296832,
+"quoteType": "EQUITY",
+"longName": "Arista Networks, Inc."
+},
+"AOS": {
+"sector": "Industrials",
+"industry": "Specialty Industrial Machinery",
+"country": "United States",
+"marketCap": 9053771776,
+"quoteType": "EQUITY",
+"longName": "A. O. Smith Corporation"
+},
+"APA": {
+"sector": "Energy",
+"industry": "Oil & Gas E&P",
+"country": "United States",
+"marketCap": 15478350848,
+"quoteType": "EQUITY",
+"longName": "APA Corporation"
+},
+"APD": {
+"sector": "Basic Materials",
+"industry": "Specialty Chemicals",
+"country": "United States",
+"marketCap": 71059234816,
+"quoteType": "EQUITY",
+"longName": "Air Products and Chemicals, Inc."
+},
+"APH": {
+"sector": "Technology",
+"industry": "Electronic Components",
+"country": "United States",
+"marketCap": 185540296704,
+"quoteType": "EQUITY",
+"longName": "Amphenol Corporation"
+},
+"APO": {
+"sector": "Financial Services",
+"industry": "Asset Management",
+"country": "United States",
+"marketCap": 72605491200,
+"quoteType": "EQUITY",
+"longName": "Apollo Global Management, Inc."
+},
+"APP": {
+"sector": "Communication Services",
+"industry": "Advertising Agencies",
+"country": "United States",
+"marketCap": 132267081728,
+"quoteType": "EQUITY",
+"longName": "AppLovin Corporation"
+},
+"ARE": {
+"sector": "Real Estate",
+"industry": "REIT - Office",
+"country": "United States",
+"marketCap": 7553346560,
+"quoteType": "EQUITY",
+"longName": "Alexandria Real Estate Equities, Inc."
+},
+"ARES": {
+"sector": "Financial Services",
+"industry": "Asset Management",
+"country": "United States",
+"marketCap": 45298749440,
+"quoteType": "EQUITY",
+"longName": "Ares Management Corporation"
+},
+"ATO": {
+"sector": "Utilities",
+"industry": "Utilities - Regulated Gas",
+"country": "United States",
+"marketCap": 29473683456,
+"quoteType": "EQUITY",
+"longName": "Atmos Energy Corporation"
+},
+"AVGO": {
+"sector": "Technology",
+"industry": "Semiconductors",
+"country": "United States",
+"marketCap": 1490995511296,
+"quoteType": "EQUITY",
+"longName": "Broadcom Inc."
+},
+"AVY": {
+"sector": "Consumer Cyclical",
+"industry": "Packaging & Containers",
+"country": "United States",
+"marketCap": 14517828608,
+"quoteType": "EQUITY",
+"longName": "Avery Dennison Corporation"
+},
+"AWK": {
+"sector": "Utilities",
+"industry": "Utilities - Regulated Water",
+"country": "United States",
+"marketCap": 30614331392,
+"quoteType": "EQUITY",
+"longName": "American Water Works Company, Inc."
+},
+"AXON": {
+"sector": "Industrials",
+"industry": "Aerospace & Defense",
+"country": "United States",
+"marketCap": 29599162368,
+"quoteType": "EQUITY",
+"longName": "Axon Enterprise, Inc."
+},
+"AXP": {
+"sector": "Financial Services",
+"industry": "Credit Services",
+"country": "United States",
+"marketCap": 212162641920,
+"quoteType": "EQUITY",
+"longName": "American Express Company"
+},
+"AZO": {
+"sector": "Consumer Cyclical",
+"industry": "Auto Parts",
+"country": "United States",
+"marketCap": 54708043776,
+"quoteType": "EQUITY",
+"longName": "AutoZone, Inc."
+},
+"BA": {
+"sector": "Industrials",
+"industry": "Aerospace & Defense",
+"country": "United States",
+"marketCap": 132529332224,
+"quoteType": "EQUITY",
+"longName": "The Boeing Company"
+},
+"BAC": {
+"sector": "Financial Services",
+"industry": "Banks - Diversified",
+"country": "United States",
+"marketCap": 338593251328,
+"quoteType": "EQUITY",
+"longName": "Bank of America Corporation"
+},
+"BALL": {
+"sector": "Consumer Cyclical",
+"industry": "Packaging & Containers",
+"country": "United States",
+"marketCap": 17452548096,
+"quoteType": "EQUITY",
+"longName": "Ball Corporation"
+},
+"BAX": {
+"sector": "Healthcare",
+"industry": "Medical Instruments & Supplies",
+"country": "United States",
+"marketCap": 13859758080,
+"quoteType": "EQUITY",
+"longName": "Baxter International Inc."
+},
+"BBY": {
+"sector": "Consumer Cyclical",
+"industry": "Specialty Retail",
+"country": "United States",
+"marketCap": 21849432064,
+"quoteType": "EQUITY",
+"longName": "Best Buy Co., Inc."
+},
+"BDX": {
+"sector": "Healthcare",
+"industry": "Medical Instruments & Supplies",
+"country": "United States",
+"marketCap": 59469119488,
+"quoteType": "EQUITY",
+"longName": "Becton, Dickinson and Company"
+},
+"BE": {
+"sector": "Industrials",
+"industry": "Electrical Equipment & Parts",
+"country": "United States",
+"marketCap": 48197955584,
+"quoteType": "EQUITY",
+"longName": "Bloom Energy Corporation"
+},
+"BEN": {
+"sector": "Financial Services",
+"industry": "Asset Management",
+"country": "United States",
+"marketCap": 17517250560,
+"quoteType": "EQUITY",
+"longName": "Franklin Templeton Inc."
+},
+"BF/B": {
+"sector": "Consumer Defensive",
+"industry": "Beverages - Wineries & Distilleries",
+"country": "United States",
+"marketCap": 13435545600,
+"quoteType": "EQUITY",
+"longName": "Brown-Forman Corporation"
+},
+"BIIB": {
+"sector": "Healthcare",
+"industry": "Drug Manufacturers - General",
+"country": "United States",
+"marketCap": 39054106624,
+"quoteType": "EQUITY",
+"longName": "Biogen Inc."
+},
+"BKNG": {
+"sector": "Consumer Cyclical",
+"industry": "Travel Services",
+"country": "United States",
+"marketCap": 111845228544,
+"quoteType": "EQUITY",
+"longName": "Booking Holdings Inc."
+},
+"BKR": {
+"sector": "Energy",
+"industry": "Oil & Gas Equipment & Services",
+"country": "United States",
+"marketCap": 47141437440,
+"quoteType": "EQUITY",
+"longName": "Baker Hughes Company"
+},
+"BLK": {
+"sector": "Financial Services",
+"industry": "Asset Management",
+"country": "United States",
+"marketCap": 180205944832,
+"quoteType": "EQUITY",
+"longName": "BlackRock, Inc."
+},
+"BMY": {
+"sector": "Healthcare",
+"industry": "Drug Manufacturers - General",
+"country": "United States",
+"marketCap": 124934529024,
+"quoteType": "EQUITY",
+"longName": "Bristol-Myers Squibb Company"
+},
+"BNY": {
+"sector": "Financial Services",
+"industry": "Banks - Diversified",
+"country": "United States",
+"marketCap": 100705992704,
+"quoteType": "EQUITY",
+"longName": "The Bank of New York Mellon Corporation"
+},
+"BR": {
+"sector": "Technology",
+"industry": "Information Technology Services",
+"country": "United States",
+"marketCap": 21127114752,
+"quoteType": "EQUITY",
+"longName": "Broadridge Financial Solutions, Inc."
+},
+"BRK/B": {
+"sector": "Financial Services",
+"industry": "Insurance - Diversified",
+"country": "United States",
+"marketCap": 1233899487232,
+"quoteType": "EQUITY",
+"longName": "Berkshire Hathaway Inc."
+},
+"BRO": {
+"sector": "Financial Services",
+"industry": "Insurance Brokers",
+"country": "United States",
+"marketCap": 25998006272,
+"quoteType": "EQUITY",
+"longName": "Brown & Brown, Inc."
+},
+"BSX": {
+"sector": "Healthcare",
+"industry": "Medical Devices",
+"country": "United States",
+"marketCap": 65588666368,
+"quoteType": "EQUITY",
+"longName": "Boston Scientific Corporation"
+},
+"BX": {
+"sector": "Financial Services",
+"industry": "Asset Management",
+"country": "United States",
+"marketCap": 150544187392,
+"quoteType": "EQUITY",
+"longName": "Blackstone Inc."
+},
+"BXP": {
+"sector": "Real Estate",
+"industry": "REIT - Office",
+"country": "United States",
+"marketCap": 11604386816,
+"quoteType": "EQUITY",
+"longName": "BXP, Inc."
+},
+"C": {
+"sector": "Financial Services",
+"industry": "Banks - Diversified",
+"country": "United States",
+"marketCap": 191325077504,
+"quoteType": "EQUITY",
+"longName": "Citigroup Inc."
+},
+"CAH": {
+"sector": "Healthcare",
+"industry": "Medical Distribution",
+"country": "United States",
+"marketCap": 65379311616,
+"quoteType": "EQUITY",
+"longName": "Cardinal Health, Inc."
+},
+"CARR": {
+"sector": "Industrials",
+"industry": "Building Products & Equipment",
+"country": "United States",
+"marketCap": 44630638592,
+"quoteType": "EQUITY",
+"longName": "Carrier Global Corporation"
+},
+"CASY": {
+"sector": "Consumer Cyclical",
+"industry": "Specialty Retail",
+"country": "United States",
+"marketCap": 26427260928,
+"quoteType": "EQUITY",
+"longName": "Casey's General Stores, Inc."
+},
+"CAT": {
+"sector": "Industrials",
+"industry": "Farm & Heavy Construction Machinery",
+"country": "United States",
+"marketCap": 257048952832,
+"quoteType": "EQUITY",
+"longName": "Caterpillar Inc."
+},
+"CBOE": {
+"sector": "Financial Services",
+"industry": "Financial Data & Stock Exchanges",
+"country": "United States",
+"marketCap": 36632428544,
+"quoteType": "EQUITY",
+"longName": "Cboe Global Markets, Inc."
+},
+"CBRE": {
+"sector": "Real Estate",
+"industry": "Real Estate Services",
+"country": "United States",
+"marketCap": 40289837056,
+"quoteType": "EQUITY",
+"longName": "CBRE Group, Inc."
+},
+"CCI": {
+"sector": "Real Estate",
+"industry": "REIT - Specialty",
+"country": "United States",
+"marketCap": 35825512448,
+"quoteType": "EQUITY",
+"longName": "Crown Castle Inc."
+},
+"CDNS": {
+"sector": "Technology",
+"industry": "Software - Application",
+"country": "United States",
+"marketCap": 83386523648,
+"quoteType": "EQUITY",
+"longName": "Cadence Design Systems, Inc."
+},
+"CDW": {
+"sector": "Technology",
+"industry": "Information Technology Services",
+"country": "United States",
+"marketCap": 22353350656,
+"quoteType": "EQUITY",
+"longName": "CDW Corporation"
+},
+"CEG": {
+"sector": "Utilities",
+"industry": "Utilities - Independent Power Producers",
+"country": "United States",
+"marketCap": 83717988352,
+"quoteType": "EQUITY",
+"longName": "Constellation Energy Corporation"
+},
+"CF": {
+"sector": "Basic Materials",
+"industry": "Agricultural Inputs",
+"country": "United States",
+"marketCap": 17481046016,
+"quoteType": "EQUITY",
+"longName": "CF Industries Holdings, Inc."
+},
+"CFG": {
+"sector": "Financial Services",
+"industry": "Banks - Regional",
+"country": "United States",
+"marketCap": 26216458240,
+"quoteType": "EQUITY",
+"longName": "Citizens Financial Group, Inc."
+},
+"CHD": {
+"sector": "Consumer Defensive",
+"industry": "Household & Personal Products",
+"country": "United States",
+"marketCap": 26581929984,
+"quoteType": "EQUITY",
+"longName": "Church & Dwight Co., Inc."
+},
+"CHRW": {
+"sector": "Industrials",
+"industry": "Integrated Freight & Logistics",
+"country": "United States",
+"marketCap": 17041100800,
+"quoteType": "EQUITY",
+"longName": "C.H. Robinson Worldwide, Inc."
+},
+"CHTR": {
+"sector": "Communication Services",
+"industry": "Telecom Services",
+"country": "United States",
+"marketCap": 27550660608,
+"quoteType": "EQUITY",
+"longName": "Charter Communications, Inc."
+},
+"CI": {
+"sector": "Healthcare",
+"industry": "Healthcare Plans",
+"country": "United States",
+"marketCap": 71704313856,
+"quoteType": "EQUITY",
+"longName": "The Cigna Group"
+},
+"CIEN": {
+"sector": "Technology",
+"industry": "Communication Equipment",
+"country": "United States",
+"marketCap": 36385230848,
+"quoteType": "EQUITY",
+"longName": "Ciena Corporation"
+},
+"CINF": {
+"sector": "Financial Services",
+"industry": "Insurance - Property & Casualty",
+"country": "United States",
+"marketCap": 29645912064,
+"quoteType": "EQUITY",
+"longName": "Cincinnati Financial Corporation"
+},
+"CL": {
+"sector": "Consumer Defensive",
+"industry": "Household & Personal Products",
+"country": "United States",
+"marketCap": 79301271552,
+"quoteType": "EQUITY",
+"longName": "Colgate-Palmolive Company"
+},
+"CLX": {
+"sector": "Consumer Defensive",
+"industry": "Household & Personal Products",
+"country": "United States",
+"marketCap": 13478858752,
+"quoteType": "EQUITY",
+"longName": "The Clorox Company"
+},
+"CMCSA": {
+"sector": "Communication Services",
+"industry": "Telecom Services",
+"country": "United States",
+"marketCap": 92610240512,
+"quoteType": "EQUITY",
+"longName": "Comcast Corporation"
+},
+"CME": {
+"sector": "Financial Services",
+"industry": "Financial Data & Stock Exchanges",
+"country": "United States",
+"marketCap": 112069099520,
+"quoteType": "EQUITY",
+"longName": "CME Group Inc."
+},
+"CMG": {
+"sector": "Consumer Cyclical",
+"industry": "Restaurants",
+"country": "United States",
+"marketCap": 47208865792,
+"quoteType": "EQUITY",
+"longName": "Chipotle Mexican Grill, Inc."
+},
+"CMI": {
+"sector": "Industrials",
+"industry": "Specialty Industrial Machinery",
+"country": "United States",
+"marketCap": 59068919808,
+"quoteType": "EQUITY",
+"longName": "Cummins Inc."
+},
+"CMS": {
+"sector": "Utilities",
+"industry": "Utilities - Regulated Electric",
+"country": "United States",
+"marketCap": 22518321152,
+"quoteType": "EQUITY",
+"longName": "CMS Energy Corporation"
+},
+"CNC": {
+"sector": "Healthcare",
+"industry": "Healthcare Plans",
+"country": "United States",
+"marketCap": 32565571584,
+"quoteType": "EQUITY",
+"longName": "Centene Corporation"
+},
+"CNP": {
+"sector": "Utilities",
+"industry": "Utilities - Regulated Electric",
+"country": "United States",
+"marketCap": 26634504192,
+"quoteType": "EQUITY",
+"longName": "CenterPoint Energy, Inc."
+},
+"COF": {
+"sector": "Financial Services",
+"industry": "Credit Services",
+"country": "United States",
+"marketCap": 111241527296,
+"quoteType": "EQUITY",
+"longName": "Capital One Financial Corporation"
+},
+"COHR": {
+"sector": "Technology",
+"industry": "Scientific & Technical Instruments",
+"country": "United States",
+"marketCap": 44077379584,
+"quoteType": "EQUITY",
+"longName": "Coherent Corp."
+},
+"COIN": {
+"sector": "Financial Services",
+"industry": "Financial Data & Stock Exchanges",
+"country": "United States",
+"marketCap": 28340277248,
+"quoteType": "EQUITY",
+"longName": "Coinbase Global, Inc."
+},
+"COO": {
+"sector": "Healthcare",
+"industry": "Medical Instruments & Supplies",
+"country": "United States",
+"marketCap": 11842871296,
+"quoteType": "EQUITY",
+"longName": "The Cooper Companies, Inc."
+},
+"COP": {
+"sector": "Energy",
+"industry": "Oil & Gas E&P",
+"country": "United States",
+"marketCap": 161743437824,
+"quoteType": "EQUITY",
+"longName": "ConocoPhillips"
+},
+"COR": {
+"sector": "Healthcare",
+"industry": "Medical Distribution",
+"country": "United States",
+"marketCap": 67459170304,
+"quoteType": "EQUITY",
+"longName": "Cencora, Inc."
+},
+"COST": {
+"sector": "Consumer Defensive",
+"industry": "Discount Stores",
+"country": "United States",
+"marketCap": 486471860224,
+"quoteType": "EQUITY",
+"longName": "Costco Wholesale Corporation"
+},
+"CPAY": {
+"sector": "Technology",
+"industry": "Software - Infrastructure",
+"country": "United States",
+"marketCap": 29318287360,
+"quoteType": "EQUITY",
+"longName": "Corpay, Inc."
+},
+"CPRT": {
+"sector": "Industrials",
+"industry": "Specialty Business Services",
+"country": "United States",
+"marketCap": 30755749888,
+"quoteType": "EQUITY",
+"longName": "Copart, Inc."
+},
+"CPT": {
+"sector": "Real Estate",
+"industry": "REIT - Residential",
+"country": "United States",
+"marketCap": 9901894656,
+"quoteType": "EQUITY",
+"longName": "Camden Property Trust"
+},
+"CRL": {
+"sector": "Healthcare",
+"industry": "Diagnostics & Research",
+"country": "United States",
+"marketCap": 16166875136,
+"quoteType": "EQUITY",
+"longName": "Charles River Laboratories International, Inc."
+},
+"CRM": {
+"sector": "Technology",
+"industry": "Software - Application",
+"country": "United States",
+"marketCap": 163126837248,
+"quoteType": "EQUITY",
+"longName": "Salesforce, Inc."
+},
+"CRWD": {
+"sector": "Technology",
+"industry": "Software - Infrastructure",
+"country": "United States",
+"marketCap": 223845564416,
+"quoteType": "EQUITY",
+"longName": "CrowdStrike Holdings, Inc."
+},
+"CSCO": {
+"sector": "Technology",
+"industry": "Communication Equipment",
+"country": "United States",
+"marketCap": 382575181824,
+"quoteType": "EQUITY",
+"longName": "Cisco Systems, Inc."
+},
+"CSGP": {
+"sector": "Real Estate",
+"industry": "Real Estate Services",
+"country": "United States",
+"marketCap": 14049618944,
+"quoteType": "EQUITY",
+"longName": "CoStar Group, Inc."
+},
+"CSX": {
+"sector": "Industrials",
+"industry": "Railroads",
+"country": "United States",
+"marketCap": 94713806848,
+"quoteType": "EQUITY",
+"longName": "CSX Corporation"
+},
+"CTAS": {
+"sector": "Industrials",
+"industry": "Specialty Business Services",
+"country": "United States",
+"marketCap": 90763427840,
+"quoteType": "EQUITY",
+"longName": "Cintas Corporation"
+},
+"CTSH": {
+"sector": "Technology",
+"industry": "Information Technology Services",
+"country": "United States",
+"marketCap": 28350668800,
+"quoteType": "EQUITY",
+"longName": "Cognizant Technology Solutions Corporation"
+},
+"CTVA": {
+"sector": "Basic Materials",
+"industry": "Agricultural Inputs",
+"country": "United States",
+"marketCap": 5512088064,
+"quoteType": "EQUITY",
+"longName": "Corteva, Inc."
+},
+"CVNA": {
+"sector": "Consumer Cyclical",
+"industry": "Auto & Truck Dealerships",
+"country": "United States",
+"marketCap": 77316538368,
+"quoteType": "EQUITY",
+"longName": "Carvana Co."
+},
+"CVS": {
+"sector": "Healthcare",
+"industry": "Healthcare Plans",
+"country": "United States",
+"marketCap": 105697361920,
+"quoteType": "EQUITY",
+"longName": "CVS Health Corporation"
+},
+"CVX": {
+"sector": "Energy",
+"industry": "Oil & Gas Integrated",
+"country": "United States",
+"marketCap": 414543839232,
+"quoteType": "EQUITY",
+"longName": "Chevron Corporation"
+},
+"D": {
+"sector": "Utilities",
+"industry": "Utilities - Regulated Electric",
+"country": "United States",
+"marketCap": 59757723648,
+"quoteType": "EQUITY",
+"longName": "Dominion Energy, Inc."
+},
+"DAL": {
+"sector": "Industrials",
+"industry": "Airlines",
+"country": "United States",
+"marketCap": 55804129280,
+"quoteType": "EQUITY",
+"longName": "Delta Air Lines, Inc."
+},
+"DASH": {
+"sector": "Consumer Cyclical",
+"industry": "Internet Retail",
+"country": "United States",
+"marketCap": 73200418816,
+"quoteType": "EQUITY",
+"longName": "DoorDash, Inc."
+},
+"DD": {
+"sector": "Basic Materials",
+"industry": "Specialty Chemicals",
+"country": "United States",
+"marketCap": 20844685312,
+"quoteType": "EQUITY",
+"longName": "DuPont de Nemours, Inc."
+},
+"DDOG": {
+"sector": "Technology",
+"industry": "Software - Application",
+"country": "United States",
+"marketCap": 59842805760,
+"quoteType": "EQUITY",
+"longName": "Datadog, Inc."
+},
+"DE": {
+"sector": "Industrials",
+"industry": "Farm & Heavy Construction Machinery",
+"country": "United States",
+"marketCap": 176399728640,
+"quoteType": "EQUITY",
+"longName": "Deere & Company"
+},
+"DECK": {
+"sector": "Consumer Cyclical",
+"industry": "Footwear & Accessories",
+"country": "United States",
+"marketCap": 11604750336,
+"quoteType": "EQUITY",
+"longName": "Deckers Outdoor Corporation"
+},
+"DELL": {
+"sector": "Technology",
+"industry": "Computer Hardware",
+"country": "United States",
+"marketCap": 201527197696,
+"quoteType": "EQUITY",
+"longName": "Dell Technologies Inc."
+},
+"DG": {
+"sector": "Consumer Defensive",
+"industry": "Discount Stores",
+"country": "United States",
+"marketCap": 30630432768,
+"quoteType": "EQUITY",
+"longName": "Dollar General Corporation"
+},
+"DGX": {
+"sector": "Healthcare",
+"industry": "Diagnostics & Research",
+"country": "United States",
+"marketCap": 28966922240,
+"quoteType": "EQUITY",
+"longName": "Quest Diagnostics Incorporated"
+},
+"DHI": {
+"sector": "Consumer Cyclical",
+"industry": "Residential Construction",
+"country": "United States",
+"marketCap": 41958989824,
+"quoteType": "EQUITY",
+"longName": "D.R. Horton, Inc."
+},
+"DHR": {
+"sector": "Healthcare",
+"industry": "Diagnostics & Research",
+"country": "United States",
+"marketCap": 161031176192,
+"quoteType": "EQUITY",
+"longName": "Danaher Corporation"
+},
+"DIS": {
+"sector": "Communication Services",
+"industry": "Entertainment",
+"country": "United States",
+"marketCap": 217329696768,
+"quoteType": "EQUITY",
+"longName": "The Walt Disney Company"
+},
+"DLR": {
+"sector": "Real Estate",
+"industry": "REIT - Specialty",
+"country": "United States",
+"marketCap": 64355078144,
+"quoteType": "EQUITY",
+"longName": "Digital Realty Trust, Inc."
+},
+"DLTR": {
+"sector": "Consumer Defensive",
+"industry": "Discount Stores",
+"country": "United States",
+"marketCap": 27614625792,
+"quoteType": "EQUITY",
+"longName": "Dollar Tree, Inc."
+},
+"DOC": {
+"sector": "Real Estate",
+"industry": "REIT - Healthcare Facilities",
+"country": "United States",
+"marketCap": 15217352704,
+"quoteType": "EQUITY",
+"longName": "Healthpeak Properties, Inc."
+},
+"DOV": {
+"sector": "Industrials",
+"industry": "Specialty Industrial Machinery",
+"country": "United States",
+"marketCap": 27521949696,
+"quoteType": "EQUITY",
+"longName": "Dover Corporation"
+},
+"DOW": {
+"sector": "Basic Materials",
+"industry": "Chemicals",
+"country": "United States",
+"marketCap": 21861234688,
+"quoteType": "EQUITY",
+"longName": "Dow Inc."
+},
+"DPZ": {
+"sector": "Consumer Cyclical",
+"industry": "Restaurants",
+"country": "United States",
+"marketCap": 11786656768,
+"quoteType": "EQUITY",
+"longName": "Domino's Pizza, Inc."
+},
+"DRI": {
+"sector": "Consumer Cyclical",
+"industry": "Restaurants",
+"country": "United States",
+"marketCap": 27523219456,
+"quoteType": "EQUITY",
+"longName": "Darden Restaurants, Inc."
+},
+"DTE": {
+"sector": "Utilities",
+"industry": "Utilities - Regulated Electric",
+"country": "United States",
+"marketCap": 28705687552,
+"quoteType": "EQUITY",
+"longName": "DTE Energy Company"
+},
+"DUK": {
+"sector": "Utilities",
+"industry": "Utilities - Regulated Electric",
+"country": "United States",
+"marketCap": 102851321856,
+"quoteType": "EQUITY",
+"longName": "Duke Energy Corporation"
+},
+"DVA": {
+"sector": "Healthcare",
+"industry": "Medical Care Facilities",
+"country": "United States",
+"marketCap": 10346421248,
+"quoteType": "EQUITY",
+"longName": "DaVita Inc."
+},
+"DVN": {
+"sector": "Energy",
+"industry": "Oil & Gas E&P",
+"country": "United States",
+"marketCap": 48825360384,
+"quoteType": "EQUITY",
+"longName": "Devon Energy Corporation"
+},
+"DXCM": {
+"sector": "Healthcare",
+"industry": "Medical Devices",
+"country": "United States",
+"marketCap": 31756771328,
+"quoteType": "EQUITY",
+"longName": "DexCom, Inc."
+},
+"EBAY": {
+"sector": "Consumer Cyclical",
+"industry": "Internet Retail",
+"country": "United States",
+"marketCap": 49751871488,
+"quoteType": "EQUITY",
+"longName": "eBay Inc."
+},
+"ECHO": {
+"sector": "Communication Services",
+"industry": "Telecom Services",
+"country": "United States",
+"marketCap": 25830129664,
+"quoteType": "EQUITY",
+"longName": "EchoStar Corporation"
+},
+"ECL": {
+"sector": "Basic Materials",
+"industry": "Specialty Chemicals",
+"country": "United States",
+"marketCap": 87413399552,
+"quoteType": "EQUITY",
+"longName": "Ecolab Inc."
+},
+"ED": {
+"sector": "Utilities",
+"industry": "Utilities - Regulated Electric",
+"country": "United States",
+"marketCap": 44608892928,
+"quoteType": "EQUITY",
+"longName": "Consolidated Edison, Inc."
+},
+"EFX": {
+"sector": "Industrials",
+"industry": "Consulting Services",
+"country": "United States",
+"marketCap": 21700835328,
+"quoteType": "EQUITY",
+"longName": "Equifax Inc."
+},
+"EIX": {
+"sector": "Utilities",
+"industry": "Utilities - Regulated Electric",
+"country": "United States",
+"marketCap": 24445532160,
+"quoteType": "EQUITY",
+"longName": "Edison International"
+},
+"EL": {
+"sector": "Consumer Defensive",
+"industry": "Household & Personal Products",
+"country": "United States",
+"marketCap": 40588259328,
+"quoteType": "EQUITY",
+"longName": "The Est\u00e9e Lauder Companies Inc."
+},
+"ELV": {
+"sector": "Healthcare",
+"industry": "Healthcare Plans",
+"country": "United States",
+"marketCap": 84957495296,
+"quoteType": "EQUITY",
+"longName": "Elevance Health, Inc."
+},
+"EME": {
+"sector": "Industrials",
+"industry": "Engineering & Construction",
+"country": "United States",
+"marketCap": 27800258560,
+"quoteType": "EQUITY",
+"longName": "EMCOR Group, Inc."
+},
+"EMR": {
+"sector": "Industrials",
+"industry": "Specialty Industrial Machinery",
+"country": "United States",
+"marketCap": 89032294400,
+"quoteType": "EQUITY",
+"longName": "Emerson Electric Co."
+},
+"EOG": {
+"sector": "Energy",
+"industry": "Oil & Gas E&P",
+"country": "United States",
+"marketCap": 77098606592,
+"quoteType": "EQUITY",
+"longName": "EOG Resources, Inc."
+},
+"EQIX": {
+"sector": "Real Estate",
+"industry": "REIT - Specialty",
+"country": "United States",
+"marketCap": 97490624512,
+"quoteType": "EQUITY",
+"longName": "Equinix, Inc."
+},
+"EQT": {
+"sector": "Energy",
+"industry": "Oil & Gas E&P",
+"country": "United States",
+"marketCap": 32440993792,
+"quoteType": "EQUITY",
+"longName": "EQT Corporation"
+},
+"ERIE": {
+"sector": "Financial Services",
+"industry": "Insurance Brokers",
+"country": "United States",
+"marketCap": 14659465216,
+"quoteType": "EQUITY",
+"longName": "Erie Indemnity Company"
+},
+"ES": {
+"sector": "Utilities",
+"industry": "Utilities - Regulated Electric",
+"country": "United States",
+"marketCap": 27504789504,
+"quoteType": "EQUITY",
+"longName": "Eversource Energy"
+},
+"ESS": {
+"sector": "Real Estate",
+"industry": "REIT - Residential",
+"country": "United States",
+"marketCap": 19375060992,
+"quoteType": "EQUITY",
+"longName": "Essex Property Trust, Inc."
+},
+"ETR": {
+"sector": "Utilities",
+"industry": "Utilities - Regulated Electric",
+"country": "United States",
+"marketCap": 51581435904,
+"quoteType": "EQUITY",
+"longName": "Entergy Corporation"
+},
+"EVRG": {
+"sector": "Utilities",
+"industry": "Utilities - Regulated Electric",
+"country": "United States",
+"marketCap": 20551286784,
+"quoteType": "EQUITY",
+"longName": "Evergy, Inc."
+},
+"EW": {
+"sector": "Healthcare",
+"industry": "Medical Devices",
+"country": "United States",
+"marketCap": 60949999616,
+"quoteType": "EQUITY",
+"longName": "Edwards Lifesciences Corporation"
+},
+"EXC": {
+"sector": "Utilities",
+"industry": "Utilities - Regulated Electric",
+"country": "United States",
+"marketCap": 48288280576,
+"quoteType": "EQUITY",
+"longName": "Exelon Corporation"
+},
+"EXE": {
+"sector": "Energy",
+"industry": "Oil & Gas E&P",
+"country": "United States",
+"marketCap": 20197218304,
+"quoteType": "EQUITY",
+"longName": "Expand Energy Corporation"
+},
+"EXPD": {
+"sector": "Industrials",
+"industry": "Integrated Freight & Logistics",
+"country": "United States",
+"marketCap": 25752416256,
+"quoteType": "EQUITY",
+"longName": "Expeditors International of Washington, Inc."
+},
+"EXPE": {
+"sector": "Consumer Cyclical",
+"industry": "Travel Services",
+"country": "United States",
+"marketCap": 29242793984,
+"quoteType": "EQUITY",
+"longName": "Expedia Group, Inc."
+},
+"EXR": {
+"sector": "Real Estate",
+"industry": "REIT - Industrial",
+"country": "United States",
+"marketCap": 35292762112,
+"quoteType": "EQUITY",
+"longName": "Extra Space Storage Inc."
+},
+"F": {
+"sector": "Consumer Cyclical",
+"industry": "Auto Manufacturers",
+"country": "United States",
+"marketCap": 49236373504,
+"quoteType": "EQUITY",
+"longName": "Ford Motor Company"
+},
+"FANG": {
+"sector": "Energy",
+"industry": "Oil & Gas E&P",
+"country": "United States",
+"marketCap": 50881130496,
+"quoteType": "EQUITY",
+"longName": "Diamondback Energy, Inc."
+},
+"FAST": {
+"sector": "Industrials",
+"industry": "Industrial Distribution",
+"country": "United States",
+"marketCap": 61277372416,
+"quoteType": "EQUITY",
+"longName": "Fastenal Company"
+},
+"FCX": {
+"sector": "Basic Materials",
+"industry": "Copper",
+"country": "United States",
+"marketCap": 72851701760,
+"quoteType": "EQUITY",
+"longName": "Freeport-McMoRan Inc."
+},
+"FDS": {
+"sector": "Financial Services",
+"industry": "Financial Data & Stock Exchanges",
+"country": "United States",
+"marketCap": 11391808512,
+"quoteType": "EQUITY",
+"longName": "FactSet Research Systems Inc."
+},
+"FDX": {
+"sector": "Industrials",
+"industry": "Integrated Freight & Logistics",
+"country": "United States",
+"marketCap": 72976523264,
+"quoteType": "EQUITY",
+"longName": "FedEx Corporation"
+},
+"FDXF": {
+"sector": "Industrials",
+"industry": "Integrated Freight & Logistics",
+"country": "United States",
+"marketCap": 18102540288,
+"quoteType": "EQUITY",
+"longName": "FedEx Freight Holding Company, Inc."
+},
+"FE": {
+"sector": "Utilities",
+"industry": "Utilities - Regulated Electric",
+"country": "United States",
+"marketCap": 27704682496,
+"quoteType": "EQUITY",
+"longName": "FirstEnergy Corp."
+},
+"FERG": {
+"sector": "Industrials",
+"industry": "Industrial Distribution",
+"country": "United States",
+"marketCap": 50718507008,
+"quoteType": "EQUITY",
+"longName": "Ferguson Enterprises Inc."
+},
+"FFIV": {
+"sector": "Technology",
+"industry": "Software - Infrastructure",
+"country": "United States",
+"marketCap": 18382385152,
+"quoteType": "EQUITY",
+"longName": "F5, Inc."
+},
+"FICO": {
+"sector": "Technology",
+"industry": "Software - Application",
+"country": "United States",
+"marketCap": 15149884416,
+"quoteType": "EQUITY",
+"longName": "Fair Isaac Corporation"
+},
+"FIS": {
+"sector": "Technology",
+"industry": "Information Technology Services",
+"country": "United States",
+"marketCap": 14541415424,
+"quoteType": "EQUITY",
+"longName": "Fidelity National Information Services, Inc."
+},
+"FISV": {
+"sector": null,
+"industry": null,
+"country": null,
+"marketCap": 32715614208,
+"quoteType": "EQUITY",
+"longName": "Fiserv, Inc."
+},
+"FITB": {
+"sector": "Financial Services",
+"industry": "Banks - Regional",
+"country": "United States",
+"marketCap": 47052832768,
+"quoteType": "EQUITY",
+"longName": "Fifth Third Bancorp"
+},
+"FIX": {
+"sector": "Industrials",
+"industry": "Engineering & Construction",
+"country": "United States",
+"marketCap": 39486492672,
+"quoteType": "EQUITY",
+"longName": "Comfort Systems USA, Inc."
+},
+"FOX": {
+"sector": "Communication Services",
+"industry": "Entertainment",
+"country": "United States",
+"marketCap": 24831449088,
+"quoteType": "EQUITY",
+"longName": "Fox Corporation"
+},
+"FOXA": {
+"sector": "Communication Services",
+"industry": "Entertainment",
+"country": "United States",
+"marketCap": 37265981440,
+"quoteType": "EQUITY",
+"longName": "Fox Corporation"
+},
+"FRT": {
+"sector": "Real Estate",
+"industry": "REIT - Retail",
+"country": "United States",
+"marketCap": 9908876288,
+"quoteType": "EQUITY",
+"longName": "Federal Realty Investment Trust"
+},
+"FSLR": {
+"sector": "Technology",
+"industry": "Solar",
+"country": "United States",
+"marketCap": 16097453056,
+"quoteType": "EQUITY",
+"longName": "First Solar, Inc."
+},
+"FTNT": {
+"sector": "Technology",
+"industry": "Software - Infrastructure",
+"country": "United States",
+"marketCap": 102477316096,
+"quoteType": "EQUITY",
+"longName": "Fortinet, Inc."
+},
+"FTV": {
+"sector": "Technology",
+"industry": "Scientific & Technical Instruments",
+"country": "United States",
+"marketCap": 19653462016,
+"quoteType": "EQUITY",
+"longName": "Fortive Corporation"
+},
+"GD": {
+"sector": "Industrials",
+"industry": "Aerospace & Defense",
+"country": "United States",
+"marketCap": 98188484608,
+"quoteType": "EQUITY",
+"longName": "General Dynamics Corporation"
+},
+"GDDY": {
+"sector": "Technology",
+"industry": "Software - Infrastructure",
+"country": "United States",
+"marketCap": 12499783680,
+"quoteType": "EQUITY",
+"longName": "GoDaddy Inc."
+},
+"GE": {
+"sector": "Industrials",
+"industry": "Aerospace & Defense",
+"country": "United States",
+"marketCap": 334744027136,
+"quoteType": "EQUITY",
+"longName": "GE Aerospace"
+},
+"GEHC": {
+"sector": "Healthcare",
+"industry": "Medical Devices",
+"country": "United States",
+"marketCap": 38259904512,
+"quoteType": "EQUITY",
+"longName": "GE HealthCare Technologies Inc."
+},
+"GEN": {
+"sector": "Technology",
+"industry": "Software - Infrastructure",
+"country": "United States",
+"marketCap": 18077122560,
+"quoteType": "EQUITY",
+"longName": "Gen Digital Inc."
+},
+"GEV": {
+"sector": "Industrials",
+"industry": "Specialty Industrial Machinery",
+"country": "United States",
+"marketCap": 194619703296,
+"quoteType": "EQUITY",
+"longName": "GE Vernova Inc."
+},
+"GILD": {
+"sector": "Healthcare",
+"industry": "Drug Manufacturers - General",
+"country": "United States",
+"marketCap": 219539931136,
+"quoteType": "EQUITY",
+"longName": "Gilead Sciences, Inc."
+},
+"GIS": {
+"sector": "Consumer Defensive",
+"industry": "Packaged Foods",
+"country": "United States",
+"marketCap": 19168532480,
+"quoteType": "EQUITY",
+"longName": "General Mills, Inc."
+},
+"GL": {
+"sector": "Financial Services",
+"industry": "Insurance - Life",
+"country": "United States",
+"marketCap": 11859880960,
+"quoteType": "EQUITY",
+"longName": "Globe Life Inc."
+},
+"GLW": {
+"sector": "Technology",
+"industry": "Electronic Components",
+"country": "United States",
+"marketCap": 90516029440,
+"quoteType": "EQUITY",
+"longName": "Corning Incorporated"
+},
+"GM": {
+"sector": "Consumer Cyclical",
+"industry": "Auto Manufacturers",
+"country": "United States",
+"marketCap": 71870406656,
+"quoteType": "EQUITY",
+"longName": "General Motors Company"
+},
+"GNRC": {
+"sector": "Industrials",
+"industry": "Specialty Industrial Machinery",
+"country": "United States",
+"marketCap": 12928615424,
+"quoteType": "EQUITY",
+"longName": "Generac Holdings Inc."
+},
+"GOOG": {
+"sector": "Communication Services",
+"industry": "Internet Content & Information",
+"country": "United States",
+"marketCap": 3349377187840,
+"quoteType": "EQUITY",
+"longName": "Alphabet Inc."
+},
+"GOOGL": {
+"sector": "Communication Services",
+"industry": "Internet Content & Information",
+"country": "United States",
+"marketCap": 3380358152192,
+"quoteType": "EQUITY",
+"longName": "Alphabet Inc."
+},
+"GPC": {
+"sector": "Consumer Cyclical",
+"industry": "Auto Parts",
+"country": "United States",
+"marketCap": 17095221248,
+"quoteType": "EQUITY",
+"longName": "Genuine Parts Company"
+},
+"GPN": {
+"sector": "Industrials",
+"industry": "Specialty Business Services",
+"country": "United States",
+"marketCap": 25680259072,
+"quoteType": "EQUITY",
+"longName": "Global Payments Inc."
+},
+"GS": {
+"sector": "Financial Services",
+"industry": "Capital Markets",
+"country": "United States",
+"marketCap": 234459824128,
+"quoteType": "EQUITY",
+"longName": "The Goldman Sachs Group, Inc."
+},
+"GWW": {
+"sector": "Industrials",
+"industry": "Industrial Distribution",
+"country": "United States",
+"marketCap": 67031773184,
+"quoteType": "EQUITY",
+"longName": "W.W. Grainger, Inc."
+},
+"HAL": {
+"sector": "Energy",
+"industry": "Oil & Gas Equipment & Services",
+"country": "United States",
+"marketCap": 26790621184,
+"quoteType": "EQUITY",
+"longName": "Halliburton Company"
+},
+"HAS": {
+"sector": "Consumer Cyclical",
+"industry": "Leisure",
+"country": "United States",
+"marketCap": 15257609216,
+"quoteType": "EQUITY",
+"longName": "Hasbro, Inc."
+},
+"HBAN": {
+"sector": "Financial Services",
+"industry": "Banks - Regional",
+"country": "United States",
+"marketCap": 30311424000,
+"quoteType": "EQUITY",
+"longName": "Huntington Bancshares Incorporated"
+},
+"HCA": {
+"sector": "Healthcare",
+"industry": "Medical Care Facilities",
+"country": "United States",
+"marketCap": 104648876032,
+"quoteType": "EQUITY",
+"longName": "HCA Healthcare, Inc."
+},
+"HD": {
+"sector": "Consumer Cyclical",
+"industry": "Home Improvement Retail",
+"country": "United States",
+"marketCap": 361372188672,
+"quoteType": "EQUITY",
+"longName": "The Home Depot, Inc."
+},
+"HIG": {
+"sector": "Financial Services",
+"industry": "Insurance - Diversified",
+"country": "United States",
+"marketCap": 37325561856,
+"quoteType": "EQUITY",
+"longName": "The Hartford Insurance Group, Inc."
+},
+"HII": {
+"sector": "Industrials",
+"industry": "Aerospace & Defense",
+"country": "United States",
+"marketCap": 11998357504,
+"quoteType": "EQUITY",
+"longName": "Huntington Ingalls Industries, Inc."
+},
+"HLT": {
+"sector": "Consumer Cyclical",
+"industry": "Lodging",
+"country": "United States",
+"marketCap": 82313256960,
+"quoteType": "EQUITY",
+"longName": "Hilton Worldwide Holdings Inc."
+},
+"HON": {
+"sector": "Industrials",
+"industry": "Conglomerates",
+"country": "United States",
+"marketCap": 72510078976,
+"quoteType": "EQUITY",
+"longName": "Honeywell International Inc."
+},
+"HONA": {
+"sector": "Industrials",
+"industry": "Aerospace & Defense",
+"country": "United States",
+"marketCap": 53134536704,
+"quoteType": "EQUITY",
+"longName": "Honeywell Aerospace Inc."
+},
+"HOOD": {
+"sector": "Financial Services",
+"industry": "Capital Markets",
+"country": "United States",
+"marketCap": 61161365504,
+"quoteType": "EQUITY",
+"longName": "Robinhood Markets, Inc."
+},
+"HPE": {
+"sector": "Technology",
+"industry": "Communication Equipment",
+"country": "United States",
+"marketCap": 56272158720,
+"quoteType": "EQUITY",
+"longName": "Hewlett Packard Enterprise Company"
+},
+"HPQ": {
+"sector": "Technology",
+"industry": "Computer Hardware",
+"country": "United States",
+"marketCap": 28992581632,
+"quoteType": "EQUITY",
+"longName": "HP Inc."
+},
+"HRL": {
+"sector": "Consumer Defensive",
+"industry": "Packaged Foods",
+"country": "United States",
+"marketCap": 12503969792,
+"quoteType": "EQUITY",
+"longName": "Hormel Foods Corporation"
+},
+"HSIC": {
+"sector": "Healthcare",
+"industry": "Medical Distribution",
+"country": "United States",
+"marketCap": 9865565184,
+"quoteType": "EQUITY",
+"longName": "Henry Schein, Inc."
+},
+"HST": {
+"sector": "Real Estate",
+"industry": "REIT - Hotel & Motel",
+"country": "United States",
+"marketCap": 17412462592,
+"quoteType": "EQUITY",
+"longName": "Host Hotels & Resorts, Inc."
+},
+"HSY": {
+"sector": "Consumer Defensive",
+"industry": "Confectioners",
+"country": "United States",
+"marketCap": 36733186048,
+"quoteType": "EQUITY",
+"longName": "The Hershey Company"
+},
+"HUBB": {
+"sector": "Industrials",
+"industry": "Electrical Equipment & Parts",
+"country": "United States",
+"marketCap": 22930933760,
+"quoteType": "EQUITY",
+"longName": "Hubbell Incorporated"
+},
+"HUM": {
+"sector": "Healthcare",
+"industry": "Healthcare Plans",
+"country": "United States",
+"marketCap": 48697061376,
+"quoteType": "EQUITY",
+"longName": "Humana Inc."
+},
+"HWM": {
+"sector": "Industrials",
+"industry": "Aerospace & Defense",
+"country": "United States",
+"marketCap": 86455369728,
+"quoteType": "EQUITY",
+"longName": "Howmet Aerospace Inc."
+},
+"IBKR": {
+"sector": "Financial Services",
+"industry": "Capital Markets",
+"country": "United States",
+"marketCap": 133291499520,
+"quoteType": "EQUITY",
+"longName": "Interactive Brokers Group, Inc."
+},
+"IBM": {
+"sector": "Technology",
+"industry": "Information Technology Services",
+"country": "United States",
+"marketCap": 234465574912,
+"quoteType": "EQUITY",
+"longName": "International Business Machines Corporation"
+},
+"ICE": {
+"sector": "Financial Services",
+"industry": "Financial Data & Stock Exchanges",
+"country": "United States",
+"marketCap": 99750641664,
+"quoteType": "EQUITY",
+"longName": "Intercontinental Exchange, Inc."
+},
+"IDXX": {
+"sector": "Healthcare",
+"industry": "Diagnostics & Research",
+"country": "United States",
+"marketCap": 56665444352,
+"quoteType": "EQUITY",
+"longName": "IDEXX Laboratories, Inc."
+},
+"IEX": {
+"sector": "Industrials",
+"industry": "Specialty Industrial Machinery",
+"country": "United States",
+"marketCap": 16704635904,
+"quoteType": "EQUITY",
+"longName": "IDEX Corporation"
+},
+"IFF": {
+"sector": "Basic Materials",
+"industry": "Specialty Chemicals",
+"country": "United States",
+"marketCap": 21338347520,
+"quoteType": "EQUITY",
+"longName": "International Flavors & Fragrances Inc."
+},
+"ILMN": {
+"sector": "Healthcare",
+"industry": "Diagnostics & Research",
+"country": "United States",
+"marketCap": 31107889152,
+"quoteType": "EQUITY",
+"longName": "Illumina, Inc."
+},
+"INCY": {
+"sector": "Healthcare",
+"industry": "Biotechnology",
+"country": "United States",
+"marketCap": 24995979264,
+"quoteType": "EQUITY",
+"longName": "Incyte Corporation"
+},
+"INTC": {
+"sector": "Technology",
+"industry": "Semiconductors",
+"country": "United States",
+"marketCap": 305080991744,
+"quoteType": "EQUITY",
+"longName": "Intel Corporation"
+},
+"INTU": {
+"sector": "Technology",
+"industry": "Software - Application",
+"country": "United States",
+"marketCap": 71647854592,
+"quoteType": "EQUITY",
+"longName": "Intuit Inc."
+},
+"INVH": {
+"sector": "Real Estate",
+"industry": "REIT - Residential",
+"country": "United States",
+"marketCap": 16107078656,
+"quoteType": "EQUITY",
+"longName": "Invitation Homes Inc."
+},
+"IP": {
+"sector": "Consumer Cyclical",
+"industry": "Packaging & Containers",
+"country": "United States",
+"marketCap": 18160070656,
+"quoteType": "EQUITY",
+"longName": "International Paper Company"
+},
+"IQV": {
+"sector": "Healthcare",
+"industry": "Diagnostics & Research",
+"country": "United States",
+"marketCap": 41099472896,
+"quoteType": "EQUITY",
+"longName": "IQVIA Holdings Inc."
+},
+"IR": {
+"sector": "Industrials",
+"industry": "Specialty Industrial Machinery",
+"country": "United States",
+"marketCap": 32683923456,
+"quoteType": "EQUITY",
+"longName": "Ingersoll Rand Inc."
+},
+"IRM": {
+"sector": "Real Estate",
+"industry": "REIT - Specialty",
+"country": "United States",
+"marketCap": 31081934848,
+"quoteType": "EQUITY",
+"longName": "Iron Mountain Incorporated"
+},
+"ISRG": {
+"sector": "Healthcare",
+"industry": "Medical Instruments & Supplies",
+"country": "United States",
+"marketCap": 149119188992,
+"quoteType": "EQUITY",
+"longName": "Intuitive Surgical, Inc."
+},
+"IT": {
+"sector": "Technology",
+"industry": "Information Technology Services",
+"country": "United States",
+"marketCap": 11768457216,
+"quoteType": "EQUITY",
+"longName": "Gartner, Inc."
+},
+"ITW": {
+"sector": "Industrials",
+"industry": "Specialty Industrial Machinery",
+"country": "United States",
+"marketCap": 80752590848,
+"quoteType": "EQUITY",
+"longName": "Illinois Tool Works Inc."
+},
+"J": {
+"sector": "Industrials",
+"industry": "Engineering & Construction",
+"country": "United States",
+"marketCap": 17024361472,
+"quoteType": "EQUITY",
+"longName": "Jacobs Solutions Inc."
+},
+"JBHT": {
+"sector": "Industrials",
+"industry": "Integrated Freight & Logistics",
+"country": "United States",
+"marketCap": 21586659328,
+"quoteType": "EQUITY",
+"longName": "J.B. Hunt Transport Services, Inc."
+},
+"JBL": {
+"sector": "Technology",
+"industry": "Electronic Components",
+"country": "United States",
+"marketCap": 24292708352,
+"quoteType": "EQUITY",
+"longName": "Jabil Inc."
+},
+"JKHY": {
+"sector": "Technology",
+"industry": "Information Technology Services",
+"country": "United States",
+"marketCap": 12673042432,
+"quoteType": "EQUITY",
+"longName": "Jack Henry & Associates, Inc."
+},
+"JNJ": {
+"sector": "Healthcare",
+"industry": "Drug Manufacturers - General",
+"country": "United States",
+"marketCap": 663238082560,
+"quoteType": "EQUITY",
+"longName": "Johnson & Johnson"
+},
+"JPM": {
+"sector": "Financial Services",
+"industry": "Banks - Diversified",
+"country": "United States",
+"marketCap": 857655672832,
+"quoteType": "EQUITY",
+"longName": "JPMorgan Chase & Co."
+},
+"KDP": {
+"sector": "Consumer Defensive",
+"industry": "Beverages - Non-Alcoholic",
+"country": "United States",
+"marketCap": 50608951296,
+"quoteType": "EQUITY",
+"longName": "Keurig Dr Pepper Inc."
+},
+"KEY": {
+"sector": "Financial Services",
+"industry": "Banks - Regional",
+"country": "United States",
+"marketCap": 21647585280,
+"quoteType": "EQUITY",
+"longName": "KeyCorp"
+},
+"KEYS": {
+"sector": "Technology",
+"industry": "Scientific & Technical Instruments",
+"country": "United States",
+"marketCap": 47357923328,
+"quoteType": "EQUITY",
+"longName": "Keysight Technologies, Inc."
+},
+"KHC": {
+"sector": "Consumer Defensive",
+"industry": "Packaged Foods",
+"country": "United States",
+"marketCap": 31359629312,
+"quoteType": "EQUITY",
+"longName": "The Kraft Heinz Company"
+},
+"KIM": {
+"sector": "Real Estate",
+"industry": "REIT - Retail",
+"country": "United States",
+"marketCap": 17296640000,
+"quoteType": "EQUITY",
+"longName": "Kimco Realty Corporation"
+},
+"KKR": {
+"sector": "Financial Services",
+"industry": "Asset Management",
+"country": "United States",
+"marketCap": 87935090688,
+"quoteType": "EQUITY",
+"longName": "KKR & Co. Inc."
+},
+"KLAC": {
+"sector": "Technology",
+"industry": "Semiconductor Equipment & Materials",
+"country": "United States",
+"marketCap": 183535288320,
+"quoteType": "EQUITY",
+"longName": "KLA Corporation"
+},
+"KMB": {
+"sector": "Consumer Defensive",
+"industry": "Household & Personal Products",
+"country": "United States",
+"marketCap": 66958114816,
+"quoteType": "EQUITY",
+"longName": "Kimberly-Clark Corporation"
+},
+"KMI": {
+"sector": "Energy",
+"industry": "Oil & Gas Midstream",
+"country": "United States",
+"marketCap": 71442833408,
+"quoteType": "EQUITY",
+"longName": "Kinder Morgan, Inc."
+},
+"KO": {
+"sector": "Consumer Defensive",
+"industry": "Beverages - Non-Alcoholic",
+"country": "United States",
+"marketCap": 419005300736,
+"quoteType": "EQUITY",
+"longName": "The Coca-Cola Company"
+},
+"KR": {
+"sector": "Consumer Defensive",
+"industry": "Grocery Stores",
+"country": "United States",
+"marketCap": 40963231744,
+"quoteType": "EQUITY",
+"longName": "The Kroger Co."
+},
+"L": {
+"sector": "Financial Services",
+"industry": "Insurance - Property & Casualty",
+"country": "United States",
+"marketCap": 22515757056,
+"quoteType": "EQUITY",
+"longName": "Loews Corporation"
+},
+"LDOS": {
+"sector": "Technology",
+"industry": "Information Technology Services",
+"country": "United States",
+"marketCap": 16076461056,
+"quoteType": "EQUITY",
+"longName": "Leidos Holdings, Inc."
+},
+"LEN": {
+"sector": "Consumer Cyclical",
+"industry": "Residential Construction",
+"country": "United States",
+"marketCap": 20480831488,
+"quoteType": "EQUITY",
+"longName": "Lennar Corporation"
+},
+"LH": {
+"sector": "Healthcare",
+"industry": "Diagnostics & Research",
+"country": "United States",
+"marketCap": 30078105600,
+"quoteType": "EQUITY",
+"longName": "Labcorp Holdings Inc."
+},
+"LHX": {
+"sector": "Industrials",
+"industry": "Aerospace & Defense",
+"country": "United States",
+"marketCap": 49546153984,
+"quoteType": "EQUITY",
+"longName": "L3Harris Technologies, Inc."
+},
+"LII": {
+"sector": "Industrials",
+"industry": "Building Products & Equipment",
+"country": "United States",
+"marketCap": 11974320128,
+"quoteType": "EQUITY",
+"longName": "Lennox International Inc."
+},
+"LITE": {
+"sector": "Technology",
+"industry": "Communication Equipment",
+"country": "United States",
+"marketCap": 46669176832,
+"quoteType": "EQUITY",
+"longName": "Lumentum Holdings Inc."
+},
+"LLY": {
+"sector": "Healthcare",
+"industry": "Drug Manufacturers - General",
+"country": "United States",
+"marketCap": 1240255561728,
+"quoteType": "EQUITY",
+"longName": "Eli Lilly and Company"
+},
+"LMT": {
+"sector": "Industrials",
+"industry": "Aerospace & Defense",
+"country": "United States",
+"marketCap": 139961090048,
+"quoteType": "EQUITY",
+"longName": "Lockheed Martin Corporation"
+},
+"LNT": {
+"sector": "Utilities",
+"industry": "Utilities - Regulated Electric",
+"country": "United States",
+"marketCap": 18990460928,
+"quoteType": "EQUITY",
+"longName": "Alliant Energy Corporation"
+},
+"LOW": {
+"sector": "Consumer Cyclical",
+"industry": "Home Improvement Retail",
+"country": "United States",
+"marketCap": 132665401344,
+"quoteType": "EQUITY",
+"longName": "Lowe's Companies, Inc."
+},
+"LRCX": {
+"sector": "Technology",
+"industry": "Semiconductor Equipment & Materials",
+"country": "United States",
+"marketCap": 240702750720,
+"quoteType": "EQUITY",
+"longName": "Lam Research Corporation"
+},
+"LULU": {
+"sector": "Consumer Cyclical",
+"industry": "Apparel Retail",
+"country": "Canada",
+"marketCap": 12510364672,
+"quoteType": "EQUITY",
+"longName": "lululemon athletica inc."
+},
+"LUV": {
+"sector": "Industrials",
+"industry": "Airlines",
+"country": "United States",
+"marketCap": 23114127360,
+"quoteType": "EQUITY",
+"longName": "Southwest Airlines Co."
+},
+"LVS": {
+"sector": "Consumer Cyclical",
+"industry": "Resorts & Casinos",
+"country": "United States",
+"marketCap": 25800644608,
+"quoteType": "EQUITY",
+"longName": "Las Vegas Sands Corp."
+},
+"LYV": {
+"sector": "Communication Services",
+"industry": "Entertainment",
+"country": "United States",
+"marketCap": 42988691456,
+"quoteType": "EQUITY",
+"longName": "Live Nation Entertainment, Inc."
+},
+"MA": {
+"sector": "Financial Services",
+"industry": "Credit Services",
+"country": "United States",
+"marketCap": 581039620096,
+"quoteType": "EQUITY",
+"longName": "Mastercard Incorporated"
+},
+"MAA": {
+"sector": "Real Estate",
+"industry": "REIT - Residential",
+"country": "United States",
+"marketCap": 13972287488,
+"quoteType": "EQUITY",
+"longName": "Mid-America Apartment Communities, Inc."
+},
+"MAR": {
+"sector": "Consumer Cyclical",
+"industry": "Lodging",
+"country": "United States",
+"marketCap": 108411928576,
+"quoteType": "EQUITY",
+"longName": "Marriott International, Inc."
+},
+"MAS": {
+"sector": "Industrials",
+"industry": "Building Products & Equipment",
+"country": "United States",
+"marketCap": 16815249408,
+"quoteType": "EQUITY",
+"longName": "Masco Corporation"
+},
+"MCD": {
+"sector": "Consumer Cyclical",
+"industry": "Restaurants",
+"country": "United States",
+"marketCap": 199468892160,
+"quoteType": "EQUITY",
+"longName": "McDonald's Corporation"
+},
+"MCHP": {
+"sector": "Technology",
+"industry": "Semiconductors",
+"country": "United States",
+"marketCap": 32854779904,
+"quoteType": "EQUITY",
+"longName": "Microchip Technology Incorporated"
+},
+"MCK": {
+"sector": "Healthcare",
+"industry": "Medical Distribution",
+"country": "United States",
+"marketCap": 124192120832,
+"quoteType": "EQUITY",
+"longName": "McKesson Corporation"
+},
+"MCO": {
+"sector": "Financial Services",
+"industry": "Financial Data & Stock Exchanges",
+"country": "United States",
+"marketCap": 84132610048,
+"quoteType": "EQUITY",
+"longName": "Moody's Corporation"
+},
+"MDLZ": {
+"sector": "Consumer Defensive",
+"industry": "Confectioners",
+"country": "United States",
+"marketCap": 85785862144,
+"quoteType": "EQUITY",
+"longName": "Mondelez International, Inc."
+},
+"MET": {
+"sector": "Financial Services",
+"industry": "Insurance - Life",
+"country": "United States",
+"marketCap": 63516643328,
+"quoteType": "EQUITY",
+"longName": "MetLife, Inc."
+},
+"META": {
+"sector": "Communication Services",
+"industry": "Internet Content & Information",
+"country": "United States",
+"marketCap": 1607773454336,
+"quoteType": "EQUITY",
+"longName": "Meta Platforms, Inc."
+},
+"MGM": {
+"sector": "Consumer Cyclical",
+"industry": "Resorts & Casinos",
+"country": "United States",
+"marketCap": 8928742400,
+"quoteType": "EQUITY",
+"longName": "MGM Resorts International"
+},
+"MKC": {
+"sector": "Consumer Defensive",
+"industry": "Packaged Foods",
+"country": "United States",
+"marketCap": 13361741824,
+"quoteType": "EQUITY",
+"longName": "McCormick & Company, Incorporated"
+},
+"MLM": {
+"sector": "Basic Materials",
+"industry": "Building Materials",
+"country": "United States",
+"marketCap": 38586757120,
+"quoteType": "EQUITY",
+"longName": "Martin Marietta Materials, Inc."
+},
+"MMM": {
+"sector": "Industrials",
+"industry": "Conglomerates",
+"country": "United States",
+"marketCap": 98814189568,
+"quoteType": "EQUITY",
+"longName": "3M Company"
+},
+"MNST": {
+"sector": "Consumer Defensive",
+"industry": "Beverages - Non-Alcoholic",
+"country": "United States",
+"marketCap": 83370434560,
+"quoteType": "EQUITY",
+"longName": "Monster Beverage Corporation"
+},
+"MO": {
+"sector": "Consumer Defensive",
+"industry": "Tobacco",
+"country": "United States",
+"marketCap": 127901663232,
+"quoteType": "EQUITY",
+"longName": "Altria Group, Inc."
+},
+"MOS": {
+"sector": "Basic Materials",
+"industry": "Agricultural Inputs",
+"country": "United States",
+"marketCap": 6688693248,
+"quoteType": "EQUITY",
+"longName": "The Mosaic Company"
+},
+"MPC": {
+"sector": "Energy",
+"industry": "Oil & Gas Refining & Marketing",
+"country": "United States",
+"marketCap": 97967161344,
+"quoteType": "EQUITY",
+"longName": "Marathon Petroleum Corporation"
+},
+"MPWR": {
+"sector": "Technology",
+"industry": "Semiconductors",
+"country": "United States",
+"marketCap": 61692497920,
+"quoteType": "EQUITY",
+"longName": "Monolithic Power Systems, Inc."
+},
+"MRK": {
+"sector": "Healthcare",
+"industry": "Drug Manufacturers - General",
+"country": "United States",
+"marketCap": 348388524032,
+"quoteType": "EQUITY",
+"longName": "Merck & Co., Inc."
+},
+"MRNA": {
+"sector": "Healthcare",
+"industry": "Biotechnology",
+"country": "United States",
+"marketCap": 92512534528,
+"quoteType": "EQUITY",
+"longName": "Moderna, Inc."
+},
+"MRSH": {
+"sector": "Financial Services",
+"industry": "Insurance Brokers",
+"country": "United States",
+"marketCap": 103681138688,
+"quoteType": "EQUITY",
+"longName": "Marsh & McLennan Companies, Inc."
+},
+"MRVL": {
+"sector": "Technology",
+"industry": "Semiconductors",
+"country": "United States",
+"marketCap": 126453088256,
+"quoteType": "EQUITY",
+"longName": "Marvell Technology, Inc."
+},
+"MS": {
+"sector": "Financial Services",
+"industry": "Capital Markets",
+"country": "United States",
+"marketCap": 267092934656,
+"quoteType": "EQUITY",
+"longName": "Morgan Stanley"
+},
+"MSCI": {
+"sector": "Financial Services",
+"industry": "Financial Data & Stock Exchanges",
+"country": "United States",
+"marketCap": 45574811648,
+"quoteType": "EQUITY",
+"longName": "MSCI Inc."
+},
+"MSFT": {
+"sector": "Technology",
+"industry": "Software - Infrastructure",
+"country": "United States",
+"marketCap": 3660000002048,
+"quoteType": "EQUITY",
+"longName": "Microsoft Corporation"
+},
+"MSI": {
+"sector": "Technology",
+"industry": "Communication Equipment",
+"country": "United States",
+"marketCap": 90078887936,
+"quoteType": "EQUITY",
+"longName": "Motorola Solutions, Inc."
+},
+"MTB": {
+"sector": "Financial Services",
+"industry": "Banks - Regional",
+"country": "United States",
+"marketCap": 31106625536,
+"quoteType": "EQUITY",
+"longName": "M&T Bank Corporation"
+},
+"MTD": {
+"sector": "Healthcare",
+"industry": "Diagnostics & Research",
+"country": "Switzerland",
+"marketCap": 33425625088,
+"quoteType": "EQUITY",
+"longName": "Mettler-Toledo International Inc."
+},
+"MU": {
+"sector": "Technology",
+"industry": "Semiconductors",
+"country": "United States",
+"marketCap": 734245748736,
+"quoteType": "EQUITY",
+"longName": "Micron Technology, Inc."
+},
+"NDAQ": {
+"sector": "Financial Services",
+"industry": "Financial Data & Stock Exchanges",
+"country": "United States",
+"marketCap": 60568633344,
+"quoteType": "EQUITY",
+"longName": "Nasdaq, Inc."
+},
+"NDSN": {
+"sector": "Industrials",
+"industry": "Specialty Industrial Machinery",
+"country": "United States",
+"marketCap": 18056065024,
+"quoteType": "EQUITY",
+"longName": "Nordson Corporation"
+},
+"NEE": {
+"sector": "Utilities",
+"industry": "Utilities - Regulated Electric",
+"country": "United States",
+"marketCap": 178166153216,
+"quoteType": "EQUITY",
+"longName": "NextEra Energy, Inc."
+},
+"NEM": {
+"sector": "Basic Materials",
+"industry": "Gold",
+"country": "United States",
+"marketCap": 111058583552,
+"quoteType": "EQUITY",
+"longName": "Newmont Corporation"
+},
+"NFLX": {
+"sector": "Communication Services",
+"industry": "Entertainment",
+"country": "United States",
+"marketCap": 250198441984,
+"quoteType": "EQUITY",
+"longName": "Netflix, Inc."
+},
+"NI": {
+"sector": "Utilities",
+"industry": "Utilities - Regulated Gas",
+"country": "United States",
+"marketCap": 21681022976,
+"quoteType": "EQUITY",
+"longName": "NiSource Inc."
+},
+"NKE": {
+"sector": "Consumer Cyclical",
+"industry": "Footwear & Accessories",
+"country": "United States",
+"marketCap": 55431725056,
+"quoteType": "EQUITY",
+"longName": "NIKE, Inc."
+},
+"NOC": {
+"sector": "Industrials",
+"industry": "Aerospace & Defense",
+"country": "United States",
+"marketCap": 79764946944,
+"quoteType": "EQUITY",
+"longName": "Northrop Grumman Corporation"
+},
+"NOW": {
+"sector": "Technology",
+"industry": "Software - Application",
+"country": "United States",
+"marketCap": 96318701568,
+"quoteType": "EQUITY",
+"longName": "ServiceNow, Inc."
+},
+"NRG": {
+"sector": "Utilities",
+"industry": "Utilities - Independent Power Producers",
+"country": "United States",
+"marketCap": 19706296320,
+"quoteType": "EQUITY",
+"longName": "NRG Energy, Inc."
+},
+"NSC": {
+"sector": "Industrials",
+"industry": "Railroads",
+"country": "United States",
+"marketCap": 73539502080,
+"quoteType": "EQUITY",
+"longName": "Norfolk Southern Corporation"
+},
+"NTAP": {
+"sector": "Technology",
+"industry": "Software - Infrastructure",
+"country": "United States",
+"marketCap": 33915670528,
+"quoteType": "EQUITY",
+"longName": "NetApp, Inc."
+},
+"NTRS": {
+"sector": "Financial Services",
+"industry": "Asset Management",
+"country": "United States",
+"marketCap": 30672302080,
+"quoteType": "EQUITY",
+"longName": "Northern Trust Corporation"
+},
+"NUE": {
+"sector": "Basic Materials",
+"industry": "Steel",
+"country": "United States",
+"marketCap": 57754419200,
+"quoteType": "EQUITY",
+"longName": "Nucor Corporation"
+},
+"NVDA": {
+"sector": "Technology",
+"industry": "Semiconductors",
+"country": "United States",
+"marketCap": 3633882071040,
+"quoteType": "EQUITY",
+"longName": "NVIDIA Corporation"
+},
+"NVR": {
+"sector": "Consumer Cyclical",
+"industry": "Residential Construction",
+"country": "United States",
+"marketCap": 15965769728,
+"quoteType": "EQUITY",
+"longName": "NVR, Inc."
+},
+"NWS": {
+"sector": "Communication Services",
+"industry": "Entertainment",
+"country": "United States",
+"marketCap": 15685954560,
+"quoteType": "EQUITY",
+"longName": "News Corporation"
+},
+"NWSA": {
+"sector": "Communication Services",
+"industry": "Entertainment",
+"country": "United States",
+"marketCap": 14103952384,
+"quoteType": "EQUITY",
+"longName": "News Corporation"
+},
+"O": {
+"sector": "Real Estate",
+"industry": "REIT - Retail",
+"country": "United States",
+"marketCap": 57707106304,
+"quoteType": "EQUITY",
+"longName": "Realty Income Corporation"
+},
+"ODFL": {
+"sector": "Industrials",
+"industry": "Trucking",
+"country": "United States",
+"marketCap": 36265078784,
+"quoteType": "EQUITY",
+"longName": "Old Dominion Freight Line, Inc."
+},
+"OKE": {
+"sector": "Energy",
+"industry": "Oil & Gas Midstream",
+"country": "United States",
+"marketCap": 55315718144,
+"quoteType": "EQUITY",
+"longName": "ONEOK, Inc."
+},
+"OMC": {
+"sector": "Communication Services",
+"industry": "Advertising Agencies",
+"country": "United States",
+"marketCap": 25164722176,
+"quoteType": "EQUITY",
+"longName": "Omnicom Group Inc."
+},
+"ON": {
+"sector": "Technology",
+"industry": "Semiconductors",
+"country": "United States",
+"marketCap": 25786202112,
+"quoteType": "EQUITY",
+"longName": "ON Semiconductor Corporation"
+},
+"ORCL": {
+"sector": "Technology",
+"industry": "Software - Infrastructure",
+"country": "United States",
+"marketCap": 334000062464,
+"quoteType": "EQUITY",
+"longName": "Oracle Corporation"
+},
+"ORLY": {
+"sector": "Consumer Cyclical",
+"industry": "Auto Parts",
+"country": "United States",
+"marketCap": 77221249024,
+"quoteType": "EQUITY",
+"longName": "O'Reilly Automotive, Inc."
+},
+"OTIS": {
+"sector": "Industrials",
+"industry": "Specialty Industrial Machinery",
+"country": "United States",
+"marketCap": 30266486784,
+"quoteType": "EQUITY",
+"longName": "Otis Worldwide Corporation"
+},
+"OXY": {
+"sector": "Energy",
+"industry": "Oil & Gas E&P",
+"country": "United States",
+"marketCap": 54164295680,
+"quoteType": "EQUITY",
+"longName": "Occidental Petroleum Corporation"
+},
+"P": {
+"sector": "Technology",
+"industry": "Computer Hardware",
+"country": "United States",
+"marketCap": 33809238016,
+"quoteType": "EQUITY",
+"longName": "Everpure, Inc."
+},
+"PANW": {
+"sector": "Technology",
+"industry": "Software - Infrastructure",
+"country": "United States",
+"marketCap": 301109968896,
+"quoteType": "EQUITY",
+"longName": "Palo Alto Networks, Inc."
+},
+"PAYX": {
+"sector": "Technology",
+"industry": "Software - Application",
+"country": "United States",
+"marketCap": 42051973120,
+"quoteType": "EQUITY",
+"longName": "Paychex, Inc."
+},
+"PCAR": {
+"sector": "Industrials",
+"industry": "Farm & Heavy Construction Machinery",
+"country": "United States",
+"marketCap": 57899794432,
+"quoteType": "EQUITY",
+"longName": "PACCAR Inc"
+},
+"PCG": {
+"sector": "Utilities",
+"industry": "Utilities - Regulated Electric",
+"country": "United States",
+"marketCap": 31781060608,
+"quoteType": "EQUITY",
+"longName": "PG&E Corporation"
+},
+"PEG": {
+"sector": "Utilities",
+"industry": "Utilities - Regulated Electric",
+"country": "United States",
+"marketCap": 37528240128,
+"quoteType": "EQUITY",
+"longName": "Public Service Enterprise Group Incorporated"
+},
+"PEP": {
+"sector": "Consumer Defensive",
+"industry": "Beverages - Non-Alcoholic",
+"country": "United States",
+"marketCap": 197052366848,
+"quoteType": "EQUITY",
+"longName": "PepsiCo, Inc."
+},
+"PFE": {
+"sector": "Healthcare",
+"industry": "Drug Manufacturers - General",
+"country": "United States",
+"marketCap": 162559836160,
+"quoteType": "EQUITY",
+"longName": "Pfizer Inc."
+},
+"PFG": {
+"sector": "Financial Services",
+"industry": "Asset Management",
+"country": "United States",
+"marketCap": 23546179584,
+"quoteType": "EQUITY",
+"longName": "Principal Financial Group, Inc."
+},
+"PG": {
+"sector": "Consumer Defensive",
+"industry": "Household & Personal Products",
+"country": "United States",
+"marketCap": 400651976704,
+"quoteType": "EQUITY",
+"longName": "The Procter & Gamble Company"
+},
+"PGR": {
+"sector": "Financial Services",
+"industry": "Insurance - Property & Casualty",
+"country": "United States",
+"marketCap": 138151165952,
+"quoteType": "EQUITY",
+"longName": "The Progressive Corporation"
+},
+"PH": {
+"sector": "Industrials",
+"industry": "Specialty Industrial Machinery",
+"country": "United States",
+"marketCap": 115045670912,
+"quoteType": "EQUITY",
+"longName": "Parker-Hannifin Corporation"
+},
+"PHM": {
+"sector": "Consumer Cyclical",
+"industry": "Residential Construction",
+"country": "United States",
+"marketCap": 24757827584,
+"quoteType": "EQUITY",
+"longName": "PulteGroup, Inc."
+},
+"PKG": {
+"sector": "Consumer Cyclical",
+"industry": "Packaging & Containers",
+"country": "United States",
+"marketCap": 22383251456,
+"quoteType": "EQUITY",
+"longName": "Packaging Corporation of America"
+},
+"PLD": {
+"sector": "Real Estate",
+"industry": "REIT - Industrial",
+"country": "United States",
+"marketCap": 123429797888,
+"quoteType": "EQUITY",
+"longName": "Prologis, Inc."
+},
+"PLTR": {
+"sector": "Technology",
+"industry": "Software - Infrastructure",
+"country": "United States",
+"marketCap": 414843207680,
+"quoteType": "EQUITY",
+"longName": "Palantir Technologies Inc."
+},
+"PM": {
+"sector": "Consumer Defensive",
+"industry": "Tobacco",
+"country": "United States",
+"marketCap": 292715528192,
+"quoteType": "EQUITY",
+"longName": "Philip Morris International Inc."
+},
+"PNC": {
+"sector": "Financial Services",
+"industry": "Banks - Regional",
+"country": "United States",
+"marketCap": 88362459136,
+"quoteType": "EQUITY",
+"longName": "The PNC Financial Services Group, Inc."
+},
+"PNW": {
+"sector": "Utilities",
+"industry": "Utilities - Regulated Electric",
+"country": "United States",
+"marketCap": 12449787904,
+"quoteType": "EQUITY",
+"longName": "Pinnacle West Capital Corporation"
+},
+"PODD": {
+"sector": "Healthcare",
+"industry": "Medical Devices",
+"country": "United States",
+"marketCap": 9635637248,
+"quoteType": "EQUITY",
+"longName": "Insulet Corporation"
+},
+"PPG": {
+"sector": "Basic Materials",
+"industry": "Specialty Chemicals",
+"country": "United States",
+"marketCap": 27585990656,
+"quoteType": "EQUITY",
+"longName": "PPG Industries, Inc."
+},
+"PPL": {
+"sector": "Utilities",
+"industry": "Utilities - Regulated Electric",
+"country": "United States",
+"marketCap": 26624690176,
+"quoteType": "EQUITY",
+"longName": "PPL Corporation"
+},
+"PRU": {
+"sector": "Financial Services",
+"industry": "Insurance - Life",
+"country": "United States",
+"marketCap": 41870008320,
+"quoteType": "EQUITY",
+"longName": "Prudential Financial, Inc."
+},
+"PSA": {
+"sector": "Real Estate",
+"industry": "REIT - Industrial",
+"country": "United States",
+"marketCap": 63190458368,
+"quoteType": "EQUITY",
+"longName": "Public Storage"
+},
+"PSX": {
+"sector": "Energy",
+"industry": "Oil & Gas Refining & Marketing",
+"country": "United States",
+"marketCap": 94444314624,
+"quoteType": "EQUITY",
+"longName": "Phillips 66"
+},
+"PTC": {
+"sector": "Technology",
+"industry": "Software - Application",
+"country": "United States",
+"marketCap": 21461706752,
+"quoteType": "EQUITY",
+"longName": "PTC Inc."
+},
+"PWR": {
+"sector": "Industrials",
+"industry": "Engineering & Construction",
+"country": "United States",
+"marketCap": 87483154432,
+"quoteType": "EQUITY",
+"longName": "Quanta Services, Inc."
+},
+"PYPL": {
+"sector": "Financial Services",
+"industry": "Credit Services",
+"country": "United States",
+"marketCap": 49125130240,
+"quoteType": "EQUITY",
+"longName": "PayPal Holdings, Inc."
+},
+"Q": {
+"sector": "Technology",
+"industry": "Semiconductor Equipment & Materials",
+"country": "United States",
+"marketCap": 23203813376,
+"quoteType": "EQUITY",
+"longName": "Qnity Electronics, Inc."
+},
+"QCOM": {
+"sector": "Technology",
+"industry": "Semiconductors",
+"country": "United States",
+"marketCap": 191818907648,
+"quoteType": "EQUITY",
+"longName": "QUALCOMM Incorporated"
+},
+"RDDT": {
+"sector": "Communication Services",
+"industry": "Internet Content & Information",
+"country": "United States",
+"marketCap": 18117984256,
+"quoteType": "EQUITY",
+"longName": "Reddit, Inc."
+},
+"REG": {
+"sector": "Real Estate",
+"industry": "REIT - Retail",
+"country": "United States",
+"marketCap": 14168076288,
+"quoteType": "EQUITY",
+"longName": "Regency Centers Corporation"
+},
+"REGN": {
+"sector": "Healthcare",
+"industry": "Biotechnology",
+"country": "United States",
+"marketCap": 102634758144,
+"quoteType": "EQUITY",
+"longName": "Regeneron Pharmaceuticals, Inc."
+},
+"RF": {
+"sector": "Financial Services",
+"industry": "Banks - Regional",
+"country": "United States",
+"marketCap": 23852611584,
+"quoteType": "EQUITY",
+"longName": "Regions Financial Corporation"
+},
+"RJF": {
+"sector": "Financial Services",
+"industry": "Asset Management",
+"country": "United States",
+"marketCap": 31564816384,
+"quoteType": "EQUITY",
+"longName": "Raymond James Financial, Inc."
+},
+"RL": {
+"sector": "Consumer Cyclical",
+"industry": "Apparel Manufacturing",
+"country": "United States",
+"marketCap": 23633590272,
+"quoteType": "EQUITY",
+"longName": "Ralph Lauren Corporation"
+},
+"RMD": {
+"sector": "Healthcare",
+"industry": "Medical Instruments & Supplies",
+"country": "United States",
+"marketCap": 34168416256,
+"quoteType": "EQUITY",
+"longName": "ResMed Inc."
+},
+"ROK": {
+"sector": "Industrials",
+"industry": "Specialty Industrial Machinery",
+"country": "United States",
+"marketCap": 43272355840,
+"quoteType": "EQUITY",
+"longName": "Rockwell Automation, Inc."
+},
+"ROL": {
+"sector": "Consumer Cyclical",
+"industry": "Personal Services",
+"country": "United States",
+"marketCap": 18342596608,
+"quoteType": "EQUITY",
+"longName": "Rollins, Inc."
+},
+"ROP": {
+"sector": "Technology",
+"industry": "Software - Application",
+"country": "United States",
+"marketCap": 47978201088,
+"quoteType": "EQUITY",
+"longName": "Roper Technologies, Inc."
+},
+"ROST": {
+"sector": "Consumer Cyclical",
+"industry": "Apparel Retail",
+"country": "United States",
+"marketCap": 71922327552,
+"quoteType": "EQUITY",
+"longName": "Ross Stores, Inc."
+},
+"RSG": {
+"sector": "Industrials",
+"industry": "Waste Management",
+"country": "United States",
+"marketCap": 77153034240,
+"quoteType": "EQUITY",
+"longName": "Republic Services, Inc."
+},
+"RTX": {
+"sector": "Industrials",
+"industry": "Aerospace & Defense",
+"country": "United States",
+"marketCap": 267836948480,
+"quoteType": "EQUITY",
+"longName": "RTX Corporation"
+},
+"RVTY": {
+"sector": "Healthcare",
+"industry": "Diagnostics & Research",
+"country": "United States",
+"marketCap": 16887596032,
+"quoteType": "EQUITY",
+"longName": "Revvity, Inc."
+},
+"SBAC": {
+"sector": "Real Estate",
+"industry": "REIT - Specialty",
+"country": "United States",
+"marketCap": 18549544960,
+"quoteType": "EQUITY",
+"longName": "SBA Communications Corporation"
+},
+"SBUX": {
+"sector": "Consumer Cyclical",
+"industry": "Restaurants",
+"country": "United States",
+"marketCap": 124042878976,
+"quoteType": "EQUITY",
+"longName": "Starbucks Corporation"
+},
+"SCHW": {
+"sector": "Financial Services",
+"industry": "Capital Markets",
+"country": "United States",
+"marketCap": 162348285952,
+"quoteType": "EQUITY",
+"longName": "The Charles Schwab Corporation"
+},
+"SHW": {
+"sector": "Basic Materials",
+"industry": "Specialty Chemicals",
+"country": "United States",
+"marketCap": 87754448896,
+"quoteType": "EQUITY",
+"longName": "The Sherwin-Williams Company"
+},
+"SJM": {
+"sector": "Consumer Defensive",
+"industry": "Packaged Foods",
+"country": "United States",
+"marketCap": 13567848448,
+"quoteType": "EQUITY",
+"longName": "The J. M. Smucker Company"
+},
+"SKYD": {
+"sector": "Communication Services",
+"industry": "Entertainment",
+"country": "United States",
+"marketCap": 33392752640,
+"quoteType": "EQUITY",
+"longName": "Skydance Corporation"
+},
+"SLB": {
+"sector": "Energy",
+"industry": "Oil & Gas Equipment & Services",
+"country": "United States",
+"marketCap": 73240584192,
+"quoteType": "EQUITY",
+"longName": "SLB N.V."
+},
+"SMCI": {
+"sector": "Technology",
+"industry": "Computer Hardware",
+"country": "United States",
+"marketCap": 15663243264,
+"quoteType": "EQUITY",
+"longName": "Super Micro Computer, Inc."
+},
+"SNA": {
+"sector": "Industrials",
+"industry": "Tools & Accessories",
+"country": "United States",
+"marketCap": 18722955264,
+"quoteType": "EQUITY",
+"longName": "Snap-on Incorporated"
+},
+"SNDK": {
+"sector": "Technology",
+"industry": "Computer Hardware",
+"country": "United States",
+"marketCap": 97166557184,
+"quoteType": "EQUITY",
+"longName": "Sandisk Corporation"
+},
+"SNPS": {
+"sector": "Technology",
+"industry": "Software - Infrastructure",
+"country": "United States",
+"marketCap": 80500801536,
+"quoteType": "EQUITY",
+"longName": "Synopsys, Inc."
+},
+"SO": {
+"sector": "Utilities",
+"industry": "Utilities - Regulated Electric",
+"country": "United States",
+"marketCap": 110651367424,
+"quoteType": "EQUITY",
+"longName": "The Southern Company"
+},
+"SOLV": {
+"sector": "Healthcare",
+"industry": "Medical Instruments & Supplies",
+"country": "United States",
+"marketCap": 14837237760,
+"quoteType": "EQUITY",
+"longName": "Solventum Corporation"
+},
+"SPG": {
+"sector": "Real Estate",
+"industry": "REIT - Retail",
+"country": "United States",
+"marketCap": 89057738752,
+"quoteType": "EQUITY",
+"longName": "Simon Property Group, Inc."
+},
+"SPGI": {
+"sector": "Financial Services",
+"industry": "Financial Data & Stock Exchanges",
+"country": "United States",
+"marketCap": 133713469440,
+"quoteType": "EQUITY",
+"longName": "S&P Global Inc."
+},
+"SRE": {
+"sector": "Utilities",
+"industry": "Utilities - Diversified",
+"country": "United States",
+"marketCap": 51708157952,
+"quoteType": "EQUITY",
+"longName": "Sempra"
+},
+"STLD": {
+"sector": "Basic Materials",
+"industry": "Steel",
+"country": "United States",
+"marketCap": 31573704704,
+"quoteType": "EQUITY",
+"longName": "Steel Dynamics, Inc."
+},
+"STT": {
+"sector": "Financial Services",
+"industry": "Asset Management",
+"country": "United States",
+"marketCap": 44808536064,
+"quoteType": "EQUITY",
+"longName": "State Street Corporation"
+},
+"STZ": {
+"sector": "Consumer Defensive",
+"industry": "Beverages - Brewers",
+"country": "United States",
+"marketCap": 23857229824,
+"quoteType": "EQUITY",
+"longName": "Constellation Brands, Inc."
+},
+"SWK": {
+"sector": "Industrials",
+"industry": "Tools & Accessories",
+"country": "United States",
+"marketCap": 16493384704,
+"quoteType": "EQUITY",
+"longName": "Stanley Black & Decker, Inc."
+},
+"SWKS": {
+"sector": "Technology",
+"industry": "Semiconductors",
+"country": "United States",
+"marketCap": 20352501760,
+"quoteType": "EQUITY",
+"longName": "Skyworks Solutions, Inc."
+},
+"SYF": {
+"sector": "Financial Services",
+"industry": "Credit Services",
+"country": "United States",
+"marketCap": 21726715904,
+"quoteType": "EQUITY",
+"longName": "Synchrony Financial"
+},
+"SYK": {
+"sector": "Healthcare",
+"industry": "Medical Devices",
+"country": "United States",
+"marketCap": 127253577728,
+"quoteType": "EQUITY",
+"longName": "Stryker Corporation"
+},
+"SYY": {
+"sector": "Consumer Defensive",
+"industry": "Food Distribution",
+"country": "United States",
+"marketCap": 41011077120,
+"quoteType": "EQUITY",
+"longName": "Sysco Corporation"
+},
+"T": {
+"sector": "Communication Services",
+"industry": "Telecom Services",
+"country": "United States",
+"marketCap": 156353544192,
+"quoteType": "EQUITY",
+"longName": "AT&T Inc."
+},
+"TDG": {
+"sector": "Industrials",
+"industry": "Aerospace & Defense",
+"country": "United States",
+"marketCap": 64160522240,
+"quoteType": "EQUITY",
+"longName": "TransDigm Group Incorporated"
+},
+"TDY": {
+"sector": "Technology",
+"industry": "Scientific & Technical Instruments",
+"country": "United States",
+"marketCap": 29716967424,
+"quoteType": "EQUITY",
+"longName": "Teledyne Technologies Incorporated"
+},
+"TECH": {
+"sector": "Healthcare",
+"industry": "Biotechnology",
+"country": "United States",
+"marketCap": 11439346688,
+"quoteType": "EQUITY",
+"longName": "Bio-Techne Corporation"
+},
+"TER": {
+"sector": "Technology",
+"industry": "Semiconductor Equipment & Materials",
+"country": "United States",
+"marketCap": 34809577472,
+"quoteType": "EQUITY",
+"longName": "Teradyne, Inc."
+},
+"TFC": {
+"sector": "Financial Services",
+"industry": "Banks - Regional",
+"country": "United States",
+"marketCap": 58126688256,
+"quoteType": "EQUITY",
+"longName": "Truist Financial Corporation"
+},
+"TGT": {
+"sector": "Consumer Defensive",
+"industry": "Discount Stores",
+"country": "United States",
+"marketCap": 77858070528,
+"quoteType": "EQUITY",
+"longName": "Target Corporation"
+},
+"TJX": {
+"sector": "Consumer Cyclical",
+"industry": "Apparel Retail",
+"country": "United States",
+"marketCap": 158143266816,
+"quoteType": "EQUITY",
+"longName": "The TJX Companies, Inc."
+},
+"TKO": {
+"sector": "Communication Services",
+"industry": "Entertainment",
+"country": "United States",
+"marketCap": 36531597312,
+"quoteType": "EQUITY",
+"longName": "TKO Group Holdings, Inc."
+},
+"TMO": {
+"sector": "Healthcare",
+"industry": "Diagnostics & Research",
+"country": "United States",
+"marketCap": 253077159936,
+"quoteType": "EQUITY",
+"longName": "Thermo Fisher Scientific Inc."
+},
+"TMUS": {
+"sector": "Communication Services",
+"industry": "Telecom Services",
+"country": "United States",
+"marketCap": 180277608448,
+"quoteType": "EQUITY",
+"longName": "T-Mobile US, Inc."
+},
+"TPL": {
+"sector": "Energy",
+"industry": "Oil & Gas E&P",
+"country": "United States",
+"marketCap": 18175518720,
+"quoteType": "EQUITY",
+"longName": "Texas Pacific Land Corporation"
+},
+"TPR": {
+"sector": "Consumer Cyclical",
+"industry": "Luxury Goods",
+"country": "United States",
+"marketCap": 25158043648,
+"quoteType": "EQUITY",
+"longName": "Tapestry, Inc."
+},
+"TRGP": {
+"sector": "Energy",
+"industry": "Oil & Gas Midstream",
+"country": "United States",
+"marketCap": 60193128448,
+"quoteType": "EQUITY",
+"longName": "Targa Resources Corp."
+},
+"TRMB": {
+"sector": "Technology",
+"industry": "Scientific & Technical Instruments",
+"country": "United States",
+"marketCap": 12787174400,
+"quoteType": "EQUITY",
+"longName": "Trimble Inc."
+},
+"TROW": {
+"sector": "Financial Services",
+"industry": "Asset Management",
+"country": "United States",
+"marketCap": 22734145536,
+"quoteType": "EQUITY",
+"longName": "T. Rowe Price Group, Inc."
+},
+"TRV": {
+"sector": "Financial Services",
+"industry": "Insurance - Property & Casualty",
+"country": "United States",
+"marketCap": 83472605184,
+"quoteType": "EQUITY",
+"longName": "The Travelers Companies, Inc."
+},
+"TSCO": {
+"sector": "Consumer Cyclical",
+"industry": "Specialty Retail",
+"country": "United States",
+"marketCap": 20748132352,
+"quoteType": "EQUITY",
+"longName": "Tractor Supply Company"
+},
+"TSLA": {
+"sector": "Consumer Cyclical",
+"industry": "Auto Manufacturers",
+"country": "United States",
+"marketCap": 1581103185920,
+"quoteType": "EQUITY",
+"longName": "Tesla, Inc."
+},
+"TSN": {
+"sector": "Consumer Defensive",
+"industry": "Farm Products",
+"country": "United States",
+"marketCap": 21774307328,
+"quoteType": "EQUITY",
+"longName": "Tyson Foods, Inc."
+},
+"TTWO": {
+"sector": "Communication Services",
+"industry": "Electronic Gaming & Multimedia",
+"country": "United States",
+"marketCap": 43100291072,
+"quoteType": "EQUITY",
+"longName": "Take-Two Interactive Software, Inc."
+},
+"TXN": {
+"sector": "Technology",
+"industry": "Semiconductors",
+"country": "United States",
+"marketCap": 257546158080,
+"quoteType": "EQUITY",
+"longName": "Texas Instruments Incorporated"
+},
+"TXT": {
+"sector": "Industrials",
+"industry": "Aerospace & Defense",
+"country": "United States",
+"marketCap": 13912819712,
+"quoteType": "EQUITY",
+"longName": "Textron Inc."
+},
+"TYL": {
+"sector": "Technology",
+"industry": "Software - Application",
+"country": "United States",
+"marketCap": 16797206528,
+"quoteType": "EQUITY",
+"longName": "Tyler Technologies, Inc."
+},
+"UAL": {
+"sector": "Industrials",
+"industry": "Airlines",
+"country": "United States",
+"marketCap": 35117830144,
+"quoteType": "EQUITY",
+"longName": "United Airlines Holdings, Inc."
+},
+"UBER": {
+"sector": "Technology",
+"industry": "Software - Application",
+"country": "United States",
+"marketCap": 136051662848,
+"quoteType": "EQUITY",
+"longName": "Uber Technologies, Inc."
+},
+"UDR": {
+"sector": "Real Estate",
+"industry": "REIT - Residential",
+"country": "United States",
+"marketCap": 13347097600,
+"quoteType": "EQUITY",
+"longName": "UDR, Inc."
+},
+"UHS": {
+"sector": "Healthcare",
+"industry": "Medical Care Facilities",
+"country": "United States",
+"marketCap": 11124552704,
+"quoteType": "EQUITY",
+"longName": "Universal Health Services, Inc."
+},
+"ULTA": {
+"sector": "Consumer Cyclical",
+"industry": "Specialty Retail",
+"country": "United States",
+"marketCap": 27471675392,
+"quoteType": "EQUITY",
+"longName": "Ulta Beauty, Inc."
+},
+"UNH": {
+"sector": "Healthcare",
+"industry": "Healthcare Plans",
+"country": "United States",
+"marketCap": 314871316480,
+"quoteType": "EQUITY",
+"longName": "UnitedHealth Group Incorporated"
+},
+"UNP": {
+"sector": "Industrials",
+"industry": "Railroads",
+"country": "United States",
+"marketCap": 177021272064,
+"quoteType": "EQUITY",
+"longName": "Union Pacific Corporation"
+},
+"UPS": {
+"sector": "Industrials",
+"industry": "Integrated Freight & Logistics",
+"country": "United States",
+"marketCap": 95900991488,
+"quoteType": "EQUITY",
+"longName": "United Parcel Service, Inc."
+},
+"URI": {
+"sector": "Industrials",
+"industry": "Rental & Leasing Services",
+"country": "United States",
+"marketCap": 64538755072,
+"quoteType": "EQUITY",
+"longName": "United Rentals, Inc."
+},
+"USB": {
+"sector": "Financial Services",
+"industry": "Banks - Regional",
+"country": "United States",
+"marketCap": 92386197504,
+"quoteType": "EQUITY",
+"longName": "U.S. Bancorp"
+},
+"V": {
+"sector": "Financial Services",
+"industry": "Credit Services",
+"country": "United States",
+"marketCap": 801473101824,
+"quoteType": "EQUITY",
+"longName": "Visa Inc."
+},
+"VEEV": {
+"sector": "Healthcare",
+"industry": "Health Information Services",
+"country": "United States",
+"marketCap": 43974443008,
+"quoteType": "EQUITY",
+"longName": "Veeva Systems Inc."
+},
+"VICI": {
+"sector": "Real Estate",
+"industry": "REIT - Diversified",
+"country": "United States",
+"marketCap": 27659270144,
+"quoteType": "EQUITY",
+"longName": "VICI Properties Inc."
+},
+"VLO": {
+"sector": "Energy",
+"industry": "Oil & Gas Refining & Marketing",
+"country": "United States",
+"marketCap": 91861745664,
+"quoteType": "EQUITY",
+"longName": "Valero Energy Corporation"
+},
+"VLTO": {
+"sector": "Industrials",
+"industry": "Pollution & Treatment Controls",
+"country": "United States",
+"marketCap": 29191606272,
+"quoteType": "EQUITY",
+"longName": "Veralto Corporation"
+},
+"VMC": {
+"sector": "Basic Materials",
+"industry": "Building Materials",
+"country": "United States",
+"marketCap": 37868019712,
+"quoteType": "EQUITY",
+"longName": "Vulcan Materials Company"
+},
+"VMRK": {
+"sector": "Real Estate",
+"industry": "REIT - Residential",
+"country": "United States",
+"marketCap": 50795790336,
+"quoteType": "EQUITY",
+"longName": "AvalonBay Communities, Inc."
+},
+"VRSK": {
+"sector": "Industrials",
+"industry": "Consulting Services",
+"country": "United States",
+"marketCap": 26139639808,
+"quoteType": "EQUITY",
+"longName": "Verisk Analytics, Inc."
+},
+"VRSN": {
+"sector": "Technology",
+"industry": "Software - Infrastructure",
+"country": "United States",
+"marketCap": 28721940480,
+"quoteType": "EQUITY",
+"longName": "VeriSign, Inc."
+},
+"VRT": {
+"sector": "Industrials",
+"industry": "Electrical Equipment & Parts",
+"country": "United States",
+"marketCap": 68814151680,
+"quoteType": "EQUITY",
+"longName": "Vertiv Holdings Co"
+},
+"VRTX": {
+"sector": "Healthcare",
+"industry": "Biotechnology",
+"country": "United States",
+"marketCap": 135533641728,
+"quoteType": "EQUITY",
+"longName": "Vertex Pharmaceuticals Incorporated"
+},
+"VST": {
+"sector": "Utilities",
+"industry": "Utilities - Independent Power Producers",
+"country": "United States",
+"marketCap": 41626759168,
+"quoteType": "EQUITY",
+"longName": "Vistra Corp."
+},
+"VTR": {
+"sector": "Real Estate",
+"industry": "REIT - Healthcare Facilities",
+"country": "United States",
+"marketCap": 46848163840,
+"quoteType": "EQUITY",
+"longName": "Ventas, Inc."
+},
+"VTRS": {
+"sector": "Healthcare",
+"industry": "Drug Manufacturers - Specialty & Generic",
+"country": "United States",
+"marketCap": 23158386688,
+"quoteType": "EQUITY",
+"longName": "Viatris Inc."
+},
+"VZ": {
+"sector": "Communication Services",
+"industry": "Telecom Services",
+"country": "United States",
+"marketCap": 197034213376,
+"quoteType": "EQUITY",
+"longName": "Verizon Communications Inc."
+},
+"WAB": {
+"sector": "Industrials",
+"industry": "Railroads",
+"country": "United States",
+"marketCap": 49694674944,
+"quoteType": "EQUITY",
+"longName": "Westinghouse Air Brake Technologies Corporation"
+},
+"WAT": {
+"sector": "Healthcare",
+"industry": "Diagnostics & Research",
+"country": "United States",
+"marketCap": 90578468864,
+"quoteType": "EQUITY",
+"longName": "Waters Corporation"
+},
+"WDAY": {
+"sector": "Technology",
+"industry": "Software - Application",
+"country": "United States",
+"marketCap": 43299340288,
+"quoteType": "EQUITY",
+"longName": "Workday, Inc."
+},
+"WDC": {
+"sector": "Technology",
+"industry": "Computer Hardware",
+"country": "United States",
+"marketCap": 109343563776,
+"quoteType": "EQUITY",
+"longName": "Western Digital Corporation"
+},
+"WEC": {
+"sector": "Utilities",
+"industry": "Utilities - Regulated Electric",
+"country": "United States",
+"marketCap": 39176404992,
+"quoteType": "EQUITY",
+"longName": "WEC Energy Group, Inc."
+},
+"WELL": {
+"sector": "Real Estate",
+"industry": "REIT - Healthcare Facilities",
+"country": "United States",
+"marketCap": 183175053312,
+"quoteType": "EQUITY",
+"longName": "Welltower Inc."
+},
+"WFC": {
+"sector": "Financial Services",
+"industry": "Banks - Diversified",
+"country": "United States",
+"marketCap": 246992240640,
+"quoteType": "EQUITY",
+"longName": "Wells Fargo & Company"
+},
+"WM": {
+"sector": "Industrials",
+"industry": "Waste Management",
+"country": "United States",
+"marketCap": 98013028352,
+"quoteType": "EQUITY",
+"longName": "Waste Management, Inc."
+},
+"WMB": {
+"sector": "Energy",
+"industry": "Oil & Gas Midstream",
+"country": "United States",
+"marketCap": 83926089728,
+"quoteType": "EQUITY",
+"longName": "The Williams Companies, Inc."
+},
+"WMT": {
+"sector": "Consumer Defensive",
+"industry": "Discount Stores",
+"country": "United States",
+"marketCap": 1059459104768,
+"quoteType": "EQUITY",
+"longName": "Walmart Inc."
+},
+"WRB": {
+"sector": "Financial Services",
+"industry": "Insurance - Property & Casualty",
+"country": "United States",
+"marketCap": 29464915968,
+"quoteType": "EQUITY",
+"longName": "W. R. Berkley Corporation"
+},
+"WSM": {
+"sector": "Consumer Cyclical",
+"industry": "Specialty Retail",
+"country": "United States",
+"marketCap": 24918925312,
+"quoteType": "EQUITY",
+"longName": "Williams-Sonoma, Inc."
+},
+"WST": {
+"sector": "Healthcare",
+"industry": "Medical Instruments & Supplies",
+"country": "United States",
+"marketCap": 25507784704,
+"quoteType": "EQUITY",
+"longName": "West Pharmaceutical Services, Inc."
+},
+"WY": {
+"sector": "Real Estate",
+"industry": "REIT - Specialty",
+"country": "United States",
+"marketCap": 15004765184,
+"quoteType": "EQUITY",
+"longName": "Weyerhaeuser Company"
+},
+"WYNN": {
+"sector": "Consumer Cyclical",
+"industry": "Resorts & Casinos",
+"country": "United States",
+"marketCap": 9167088640,
+"quoteType": "EQUITY",
+"longName": "Wynn Resorts, Limited"
+},
+"XEL": {
+"sector": "Utilities",
+"industry": "Utilities - Regulated Electric",
+"country": "United States",
+"marketCap": 52293509120,
+"quoteType": "EQUITY",
+"longName": "Xcel Energy Inc."
+},
+"XOM": {
+"sector": "Energy",
+"industry": "Oil & Gas Integrated",
+"country": "United States",
+"marketCap": 653409845248,
+"quoteType": "EQUITY",
+"longName": "ExxonMobil Holdings Corporation"
+},
+"XYL": {
+"sector": "Industrials",
+"industry": "Specialty Industrial Machinery",
+"country": "United States",
+"marketCap": 21984014336,
+"quoteType": "EQUITY",
+"longName": "Xylem Inc."
+},
+"XYZ": {
+"sector": "Technology",
+"industry": "Software - Infrastructure",
+"country": "United States",
+"marketCap": 46959267840,
+"quoteType": "EQUITY",
+"longName": "Block, Inc."
+},
+"YUM": {
+"sector": "Consumer Cyclical",
+"industry": "Restaurants",
+"country": "United States",
+"marketCap": 44791148544,
+"quoteType": "EQUITY",
+"longName": "Yum! Brands, Inc."
+},
+"ZBH": {
+"sector": "Healthcare",
+"industry": "Medical Devices",
+"country": "United States",
+"marketCap": 20899307520,
+"quoteType": "EQUITY",
+"longName": "Zimmer Biomet Holdings, Inc."
+},
+"ZBRA": {
+"sector": "Technology",
+"industry": "Communication Equipment",
+"country": "United States",
+"marketCap": 15609491456,
+"quoteType": "EQUITY",
+"longName": "Zebra Technologies Corporation"
+},
+"ZTS": {
+"sector": "Healthcare",
+"industry": "Drug Manufacturers - Specialty & Generic",
+"country": "United States",
+"marketCap": 33500766208,
+"quoteType": "EQUITY",
+"longName": "Zoetis Inc."
+}
+}

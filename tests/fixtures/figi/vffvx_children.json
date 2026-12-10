@@ -1,0 +1,66 @@
+[
+ {
+  "data": [
+   {
+    "figi": "BBG000GTJSL3",
+    "name": "VANGUARD TOT INT ST IDX-INV",
+    "ticker": "VGTSX",
+    "exchCode": "US",
+    "compositeFIGI": "BBG000GTJSL3",
+    "securityType": "Open-End Fund",
+    "marketSector": "Equity",
+    "shareClassFIGI": "BBG001S916J2",
+    "securityType2": "Mutual Fund",
+    "securityDescription": "VGTSX"
+   }
+  ]
+ },
+ {
+  "data": [
+   {
+    "figi": "BBG001M6NNQ5",
+    "name": "VANGUARD TOT BND MKT II-INV",
+    "ticker": "VTBIX",
+    "exchCode": "US",
+    "compositeFIGI": "BBG001M6NNQ5",
+    "securityType": "Open-End Fund",
+    "marketSector": "Equity",
+    "shareClassFIGI": "BBG001V10GB2",
+    "securityType2": "Mutual Fund",
+    "securityDescription": "VTBIX"
+   }
+  ]
+ },
+ {
+  "data": [
+   {
+    "figi": "BBG00S2GLVF2",
+    "name": "VANGUARD TTL INTL BND II-INS",
+    "ticker": "VTILX",
+    "exchCode": "US",
+    "compositeFIGI": "BBG00S2GLVF2",
+    "securityType": "Open-End Fund",
+    "marketSector": "Equity",
+    "shareClassFIGI": "BBG00S2GLVJ8",
+    "securityType2": "Mutual Fund",
+    "securityDescription": "VTILX"
+   }
+  ]
+ },
+ {
+  "data": [
+   {
+    "figi": "BBG008HBGD21",
+    "name": "VNGD MRNGST TS MKT IDX FD-IP",
+    "ticker": "VSMPX",
+    "exchCode": "US",
+    "compositeFIGI": "BBG008HBGD21",
+    "securityType": "Open-End Fund",
+    "marketSector": "Equity",
+    "shareClassFIGI": "BBG008HBGD30",
+    "securityType2": "Mutual Fund",
+    "securityDescription": "VSMPX"
+   }
+  ]
+ }
+]

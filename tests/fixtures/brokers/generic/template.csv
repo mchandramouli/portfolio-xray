@@ -1,0 +1,5 @@
+institution,account,account_name,account_type,symbol,cusip,isin,description,security_type,quantity,price,market_value,currency,cost_basis,as_of
+Acme Bank,ACCT-0001,Joint,taxable,VTI,,,Vanguard Total Stock,ETF,10,300.00,3000.00,USD,2500.00,2026-11-20
+Acme Bank,ACCT-0001,Joint,taxable,,,,Savings cash,CASH,,,150.25,USD,,2026-11-20
+Acme Bank,ACCT-0001,Joint,taxable,,912828ZT0,,US TREASURY NOTE 0.25% 2030,BOND,5000,98.5,4925.00,USD,,2026-11-20
+Acme Bank,ACCT-0002,,,AAPL,,,"Apple, Inc.",STOCK,3,200.10,600.30,USD,,
