@@ -212,14 +212,44 @@ class Repo:
         ).fetchone()
         return int(row[0]), int(row[1])
 
+    def close_review_items(
+        self, snapshot_id: int, kind: str | None = None, status: str = "resolved"
+    ) -> int:
+        """Close the open review items that point at a snapshot (of one kind, if given).
+        Does not commit."""
+        sql = (
+            "UPDATE review_items SET status = ?, resolved_at = ? "
+            "WHERE status = 'open' AND json_extract(ref, '$.snapshot') = ?"
+        )
+        args: list = [status, now(), snapshot_id]
+        if kind:
+            sql += " AND kind = ?"
+            args.append(kind)
+        return self.conn.execute(sql, args).rowcount
+
+    def open_unclassified_for(self, key: str, value: str) -> list[str]:
+        """Reasons of the open `unclassified` items whose position matches symbol, CUSIP or
+        description (`key`) equal to `value`, case-insensitively."""
+        if key not in ("symbol", "cusip", "description"):
+            raise ValueError(key)
+        rows = self.conn.execute(
+            f"SELECT json_extract(r.ref, '$.reason') AS reason FROM review_items r "  # noqa: S608
+            f"JOIN positions p ON p.position_id = json_extract(r.ref, '$.position') "
+            f"WHERE r.kind = 'unclassified' AND r.status = 'open' "
+            f"AND UPPER(TRIM(p.{key})) = UPPER(TRIM(?))",
+            (value,),
+        ).fetchall()
+        return [r[0] for r in rows]
+
+    def current_snapshots(self) -> list[sqlite3.Row]:
+        return self.conn.execute(
+            "SELECT snapshot_id, statement_date FROM v_current_snapshots ORDER BY snapshot_id"
+        ).fetchall()
+
     def delete_snapshot(self, snapshot_id: int, commit: bool = True) -> None:
         """Delete a snapshot (cascades to positions and exposures) and close its open review
         items, so none points at a snapshot or position that no longer exists."""
-        self.conn.execute(
-            "UPDATE review_items SET status = 'dismissed', resolved_at = ? "
-            "WHERE status = 'open' AND json_extract(ref, '$.snapshot') = ?",
-            (now(), snapshot_id),
-        )
+        self.close_review_items(snapshot_id, status="dismissed")
         self.conn.execute("DELETE FROM snapshots WHERE snapshot_id = ?", (snapshot_id,))
         if commit:
             self.conn.commit()

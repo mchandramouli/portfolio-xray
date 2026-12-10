@@ -152,42 +152,47 @@ def _override_row(raw: Any, where: str) -> OverrideRow:
     return OverrideRow(**{**raw, "weight": float(w)})
 
 
-def load_overrides(path: Path | None) -> Overrides:
-    data = _load_yaml(path)
+def parse_override(raw: Any, where: str = "override") -> Override:
+    if not isinstance(raw, dict):
+        raise ConfigError(f"{where}: expected a mapping")
+    match = raw.get("match")
+    if not isinstance(match, dict) or len(match) != 1:
+        raise ConfigError(f"{where}: match needs exactly one of symbol, cusip, description")
+    ((key, value),) = match.items()
+    if key not in ("symbol", "cusip", "description") or not isinstance(value, str):
+        raise ConfigError(f"{where}: match key must be symbol, cusip or description")
+    proxy, rows = raw.get("proxy"), raw.get("rows")
+    if bool(proxy) == bool(rows):
+        raise ConfigError(f"{where}: give exactly one of proxy or rows")
+    if proxy is not None and not isinstance(proxy, str):
+        raise ConfigError(f"{where}: proxy must be a ticker")
+    status = raw.get("status", "confirmed")
+    if status not in OVERRIDE_STATUS:
+        raise ConfigError(f"{where}: status must be confirmed or estimate, got {status!r}")
+    parsed = tuple(_override_row(r, f"{where}.rows[{j}]") for j, r in enumerate(rows or []))
+    return Override(
+        key, value.strip().upper(), proxy.strip().upper() if proxy else None, parsed, status
+    )
+
+
+def parse_overrides(data: dict[str, Any]) -> Overrides:
     unknown = set(data) - {"overrides", "aliases"}
     if unknown:
         raise ConfigError(f"unknown overrides keys: {sorted(unknown)}")
-    items = []
-    for i, raw in enumerate(data.get("overrides") or []):
-        where = f"overrides[{i}]"
-        if not isinstance(raw, dict):
-            raise ConfigError(f"{where}: expected a mapping")
-        match = raw.get("match")
-        if not isinstance(match, dict) or len(match) != 1:
-            raise ConfigError(f"{where}: match needs exactly one of symbol, cusip, description")
-        ((key, value),) = match.items()
-        if key not in ("symbol", "cusip", "description") or not isinstance(value, str):
-            raise ConfigError(f"{where}: match key must be symbol, cusip or description")
-        proxy, rows = raw.get("proxy"), raw.get("rows")
-        if bool(proxy) == bool(rows):
-            raise ConfigError(f"{where}: give exactly one of proxy or rows")
-        if proxy is not None and not isinstance(proxy, str):
-            raise ConfigError(f"{where}: proxy must be a ticker")
-        status = raw.get("status", "confirmed")
-        if status not in OVERRIDE_STATUS:
-            raise ConfigError(f"{where}: status must be confirmed or estimate, got {status!r}")
-        parsed = tuple(_override_row(r, f"{where}.rows[{j}]") for j, r in enumerate(rows or []))
-        items.append(
-            Override(
-                key, value.strip().upper(), proxy.strip().upper() if proxy else None, parsed, status
-            )
-        )
+    listed = data.get("overrides") or []
+    if not isinstance(listed, list):
+        raise ConfigError("overrides must be a list")
+    items = tuple(parse_override(raw, f"overrides[{i}]") for i, raw in enumerate(listed))
     aliases = data.get("aliases") or {}
     if not isinstance(aliases, dict) or not all(
         isinstance(k, str) and isinstance(v, str) for k, v in aliases.items()
     ):
         raise ConfigError("aliases must map symbol to symbol")
-    return Overrides(tuple(items), {k.upper(): v.upper() for k, v in aliases.items()})
+    return Overrides(items, {k.upper(): v.upper() for k, v in aliases.items()})
+
+
+def load_overrides(path: Path | None) -> Overrides:
+    return parse_overrides(_load_yaml(path))
 
 
 def default_paths(root: Path) -> tuple[Path, Path]:
