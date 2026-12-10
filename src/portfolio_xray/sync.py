@@ -111,11 +111,11 @@ class FileEvents:
 
     The import keeps one write transaction open while it builds a snapshot, and the progress
     sink writes through its own connection, so its writes would wait on that lock and be
-    skipped: the bar would stay at 0 and jump to full. Committing every few positions (each
-    call comes after a position's rows are complete, so the cent check still holds for what is
-    committed) lets the counts through. An interrupted file is imported again from scratch."""
-
-    COMMIT_EVERY = 10
+    skipped: the bar would stay at 0 and jump to full. Committing after each position (each
+    call comes after that position's rows are complete, so the cent check still holds for what
+    is committed; in WAL mode a commit costs microseconds) lets every count through. An
+    interrupted file is imported again from scratch: its half-built snapshot is discarded when
+    the next run claims the lock."""
 
     def __init__(self, sink: SyncSink, name: str, repo=None):
         self.sink, self.name, self.repo, self.done, self.total = sink, name, repo, 0, 0
@@ -127,9 +127,7 @@ class FileEvents:
 
     def position(self) -> None:
         self.done += 1
-        if self.repo is not None and (
-            self.done % self.COMMIT_EVERY == 0 or self.done == self.total
-        ):
+        if self.repo is not None:
             self.repo.commit()
         self.sink.file_counts(self.name, self.done, self.total)
 
@@ -179,10 +177,11 @@ def run_sync(ctx, *, sink: SyncSink | None = None, run_id: int | None = None) ->
         removed = apply_keep_processed(paths, ctx.accounts.config.keep_processed)
         report = _report(ctx, run_id, started, outcomes, refreshed, removed, review_mark)
         status = "done"
-    except BaseException:
+    except BaseException as e:
         repo.rollback()
-        repo.finish_sync_run(run_id, "failed", None)
-        sink.run_finished("failed", {})
+        status = "interrupted" if isinstance(e, KeyboardInterrupt | SystemExit) else "failed"
+        sink.run_finished(status, {})
+        repo.abort_run(run_id, status)  # unfinished files wait again; no half-built snapshot stays
         raise
     finally:
         _detach(clf)

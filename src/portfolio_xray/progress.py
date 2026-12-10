@@ -24,7 +24,7 @@ from .db.connection import connect
 MAX_LINE = 200
 KEEP_LINES = 200  # activity rows kept per run
 MIN_WRITE_GAP = 0.4  # seconds between routine writes
-HEARTBEAT_EVERY = 5.0
+HEARTBEAT_EVERY = 1.0  # also the longest a throttled update waits while the engine is busy
 SLOW_MIN_TOTAL = 20  # a step shows an estimate only when it has this many items
 _LONG_DIGITS = re.compile(r"\d{7,}")
 
@@ -167,10 +167,14 @@ class DbSink:
         with self._mu:
             self._run.update(stage=None, stage_done=None, stage_total=None, eta_seconds=None)
             self._run_dirty = True
-            for name, row in self._files.items():
-                if row["status"] in ("waiting", "working"):  # the run ended before reaching them
-                    row.update(status="failed" if status == "failed" else row["status"], step=None)
-                    self._dirty_files.add(name)
+            if status != "done":
+                for name, row in self._files.items():
+                    if row["status"] in ("waiting", "working"):  # not finished: waiting again
+                        row.update(
+                            status="waiting", step=None, done=0,
+                            detail="run interrupted" if status == "interrupted" else "run stopped",
+                        )  # fmt: skip
+                        self._dirty_files.add(name)
             self._write(final=True)
             self._conn.close()
 

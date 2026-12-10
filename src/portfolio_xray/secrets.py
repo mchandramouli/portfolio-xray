@@ -30,6 +30,8 @@ class SecretsError(RuntimeError):
 
 def system_keychain() -> Keychain | None:
     """The OS keychain, or None when there is none that works (a container, a headless box)."""
+    if os.environ.get("PORTFOLIO_NO_KEYCHAIN"):  # containers and tests: the file store only
+        return None
     try:
         import keyring
         from keyring.backends import fail

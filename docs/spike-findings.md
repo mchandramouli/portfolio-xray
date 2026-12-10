@@ -405,3 +405,52 @@ All in `deviations.md` under Phase 2: the US set covers ~97% of VTI; signed allo
 - **Fund-of-funds beyond VFFVX** (depth 2 or 3 on real data) and **funds with a CUSIP-less child** are untested.
 - **Rate limit and 429 handling** against the live OpenFIGI: none occurred, so the retry path ran only on stubs.
 - **Git history:** commits 0.2 to 0.8 still hold the SEC contact. Not touched; nothing pushed; no remote. Every Phase 2 diff was scanned for the contact and for email addresses; none found.
+
+
+# Phase 3a summary (engine)
+Built 2026-11-30 in one session, tasks 3.1 to 3.7, one commit each. Stopped at the review point; 3.8 is not started.
+
+## What was built
+- **3.1** `reference` method for direct stocks the reference sets place (stocks placed by provider data alone stay `heuristic`). Top names keeps single stocks only (no `fund_level` or `unclassified` rows). US rows carry `market_type` "US". Coverage panel reports look-through stock dollars with a developed/emerging value.
+- **3.2** `secrets.py`: keychain when one works, else `data/secrets/<name>` (0600, folder 0700). An existing keychain salt is found first. The account salt moved here from `accounts.py`.
+- **3.3** Optional OpenFIGI key (`OPENFIGI_API_KEY` or the store): batch 100 and 0.25 s spacing with a key, 10 and 2.5 s without. Limits confirmed on openfigi.com/api/documentation on 2026-11-30 (25 and 250 requests a minute; 10 and 100 jobs).
+- **3.4** `paths.py` (folders, `PORTFOLIO_INBOX_DIR`), `settings.py` (SEC contact into `config.yaml`, key into the store; both owner-only).
+- **3.5** `sync.py`, `portfolio sync`, `portfolio backup`. Inbox scan by content hash, import, move to `processed/` or `failed/`, `keep_processed`, stale refresh, report to `sync_runs` and `reports/`.
+- **3.6** `progress.py` (`DbSink`), tables `sync_files` and `sync_activity`, stage and estimate on `sync_runs`.
+- **3.7** `background.py`, `synclock.py`: `start_processing` launches `portfolio sync` as a detached process and returns; one at a time; stale runs cleared.
+
+## How progress is stored (what 3b reads)
+| Where | What |
+|---|---|
+| `sync_runs` | `status` (running, done, failed, interrupted), `heartbeat_at` (every second), `stage`, `stage_done`, `stage_total`, `eta_seconds` for the slow step now running, `report` (JSON) when done |
+| `sync_files` | one row per file in the run, in order: `name`, `size_bytes`, `source_id` (detected brokerage), `status` (waiting, working, done, held, failed), `step`, `done`, `total`, `detail` |
+| `sync_activity` | the last 200 plain-text lines of the run, newest by `activity_id` |
+
+A bar per file is `done / total` with `status` and `step`; the activity zone is the newest lines of `sync_activity` plus `stage` and `eta_seconds`. A reader needs no engine code. The waiting list before a run starts comes from `sync.scan_inbox` (name, size, detected brokerage; reads and hashes, changes nothing). The summary after a run is `sync_runs.report`. Activity lines hold tickers, series ids and counts only; file names mask digit runs of seven or more.
+
+## Results
+- **Tests:** 606 pass (532 at the start of the phase), `ruff` clean, all offline. 74 are new.
+- **Two starts, one sync:** two `start_processing` calls and a third from another connection launch one process; verified with real child processes.
+- **Kill mid-run:** after SIGKILL the row stays `running`, the lock file is free, the next start (or the app building its context) marks it `interrupted`, files show `waiting`, no half-built snapshot remains, and a new run finishes both files. SIGTERM ends the run as `interrupted` directly.
+- **All four samples through `run_sync`:** four files done, total $10,982,628.03, 11 snapshots; a second run changes nothing (snapshot, position, exposure and review counts equal).
+- **Developed/emerging coverage:** 100% of look-through stock dollars in the samples (12,606,364 of 12,606,364 cents); the sample's direct stocks are `reference`.
+- **Privacy:** the SEC contact is in no tracked file and no commit of this phase; email-shaped matches in the diff are decorators and a placeholder. Test progress rows contain no contact and no account number.
+
+## Deviations
+All in `deviations.md` under Phase 3a: Top names rule and "US" label (3.1); `importing` file status, held files stay in the inbox, scope of the stale refresh, WAL mode (3.5); throttled progress writes and per-position commits, new progress tables (3.6); OS file lock decides liveness, recovery on every start and press, SIGTERM as interrupt, `PORTFOLIO_NO_KEYCHAIN` (3.7).
+
+## Could not verify
+- **A live run.** No live call was made in this phase; the stale refresh, the key path to OpenFIGI and the `sec.gov` refresh ran on stubs and recorded answers only.
+- **A real keychain.** Keychain behaviour is tested with fakes; the real macOS keychain and a container with none were not exercised. The `fail`/null backend check in `system_keychain` is untested against a real headless backend.
+- **Windows.** `fcntl` is absent there; the heartbeat fallback (60 s) is tested by rule, not on Windows. File modes mean little there.
+- **Estimates.** The estimate in `eta_seconds` is a straight rate from the step's start; it is tested with a fake clock, not against a real 1,240-name look-up.
+- **File ownership in a container** (`3.12`) is not touched yet.
+- **A browser reading while a sync writes.** Tested with a second connection and a thread; the web app (3.8) does the real reading.
+- **Held-file handling in the report.** A file that needs an account name stays in the inbox; the run report lists it as held, but the web app does not show it until 3.8 and 3.9.
+- **Progress at scale.** Per-position commits and a 1 s heartbeat were measured on 99 positions only; the 206-position Wealthscape file and cold-start lookups were not timed with the sink on.
+
+## For the 3b builder
+- `sync_files.status` for a file with no matching plugin is `failed` with the reason in `detail`; the file is already in `failed/`.
+- Start with `background.start_processing(paths)`; it returns `(run_id, started)` at once. Poll the three tables above; call `background.active_run(repo, paths)` to learn if a run is live (it clears a stale one).
+- The web app opens the database read-only for reads. `start_processing` and settings writes use their own short connections.
+- The child is `python -m portfolio_xray.cli sync --run-id N`; its text output goes to `reports/sync-run-N.log`.
