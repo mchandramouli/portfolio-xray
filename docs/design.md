@@ -303,6 +303,9 @@ Rules for the page:
 - **Tables that show the top rows** say so ("Top 25 of N") and give the amount not shown, so the parts add to the total.
 - **Sorting** is done by the page, by a click on a column header.
 - **Named filters** are saved in `filters.yaml` by account key and kept by a purge.
+- **A click redraws its own tab:** Sectors and Classify are drawn as fragments (`st.fragment`); a click on a sector, a saved row or a header reruns that tab only, with no new fetch of the exposures. A save or remove on Classify, and any filter change, rerun the whole view, because they change the dollars on every tab. The exposures are never cached: each full run fetches them.
+- **The page says it is working:** Save and Remove on Classify run in one modal (`st.dialog`, not dismissible by a click outside or Escape). It opens at once with "Saving…" or "Removing…", shows the engine's answer in place of that line ("Classified: …", "… is still Unclassified: …", "Removed …", "Not saved: …", "Not removed: …"), and closes on OK. The outcome is kept in session state so one press makes one engine call, and is dropped when the modal closes or the page is loaded again. After OK on a success the whole view reruns (`finish_classify`) and the result is left once on the tab; after a failure the form is as it was. "Loading…" and "Loading holdings…" are `st.spinner`: those clicks take about 0.3 s.
+- **Scroll:** after a sector click the page scrolls smoothly to the holdings title, once, after the table is drawn; a redraw with no click never scrolls.
 - The web app makes no outside call of its own.
 
 ## Data handling

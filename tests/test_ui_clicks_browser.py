@@ -9,7 +9,7 @@ import time
 import pytest
 
 import test_ui_fixes_browser as fx
-from browser_helpers import no_error_block, open_portfolio
+from browser_helpers import no_error_block, open_portfolio, press_ok
 from portfolio_xray.ui import frames as fr
 from test_ui_browser import SHELLS, playwright_sync
 from test_ui_fixes_browser import exposures, open_classify
@@ -62,6 +62,8 @@ def test_classify_after_a_save_is_back_to_its_defaults_and_save_again_saves_noth
         time.sleep(0.8)
         page.get_by_role("button", name="Save", exact=True).click()
         page.get_by_text(f"Classified: {target}.", exact=True).wait_for(timeout=40000)
+        press_ok(page)  # the result is in a modal until OK; after it the form is empty
+        page.get_by_text(f"Classified: {target}.", exact=True).wait_for(timeout=20000)  # kept once
         body = page.inner_text("body")
         assert ident not in body and f"Saved {ident}" not in body  # no identifier anywhere
         assert "Saved " not in body.replace("Saved classifications", "")  # the heading is allowed
@@ -95,6 +97,7 @@ def test_a_still_unclassified_save_names_the_holding_by_description(samples):
         line = page.get_by_text(re.compile(rf"^{re.escape(first)} is still Unclassified: "))
         line.wait_for(timeout=40000)
         assert "Classified:" not in line.first.inner_text()
+        press_ok(page)
         b.close()
 
 
@@ -713,6 +716,17 @@ def title_in_window(page, title: str) -> bool:
     )
 
 
+def wait_scroll_settled(page) -> None:
+    """The scroll to the holdings is smooth (3.40): wait until the page has stopped moving, so a
+    later reset to the top is not mixed with the end of the motion."""
+    page.wait_for_function(
+        """() => { const m = document.querySelector('[data-testid=stMain]');
+          const now = m.scrollTop, last = window.__lastTop; window.__lastTop = now;
+          return last !== undefined && last === now; }""",
+        polling=250, timeout=10000,
+    )  # fmt: skip
+
+
 def wait_title_in_window(page, title: str) -> None:
     page.wait_for_function(
         "t => { const h = [...document.querySelectorAll('h3')]"
@@ -737,6 +751,7 @@ def test_the_scroll_happens_once_per_click_and_no_redraw_without_a_click_scrolls
             main.evaluate("e => e.scrollTo(0, 0)")
             click_cell(page, 0, 0.1, i)
             wait_title_in_window(page, sector_title(df, names[i]))
+            wait_scroll_settled(page)
 
         click_sector(0)
         title = sector_title(df, a)
@@ -800,6 +815,7 @@ def test_the_scroll_happens_once_per_click_and_no_redraw_without_a_click_scrolls
             click_cell(page, 0, 0.1, row)
             try:
                 wait_title_in_window(page, sector_title(df, name))
+                wait_scroll_settled(page)
             except Exception as e:  # say which click it was
                 raise AssertionError(
                     f"no scroll after click {step} on {name!r}: row {row}, "

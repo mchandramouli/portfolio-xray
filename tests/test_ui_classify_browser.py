@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from browser_helpers import open_portfolio
+from browser_helpers import open_portfolio, press_ok
 from test_ui_browser import RAW, SHELLS, playwright_sync
 
 pytestmark = pytest.mark.skipif(not SHELLS, reason="no Chromium installed for Playwright")
@@ -81,6 +81,7 @@ def test_classify_screen_end_to_end(env):
         box.press("Enter")  # commit the text before the click
         page.get_by_role("button", name="Save", exact=True).click()
         page.get_by_text("Classified: Mystery Fund.").wait_for(timeout=30000)
+        press_ok(page)
         page.get_by_role("tab", name="Classify").click()
         page.get_by_text("Nothing is Unclassified.").wait_for(timeout=10000)
         b.close()

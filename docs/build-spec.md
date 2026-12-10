@@ -531,7 +531,7 @@ aliases:
 ## Data folders
 All paths hang off one data folder: `./data` by default, `--data-dir` or `PORTFOLIO_DATA_DIR` to change it.
 
-These are for tests only, and unset in normal use: `PORTFOLIO_PROVIDER_FIXTURE` makes the engine answer provider lookups from a recorded JSON file; `PORTFOLIO_PROVIDER_DELAY` adds seconds to each lookup (a slow run to watch); `PORTFOLIO_HTTP_OFFLINE` makes every outbound request fail at once; `PORTFOLIO_BUNDLE` points at another bundle file or none.
+These are for tests only, and unset in normal use: `PORTFOLIO_PROVIDER_FIXTURE` makes the engine answer provider lookups from a recorded JSON file; `PORTFOLIO_PROVIDER_DELAY` adds seconds to each lookup (a slow run to watch); `PORTFOLIO_HTTP_OFFLINE` makes every outbound request fail at once; `PORTFOLIO_UI_DELAY` (read by the web app) adds seconds inside each "working" spinner so a test can see its sentence; `PORTFOLIO_BUNDLE` points at another bundle file or none.
 
 | Path | Content |
 |---|---|
