@@ -519,10 +519,6 @@ ROW_FIELDS = [
     "asset_class", "weight", "region", "market_type", "cap", "style", "sector", "bond_type",
     "maturity_bucket", "alt_type",
 ]  # fmt: skip
-ASSET_CLASSES = (
-    "US Equity", "Intl Equity", "US Bonds", "Intl Bonds", "Cash", "Alternatives",
-    "Private Equity", "Other",
-)  # fmt: skip
 
 
 def rows_from_editor(frame) -> list[dict]:
@@ -653,8 +649,8 @@ def classify_modal(client, row, entry, n: int) -> None:
     if out is None:
         with slot.container():
             action, values = classify_fields(entry)
-            if action == "save" and not (values["proxy"] if values["mode"] == "Proxy ticker"
-                                         else values["rows"]):  # fmt: skip
+            need = {"Proxy ticker": values["proxy"], "Rows": values["rows"]}
+            if action == "save" and not need.get(values["mode"], True):
                 st.error("Enter a proxy ticker, or at least one row with an asset class.")
                 action = None
         if action is None:
@@ -664,11 +660,15 @@ def classify_modal(client, row, entry, n: int) -> None:
             name = entry["holding"]
             body = {entry["key"]: entry["value"], "proxy": values["proxy"] or None,
                     "rows": values["rows"] or None, "status": values["status"]}  # fmt: skip
+            if values["mode"] == fr.PRIVATE_EQUITY:
+                body = fr.private_equity_body({entry["key"]: entry["value"]})
         else:
             # the engine decides how a holding is matched: symbol, else CUSIP, else description
             name = row["description"]
             body = fr.classify_body(row.to_dict(), values["proxy"], values["rows"],
                                     values["status"])  # fmt: skip
+            if values["mode"] == fr.PRIVATE_EQUITY:
+                body = fr.private_equity_body(fr.classify_body(row.to_dict(), "", None, ""))
         if action == "save":
             slot.info("Saving…")
             what, call = "Not saved", lambda: client.post("/classify", body)
@@ -705,22 +705,31 @@ def classify_fields(entry):
     saved entry, else from the defaults. Cancel closes the modal and sends nothing."""
     ent = st.session_state.get("cl_entered")
     sfx = f"{st.session_state.get('cl_draw', 0)}"  # new widgets after a failure: no stale edits
-    modes, statuses = ["Proxy ticker", "Rows"], ["confirmed", "estimate"]
-    mode0 = ent["mode"] if ent else (
-        "Rows" if entry is not None and not entry["proxy"] else "Proxy ticker"
-    )  # fmt: skip
+    modes, statuses = ["Proxy ticker", "Rows", fr.PRIVATE_EQUITY], ["confirmed", "estimate"]
+    if ent:
+        mode0 = ent["mode"]
+    elif entry is None:
+        mode0 = "Proxy ticker"
+    else:
+        mode0 = (fr.PRIVATE_EQUITY if fr.is_plain_private_equity(entry)
+                 else "Rows" if not entry["proxy"] else "Proxy ticker")  # fmt: skip
     status0 = ent["status"] if ent else (entry["status"] if entry is not None else statuses[0])
     proxy0 = ent["proxy"] if ent else ((entry["proxy"] or "") if entry is not None else "")
     rows0 = ent["rows"] if ent else (list(entry["rows"] or []) if entry is not None else [])
     mode = st.radio("Classify by", modes, horizontal=True, key=f"cl_mode{sfx}",
                     index=modes.index(mode0))  # fmt: skip
-    status = st.selectbox("Status", statuses, key=f"cl_status{sfx}", index=statuses.index(status0))
+    status = statuses[0]
+    if mode != fr.PRIVATE_EQUITY:
+        status = st.selectbox("Status", statuses, key=f"cl_status{sfx}",
+                              index=statuses.index(status0))  # fmt: skip
     proxy, rows = "", []
-    if mode == "Proxy ticker":
+    if mode == fr.PRIVATE_EQUITY:
+        st.write("Counted whole as Private Equity. Nothing else to enter.")
+    elif mode == "Proxy ticker":
         proxy = st.text_input("Public fund ticker to classify it as", key=f"cl_proxy{sfx}",
                               value=proxy0).strip()  # fmt: skip
     else:
-        st.caption("Asset classes: " + ", ".join(ASSET_CLASSES))
+        st.caption("Asset classes: " + ", ".join(fr.ASSET_CLASSES))
         start = [{f: r.get(f) for f in ROW_FIELDS} for r in rows0] or [
             {f: None for f in ROW_FIELDS} | {"weight": 1.0}
         ]  # fmt: skip

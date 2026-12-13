@@ -18,6 +18,11 @@ METHODS = (
     "manual", "proxy", "lookthrough", "fund_level", "reference", "heuristic", "unclassified",
 )  # fmt: skip
 STOCK_CLASSES = ("US Equity", "Intl Equity")
+ASSET_CLASSES = (
+    "US Equity", "Intl Equity", "US Bonds", "Intl Bonds", "Cash", "Alternatives",
+    "Private Equity", "Other",
+)  # fmt: skip  # the one place the page names the asset classes
+PRIVATE_EQUITY = "Private Equity"
 
 
 # --- one row per company (task 3.39) ---------------------------------------------------------
@@ -663,6 +668,25 @@ def classify_body(row: dict, proxy: str, rows: list[dict] | None, status: str) -
         "description": clean_text(row.get("description")) if not (symbol or cusip) else None,
         "proxy": proxy or None, "rows": rows or None, "status": status,
     }  # fmt: skip
+
+
+def private_equity_body(base: dict) -> dict:
+    """The body of the one-click Private Equity choice: what the Rows route sends for one row
+    (asset class and weight 1.0), no proxy, confirmed. `base` carries how the holding is matched
+    (`classify_body`'s keys, or a saved entry's own key); only proxy, rows and status are set."""
+    return {**base, "proxy": None, "rows": [{"asset_class": PRIVATE_EQUITY, "weight": 1.0}],
+            "status": "confirmed"}  # fmt: skip
+
+
+def is_plain_private_equity(entry: dict) -> bool:
+    """True when a saved entry has no proxy, status confirmed and exactly one row whose only
+    filled fields are asset class Private Equity and a weight: it opens as the Private Equity
+    choice. Anything else (a sector, an estimate, two rows) opens as Rows."""
+    rows = entry.get("rows") or []
+    if entry.get("proxy") or entry.get("status") != "confirmed" or len(rows) != 1:
+        return False
+    filled = {k: v for k, v in rows[0].items() if v is not None and str(v).strip() != ""}
+    return set(filled) == {"asset_class", "weight"} and filled["asset_class"] == PRIVATE_EQUITY
 
 
 def exposures_frame(payload: dict) -> pd.DataFrame:

@@ -99,7 +99,7 @@ Some holdings cannot be identified automatically: a 401(k) plan fund, a collecti
 
 To fix one, open **Portfolio** and its **Classify** tab:
 1. Click the holding's row in the Unclassified table. A window opens with the holding's name as its title.
-2. Either give a **proxy ticker**, a public fund that behaves like it (for a plan's "500 index" fund, `VOO`), or enter the **rows** yourself: asset class, region, and so on, with weights.
+2. Under **Classify by**, choose one of: **Proxy ticker**, a public fund that behaves like it (for a plan's "500 index" fund, `VOO`); **Rows**, where you enter asset class, region and so on, with weights; or **Private Equity**, which counts the whole holding as Private Equity with nothing else to enter (it is saved as one confirmed row, so step 3 does not apply to it).
 3. Choose **confirmed** if you are sure, or **estimate** if it is a best guess. Estimates are shown as estimates.
 4. Press **Save**. The window says "Saving…" and then shows the result in place of that line ("Classified: <the holding's name>.", that it is still Unclassified and why, or "Not saved: …"). It stays until you press **OK**: Escape and a click outside do not close it. After a success your portfolio is reclassified, the choice is remembered for future statements, and the result is also left once on the tab. After a failure OK brings the form back in the window with what you entered, so you can fix it and press Save again.
 
@@ -119,7 +119,7 @@ Open **Portfolio** from the menu, or press **Go to Portfolio** on Import. The fi
 - **Top names**: your biggest single stocks across everything you own, funds included. Below the table, the top 25, the other single names, and everything that is not a single name (funds that could not be looked through, bond groups, cash, long-tail names) add up to your portfolio total.
 - **Overlap**: how much two of your funds hold the same stocks.
 - **Coverage**: one table of how each dollar of your portfolio was classified, with a Total equal to your portfolio, and under it a legend with one line for each method shown. After you classify a holding on the Classify tab, come back here to see the Unclassified share fall.
-- **Classify**: click a row of the Unclassified table to open a window for that holding, then give it a proxy ticker or your own rows. A holding with no symbol is matched by its CUSIP, or by its description when it has neither. A click on a saved row opens that entry, with Remove.
+- **Classify**: click a row of the Unclassified table to open a window for that holding, then give it a proxy ticker, your own rows, or choose Private Equity. A holding with no symbol is matched by its CUSIP, or by its description when it has neither. A click on a saved row opens that entry, with Remove.
 
 ## The optional OpenFIGI key
 Set it in **App settings**.

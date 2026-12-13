@@ -63,6 +63,7 @@ class Stack:
         )  # fmt: skip
         self.calls: list[tuple[str, str]] = []  # (method, path) the web app sent; see `stack`
         self.slow: dict[str, float] = {}  # path -> seconds the counting proxy adds
+        self.bodies: list[tuple[str, str, str]] = []  # (method, path, body) of each non-GET call
         self.refuse: dict[str, str] = {}  # path -> sentence: a non-GET call is refused with it
 
     def calls_to(self, path: str, since: int = 0) -> int:
@@ -77,14 +78,20 @@ class Stack:
 
 
 @contextmanager
-def counting_proxy(target: str, calls: list, slow: dict | None = None, refuse: dict | None = None):
+def counting_proxy(
+    target: str,
+    calls: list,
+    slow: dict | None = None,
+    refuse: dict | None = None,
+    bodies: list | None = None,
+):
     """A small server in this process that passes every request to the engine at `target` and
     appends (method, path) to `calls`. The web app is pointed at it, so a test counts the
     calls the page makes to the engine instead of reading logs. `slow` maps a path to seconds
     added before the engine is asked for a write (not a read: the page reads at the start of every
     run), so a test can make an action last long enough to watch.
     `refuse` maps a path to a sentence: the call is answered 400 with that sentence and never
-    reaches the engine."""
+    reaches the engine. `bodies` gets (method, path, body text) for every call other than GET."""
     http = httpx.Client(base_url=target, timeout=60, trust_env=False)
 
     class Handler(BaseHTTPRequestHandler):
@@ -93,6 +100,8 @@ def counting_proxy(target: str, calls: list, slow: dict | None = None, refuse: d
             body = self.rfile.read(size) if size else None
             path = self.path.split("?")[0]
             calls.append((self.command, path))
+            if bodies is not None and self.command != "GET":
+                bodies.append((self.command, path, (body or b"").decode()))
             if slow and slow.get(path) and self.command != "GET":  # only a write is slowed
                 time.sleep(slow[path])
             if refuse and refuse.get(path) and self.command != "GET":
@@ -160,8 +169,11 @@ def stack(
     calls: list = []
     slow: dict = {}
     refuse: dict = {}
+    bodies: list = []
     pending = (
-        counting_proxy(f"http://127.0.0.1:{eport}", calls, slow, refuse) if count_calls else None
+        counting_proxy(f"http://127.0.0.1:{eport}", calls, slow, refuse, bodies)
+        if count_calls
+        else None
     )
     try:
         end = time.monotonic() + 60
@@ -179,7 +191,7 @@ def stack(
         if contact:  # a placeholder, so the page is past Setup; first-run tests pass False
             client.post("/settings/contact", {"contact": "Test Person x@example.invalid"})
         made = Stack(data, f"http://127.0.0.1:{uport}", client, engine, ui, eport)
-        made.calls, made.slow, made.refuse = calls, slow, refuse
+        made.calls, made.slow, made.refuse, made.bodies = calls, slow, refuse, bodies
         yield made
     finally:
         if ui is not None:
