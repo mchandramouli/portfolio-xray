@@ -307,3 +307,12 @@ def open_review_items(conn: sqlite3.Connection) -> list[dict]:
 
 def current_snapshot_count(conn: sqlite3.Connection) -> int:
     return conn.execute("SELECT COUNT(*) FROM v_current_snapshots").fetchone()[0]
+
+
+# --- projection ------------------------------------------------------------------------------
+def class_totals(conn: sqlite3.Connection) -> dict[str, int]:
+    """Cents per asset class over the current exposure rows of every open account."""
+    cur = conn.execute(
+        "SELECT asset_class, SUM(value_cents) FROM v_current_exposures GROUP BY asset_class"
+    )
+    return {cls: int(cents or 0) for cls, cents in cur.fetchall()}

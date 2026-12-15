@@ -25,7 +25,7 @@ portfolio-xray/
     overrides.401k.example.yaml   # nine plan funds from the Fidelity sample
   data/                        # a folder on the user's machine (mounted at /data); git-ignored
     portfolio.db
-    config/                    # config.yaml, overrides.yaml, filters.yaml
+    config/                    # config.yaml, overrides.yaml, filters.yaml, projection.yaml
     secrets/  reports/  backups/   # backups/ keeps the engine's last three database copies
   statements/                  # a second folder on the user's machine (mounted at /statements)
     inbox/  processed/  failed/
@@ -77,6 +77,14 @@ portfolio-xray/
       session.py               # how a command reaches the engine, or runs one for its length
       client.py                # the only way the web app and the CLI reach the engine
     supervisor.py              # `portfolio start`: engine, then web app; stop order; exit if one ends
+    projection/                # retirement projection (floats allowed here only)
+      history.csv              # yearly stocks, bonds, bills, inflation 1928-2025, fractions
+      history.py               # load(): the table and its averages; refuses a bad file
+      build_history.py         # python -m ... <histretSP.xls>: workbook -> history.csv
+      SOURCES.md               # what each column is, the citation lines
+      mix.py                   # asset class -> series; the three weights; unmapped cents
+      plan.py                  # Plan, its checks, projection.yaml (load, atomic save)
+      simulate.py              # the pure Monte Carlo; numpy; this year is an argument
     cli.py
     ui/                        # the web app: no database, no data path
       app.py
@@ -457,6 +465,7 @@ Local HTTP, JSON. Default address `127.0.0.1:8502`; `PORTFOLIO_ENGINE_URL` tells
 | `GET /review/counts` | `{by_kind, held_snapshots}` |
 | `GET /review/accounts` | Open accounts for naming and typing, with `label`, `friendly_name`, `shown_name`, `statement_date` (the holdings' date) and `imported_at` (the full UTC timestamp the app read that statement; the page turns it into the user's own date); both null with no visible snapshot. Ordered by `label` only (institution and last four), so a row does not move when it is typed or renamed; the page draws them in this order |
 | `GET /classifications` | Every entry of `overrides.yaml`: `{key, value, proxy, rows, status}` and the held holding it applies to now: `description` and `value_cents` (None and 0 when it applies to nothing held) |
+| `GET /projection` | `{plan, plan_problem, averages{stocks,bonds,bills,inflation: {simple, compounded}} (percent), start_cents, mix{stocks,bonds,bills}, unmapped_cents, history_years}`. `plan` is null before a run, or when the file's one entry is not a valid plan (`plan_problem` then says "The saved plan could not be read; your next run replaces it."; it is null otherwise); `mix` is null with no stocks, bonds or cash; 400 for a projection file that holds more than one plan |
 | `GET /saved-filters` | The named filters in file order: `{name, accounts, account_types, institutions}` |
 | `GET /review/files` | Files that need an account name, with the name given so far |
 | `GET /review/items` | Open items that have no screen of their own: `{item_id, kind, ref}` |
@@ -480,6 +489,7 @@ Bodies are JSON; unknown fields are refused (422). Errors are `{error: "a plain 
 | `POST /review/items/{item_id}/dismiss` | | Dismisses an item |
 | `POST /classify` | `{symbol\|cusip\|description, proxy\|rows, status}` | Saves an override and reclassifies the current snapshots |
 | `DELETE /classifications?key=&value=` | | Removes one saved classification (`key` is `symbol`, `cusip` or `description`) and reclassifies the current snapshots in the same write; 400 when there is none |
+| `POST /projection/run` | `{people[{birth_year, retire_year, plan_to_age, ss_cents, ss_start_age}] (1 or 2), savings_cents, withdrawal_cents xor withdrawal_percent, sliders{stocks,bonds,bills,inflation: percent}}` | Validates, runs 10,000 paths, saves the plan to `projection.yaml`, answers `{success_rate, paths, years, ages[person][year], nominal{p10,p50,p90}, today{p10,p50,p90}}` in integer cents. A refused plan saves nothing: a birth year after this year, a retirement year before the birth year, a plan that has ended, or a `projection.yaml` that cannot be read (not UTF-8, a folder, not YAML) or holds more than one plan (400 "The projection file could not be read." or the more-than-one sentence, the file untouched). A file with one entry that is not a valid plan is replaced. Error text holds no number from the plan |
 | `POST /saved-filters` | `{name, accounts[], account_types[], institutions[]}` | Saves a named filter in `filters.yaml`; a name that exists is replaced in its place. Accounts must be account keys; a label or number is refused |
 | `DELETE /saved-filters/{name}` | | Deletes one; 400 when there is none |
 | `POST /backup` | | Writes a database copy to `backups/`, keeps the last three |
@@ -508,6 +518,7 @@ CLI: `portfolio engine` starts the engine; `portfolio ui` starts the web app; `p
 |---|---|
 | `config.yaml` | `keep_processed`, `stale_account_days`, `lookup_max_age_days` (default 90: age after which a stored lookup is checked again), `mixed_dates_days`, `drop_guard_pct`, `cd_short_as_cash`, `stable_value_as`, `sec_user_agent` (contact for SEC requests; no default), `llm_enabled`. The optional OpenFIGI key is in the secrets store (or `OPENFIGI_API_KEY`), not here. Clearing it removes it from the keychain and the file |
 | `overrides.yaml` | Manual classifications and symbol aliases. Format below. Written by the classify screen as well as by hand |
+| `projection.yaml` | The last projection run: `plans:` with one entry. Birth years, amounts in cents, slider values. No account key, label or contact. Written by the engine, owner-only; kept by a purge |
 | `filters.yaml` | Named filters for the Portfolio sidebar: a name, account keys, account types and institutions. No label, number, amount or contact. Written by the sidebar; kept by a purge |
 
 ### `overrides.yaml` format
@@ -537,7 +548,7 @@ These are for tests only, and unset in normal use: `PORTFOLIO_PROVIDER_FIXTURE` 
 | Path | Content |
 |---|---|
 | `portfolio.db` | The database |
-| `config/` | `config.yaml`, `overrides.yaml`, `filters.yaml` |
+| `config/` | `config.yaml`, `overrides.yaml`, `filters.yaml`, `projection.yaml` |
 | `secrets/` | Salt and API keys when no OS keychain exists; owner-only |
 | `inbox/`, `processed/`, `failed/` | Statement files. `PORTFOLIO_INBOX_DIR` can point the inbox at a separate folder |
 | `reports/`, `backups/` | Run reports and database copies |

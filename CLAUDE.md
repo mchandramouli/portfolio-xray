@@ -28,7 +28,7 @@ The build history (old task lists, review notes, deviations, spike findings, des
 ## Rules that always hold
 - Every code change comes with tests.
 - Tests never use the live network. External calls go through recorded fixtures.
-- Money is integer cents in the database and `Decimal` in Python. Never `float`.
+- Money is integer cents in the database and `Decimal` in Python. Never `float`. One exception: the simulated paths of the retirement projection, inside `projection/` only; what leaves it through the API is integer cents.
 - For every position, exposure rows sum to its market value to the cent.
 - A snapshot is a full statement of an account, never a delta.
 - No holding is ever dropped. Unknown securities go to "Unclassified" at full value.

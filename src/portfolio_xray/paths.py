@@ -48,6 +48,10 @@ class DataPaths:
         return self.config_dir / "filters.yaml"
 
     @property
+    def projection_file(self) -> Path:
+        return self.config_dir / "projection.yaml"
+
+    @property
     def secrets_dir(self) -> Path:
         return self.root / "secrets"
 

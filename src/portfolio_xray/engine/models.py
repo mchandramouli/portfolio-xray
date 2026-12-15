@@ -58,3 +58,19 @@ class FilterBody(_Body):
     accounts: list[str] = Field(default_factory=list, max_length=200)
     account_types: list[str] = Field(default_factory=list, max_length=20)
     institutions: list[str] = Field(default_factory=list, max_length=50)
+
+
+class PersonBody(_Body):
+    birth_year: int = Field(ge=1900, le=2200)
+    retire_year: int = Field(ge=1900, le=2200)
+    plan_to_age: int = Field(default=95, ge=1, le=130)
+    ss_cents: int = Field(default=0, ge=0, le=10**12)
+    ss_start_age: int = Field(default=67, ge=1, le=130)
+
+
+class PlanBody(_Body):
+    people: list[PersonBody] = Field(min_length=1, max_length=2)
+    savings_cents: int = Field(default=0, ge=0, le=10**13)
+    withdrawal_cents: int | None = Field(default=None, ge=0, le=10**13)
+    withdrawal_percent: float | None = Field(default=None, ge=0, le=100)
+    sliders: dict[str, float] = Field(default_factory=dict, max_length=4)

@@ -28,6 +28,7 @@ from .models import (
     FilterBody,
     ImportBody,
     KeyBody,
+    PlanBody,
     PurgeBody,
 )
 from .writes import ActionError
@@ -97,6 +98,7 @@ def create_app(
 
     @app.exception_handler(RequestValidationError)
     async def bad_body(_: Request, e: RequestValidationError):
+        # never echo the input: a plan holds ages and amounts
         return JSONResponse({"error": "That request was not understood."}, status_code=422)
 
     @app.exception_handler(NotReady)
@@ -287,6 +289,59 @@ def create_app(
     @app.delete("/saved-filters/{name}")
     def saved_filters_delete(name: str) -> dict:
         return eng.writes.delete_filter(name)
+
+    # --- retirement projection --------------------------------------------------------
+    def _mix():
+        from ..projection.mix import MixError, from_totals
+
+        totals = q.class_totals(eng.read())
+        try:
+            return from_totals(totals), sum(totals.values())
+        except MixError as e:
+            return e, sum(totals.values())
+
+    @app.get("/projection")
+    def projection_get() -> dict:
+        from ..projection import plan as plan_file
+        from ..projection.history import shipped
+        from ..projection.simulate import averages
+
+        problem = None
+        try:
+            saved = plan_file.load(eng.paths.projection_file)
+        except plan_file.InvalidSavedPlan as e:
+            saved, problem = None, str(e)
+        except plan_file.PlanError as e:
+            raise ApiError(str(e), 400) from None
+        mix, total = _mix()
+        ok = not isinstance(mix, Exception)
+        return {
+            "plan": saved.to_dict() if saved else None,
+            "plan_problem": problem,
+            "averages": averages(shipped()),
+            "start_cents": total,
+            "mix": mix.weights() if ok else None,
+            "unmapped_cents": mix.unmapped_cents if ok else total,
+            "history_years": [shipped().years[0], shipped().years[-1]],
+        }
+
+    @app.post("/projection/run")
+    def projection_run(body: PlanBody) -> dict:
+        from ..projection import plan as plan_file
+        from ..projection.history import shipped
+        from ..projection.simulate import report, simulate
+
+        this_year = date.today().year
+        try:
+            plan = plan_file.from_dict(body.model_dump(), this_year)
+        except plan_file.PlanError as e:
+            raise ApiError(str(e), 400) from None
+        mix, total = _mix()
+        if isinstance(mix, Exception):
+            raise ApiError(str(mix), 400)
+        result = simulate(shipped(), plan, total / 100.0, mix, this_year=this_year)
+        eng.writes.save_plan(plan)
+        return report(result)
 
     @app.post("/backup")
     def backup() -> dict:

@@ -7,30 +7,40 @@ Order agreed with the user (2026-12-07): the retirement projection, then MCP sou
 ## 1. Retirement projection (Monte Carlo)
 A view that answers: with this portfolio and these withdrawals, how likely is the money to last?
 
-Decided by the user (2026-12-05):
-- **Method:** Monte Carlo, random yearly draws.
-- **Withdrawal modes:** Y dollars a year, inflation-adjusted; or X% of the starting balance, then inflation-adjusted. Percent of the current balance each year was not chosen.
-- **Return assumptions:** sliders in the left nav.
-- **On the page:** current age and retirement year for self and spouse; withdrawal mode and value; Social Security income and start age.
-- **Volatility and correlations:** shipped as numbers computed once from history. Not computed in the app.
-- **Before retirement:** an "annual savings until retirement" input, zero allowed, which stops when the first person retires. Withdrawals start then. X% is of the balance in that year, not today's.
+Being built as Phase 4 (tasks 4.1 to 4.4 in [tasks.md](tasks.md)). Decided by the user on 2026-12-05 and 2026-12-15.
 
-Proposed by the reviewer, not yet answered:
-- Simulate in real (after-inflation) terms, so no inflation model is needed.
-- Return sliders per asset class (stocks, bonds, cash), blended by the user's actual mix.
-- Volatility editable under an "Advanced" fold.
-- Inputs saved in a file in the data folder.
-- Paths use floats: a written exception to the cents rule, for the simulation only.
-- No taxes in the first version.
+**Built (task 4.2):** the method, the shipped data, the mix and the engine calls are in [design.md](design.md) ("Retirement projection"). Before beta: a written yes from Damodaran (see known-limits).
 
-Open decisions:
-- The horizon, as "plan to age".
-- How Alternatives, Private Equity and Unclassified are treated.
-- Taxes.
-- One Social Security income or two.
-- The source for the shipped numbers. It needs a short spike on a long-history source and its terms; not checked.
+**Inputs**
+- For self and spouse (spouse optional): current age, retirement year, plan-to age (default 95), Social Security yearly amount in today's dollars and start age (default 67, 62 to 70).
+- "Inflation-adjusted annual savings until retirement", zero allowed: entered in today's dollars, it rises with inflation. It stops when the first person retires; withdrawals start then.
+- The starting balance is every open account, with no filter.
+- Ages are asked for and shown; the saved plan holds a birth year, so it does not go out of date.
+- Withdrawal: Y dollars a year, or X% of the balance in the year of retirement. Both then rise with inflation. It is the amount taken out before tax.
+- Sliders at the left: average return for stocks, bonds and cash, and inflation. Each starts at the table's own simple average, with the compounded figure shown beside it; untouched, the projection is history as it was. Moving one shifts every year of that series by the same amount.
+- **Inflation slider:** nominal returns stay as history when it moves, so higher inflation is a pure loss. The page says so.
+- Every run saves the whole plan, sliders included, in a file in the data folder; there is no Save button. The file is a list of plans with one entry, the last run. It is kept by a purge.
 
-Possible later: a second mode that replays actual market years in order, starting from each historical year.
+**Result**
+- The chart and the table can be switched between today's dollars and nominal dollars.
+- The simulation runs until the later of the two plan-to ages.
+
+**Left out of the first version, and said on the page**
+- Social Security above the withdrawal is not reinvested: that year takes nothing out and adds nothing.
+- Taxes. Pensions and other income. A survivor rule: a person's Social Security stops at their plan-to age and the withdrawal does not drop.
+- A mortality model: the question is whether the money lasts to the plan-to age.
+- International holdings behave like US ones. All bonds behave like 10-year Treasuries.
+- Bad years come singly: picking years independently breaks up runs such as 1929 to 1932.
+
+**Money:** paths are floats, a written exception to the cents rule for the simulation only. The API still answers in integer cents.
+
+**Scenarios (task 4.4, the user's idea of 2026-12-15):** a dropdown of historical stretches (Great Depression, the 1970s, the dot-com bust, 2008) applied as a block of actual years at an age the user picks, with the success rate shown with and without it.
+
+Likely follow-ups, named by the user on 2026-12-15, not tasks yet:
+- **Named plans.** The default is history. A person changes a retirement or Social Security age, a slider, or adds a scenario such as the Great Depression at 60, and saves it under a name; the last run stays the working copy. The scenario of task 4.4 is stored inside the plan so a named plan carries it.
+- **Run on a named filter,** to leave out money that is not for retirement: a 529, an HSA, a brokerage account set aside for a child's college.
+
+Possible later: a second mode that replays actual market years in order, starting from each historical year; drawing blocks of years instead of single years; a tax model; an "other income" row.
 
 ## 2. MCP sources
 Pull holdings from a brokerage's MCP server instead of a file.

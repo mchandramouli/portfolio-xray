@@ -15,6 +15,7 @@ from .. import saved_filters, settings, snapshots
 from ..accounts import ACCOUNT_TYPES, Accounts
 from ..classifying import holding_key, rebuild_all, remove_and_reclassify, save_and_reclassify
 from ..config import ConfigError, load_config
+from ..projection import plan as plan_file
 from ..secrets import SecretStore
 
 
@@ -26,6 +27,7 @@ class Writes:
     def __init__(self, engine):
         self.e = engine
         self._filters_mu = threading.Lock()  # filters.yaml is rewritten whole
+        self._projection_mu = threading.Lock()  # so is projection.yaml
 
     @property
     def paths(self):
@@ -205,6 +207,23 @@ class Writes:
         if not gone:
             raise ActionError("There is no saved filter with that name.")
         return {"deleted": name.strip()}
+
+    # --- retirement projection ---------------------------------------------------------
+    def save_plan(self, plan) -> None:
+        """Read the file, then write it, under one lock. A file that cannot be read, or that
+        holds more than one plan, is refused and left byte for byte as it was. One entry that
+        is not a valid plan is replaced."""
+        try:
+            with self._projection_mu:
+                try:
+                    plan_file.load(self.paths.projection_file)
+                except plan_file.InvalidSavedPlan:
+                    pass  # one entry that is not a valid plan: this run replaces it
+                plan_file.save(self.paths.projection_file, plan)
+        except plan_file.PlanError as e:
+            raise ActionError(str(e)) from None
+        except OSError:
+            raise ActionError("The plan could not be saved.") from None
 
     # --- maintenance ------------------------------------------------------------------
     def purge(self, overrides: bool) -> dict:

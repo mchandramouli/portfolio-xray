@@ -31,6 +31,7 @@ What is known to be wrong, missing or unverified in the app as it is. Planned fe
 ## Before beta
 - **The engine API has no login.** On a Python install any local program can call it, as it can already open the page. Decide whether a token is needed.
 - **The data provider's terms:** check that its per-stock data may be redistributed in the bundle.
+- **Projection history:** a written yes from the source's author (Aswath Damodaran) to ship his table, `projection/history.csv`. His pages state no terms.
 - **Database upgrades** start at beta. Until then a schema change means deleting the database and importing again.
 
 ## Not verified

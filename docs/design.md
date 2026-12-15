@@ -267,6 +267,23 @@ Where a file ends up:
 | Purge | Empties everything about the user's holdings, deletes backups and reports, keeps lookups, config, secrets and statement files |
 | CLI | Calls the engine if one is running; otherwise acts as the engine for the length of the command |
 
+## Retirement projection
+Engine only so far (tasks 4.1, 4.2); the view is task 4.3.
+
+| Item | Rule |
+|---|---|
+| Method | Monte Carlo: 10,000 paths, one step a year, one fixed seed, so the same inputs give the same answer. Each year is one actual year of 1928 to 2025 drawn at random from `projection/history.csv`; its stock, bond and bill returns and its inflation are taken together |
+| Data | Damodaran's `histretSP.xls` (S&P 500 with dividends, 10-year Treasury, 3-month bill); inflation is BLS CPI-U via FRED. `projection/SOURCES.md` has the citations |
+| Mix | From the current exposure rows of every open account: US/Intl/Private Equity draw stocks, US/Intl Bonds bonds, Cash bills. Weights are the three series' dollars over their sum, kept at those weights every year. Alternatives, Other and Unclassified have no series: `unmapped_cents` reports them and they take the mix of the rest. No dollars in the three series: refused |
+| One path | Per calendar year, from this year: cash flow at that year's prices (before the first retirement year, plus savings; from it, minus the withdrawal less each person's Social Security, never below zero); balance = (balance + flow) x (1 + mix return); a balance at or under zero fails the path and stays zero; the price level grows by the drawn inflation. The balance reported is after the return; in today's dollars it is divided by the price level after the year |
+| Withdrawal | Dollars a year, or X% of the balance at the start of the retirement year; both then rise with inflation. Social Security above the withdrawal is not reinvested |
+| People | One or two. Retirement is the earlier retirement year (or now); the end is the later plan-to age. Social Security runs from its start age to the plan-to age |
+| Years | A birth year after this year, or a retirement year before the birth year, is refused (the check needs this year, so a plan read back from the file is not checked against the clock) |
+| Sliders | Each of the four averages is optional. Present, every year of that series is shifted by (value minus the series' simple average). Inflation shifts inflation only: nominal returns stay as history |
+| Plan file | `config/projection.yaml`: `plans:`, one entry (the last run), birth years not ages, no account key, label or contact. Owner-only, written atomically, kept by a purge. A file with more than one entry is refused. A run reads the file and writes it under one lock, and never overwrites a file it cannot read or that holds more than one plan: it is refused with the read's sentence and the file is left as it was. A file that cannot be read at all (not UTF-8, a folder, no access) is the sentence "The projection file could not be read.", never an exception. One entry that is not a valid plan is different: `GET` answers 200 with no plan and `plan_problem`, and the next run replaces it |
+| API | `GET /projection`: the saved plan or none, each average (simple and compounded), starting cents, mix, `unmapped_cents`. `POST /projection/run`: validates, saves, runs; answers `success_rate`, `years`, ages, and p10/p50/p90 by year in integer cents, nominal and today's dollars. Errors hold no number from the plan |
+| Money | The simulated paths are floats, a written exception to the cents rule, inside `projection/` only |
+
 ## Container
 | Item | Rule |
 |---|---|
