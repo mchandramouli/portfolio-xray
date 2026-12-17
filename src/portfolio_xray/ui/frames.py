@@ -886,21 +886,30 @@ def retirement_year(body: dict, this_year: int) -> int:
     return max(min(p["retire_year"] for p in body["people"]), this_year)
 
 
+NO_AMOUNT = "–"  # a year before retirement has no withdrawal
+
+
 def projection_table(result: dict, body: dict, today: bool):
-    """The first year, every fifth year after it, the retirement year and the last year."""
+    """Every year, first to last. One "Age" column: the first person's age, or with a spouse both
+    ("58 / 55"). "Withdrawn from portfolio" is the planned withdrawal after Social Security (the
+    middle of the futures where they differ), a dash before retirement; then the percentiles."""
     years = result["years"]
-    n = len(years)
-    retire = min(p["retire_year"] for p in body["people"])
-    keep = {0, n - 1, *range(0, n, 5)}
-    if years[0] <= retire <= years[-1]:
-        keep.add(retire - years[0])
-    keep = sorted(keep)
-    data = result["today" if today else "nominal"]
-    cols = {"Year": [years[i] for i in keep], "Age": [result["ages"][0][i] for i in keep]}
-    if len(result["ages"]) > 1:
-        cols["Spouse's age"] = [result["ages"][1][i] for i in keep]
+    kind = "today" if today else "nominal"
+    ages = result["ages"]
+    if len(ages) > 1:
+        age = [" / ".join(str(a[i]) for a in ages) for i in range(len(years))]
+    else:
+        age = list(ages[0])
+    cols = {
+        "Year": list(years),
+        "Age": age,
+        "Withdrawn from portfolio": [
+            NO_AMOUNT if c is None else whole_dollars(c) for c in result["withdrawn"][kind]
+        ],
+    }
+    data = result[kind]
     for label, q in (("10th percentile", "p10"), ("Median", "p50"), ("90th percentile", "p90")):
-        cols[label] = [whole_dollars(data[q][i]) for i in keep]
+        cols[label] = [whole_dollars(c) for c in data[q]]
     return pd.DataFrame(cols)
 
 

@@ -166,6 +166,56 @@ def grid_text(page):
     )
 
 
+SCROLLER = "[data-testid=stDataFrame] .dvn-scroller"
+
+
+def scroll_state(page):
+    return page.evaluate(
+        f"() => {{ const e = document.querySelector('{SCROLLER}');"
+        " return [e.scrollTop, e.scrollHeight, e.clientHeight, e.scrollWidth, e.clientWidth]; }"
+    )
+
+
+def grid_all(page):
+    """Every row of the table. The grid draws only the rows in view and its text copy holds just
+    those (13 of 41 in the first probe), so this scrolls the grid from top to bottom, reads the
+    copy at each stop and joins the rows by their year. The header comes first."""
+    grid_text(page)
+    page.evaluate(f"() => {{ document.querySelector('{SCROLLER}').scrollTop = 0; }}")
+    seen, order = {}, []
+    for _ in range(80):
+        page.wait_for_timeout(300)
+        for row in grid_text(page):
+            if row[0] not in seen:
+                order.append(row[0])
+            seen[row[0]] = row
+        top, height, shown, _, _ = scroll_state(page)
+        if top + shown >= height - 1:
+            break
+        page.evaluate(f"() => {{ document.querySelector('{SCROLLER}').scrollTop += 250; }}")
+    page.evaluate(f"() => {{ document.querySelector('{SCROLLER}').scrollTop = 0; }}")
+    page.wait_for_timeout(300)
+    return [seen[k] for k in order]
+
+
+HEAD = ["Year", "Age", "Withdrawn from portfolio", "10th percentile", "Median", "90th percentile"]
+
+
+def own_rows(want, today):
+    """The table the test works out itself from the engine's answer."""
+    kind = "today" if today else "nominal"
+    rows = []
+    for i, year in enumerate(want["years"]):
+        w = want["withdrawn"][kind][i]
+        rows.append([
+            str(year),
+            " / ".join(str(a[i]) for a in want["ages"]),
+            "–" if w is None else fr.whole_dollars(w),
+            *(fr.whole_dollars(want[kind][q][i]) for q in ("p10", "p50", "p90")),
+        ])  # fmt: skip
+    return rows
+
+
 def test_the_link_is_after_portfolio_and_absent_with_no_data(tmp_path):
     with stack(tmp_path / "data") as st:
         with playwright_sync.sync_playwright() as p:
@@ -238,10 +288,7 @@ def test_opening_the_view_then_the_run_and_every_check_that_makes_no_call(sample
                 assert len(posts(st)) == n + 1  # the toggle made no call (the test's own is direct)
                 assert page.locator(".ytitle").text_content().strip() == unit
                 assert page.get_by_text("Inputs changed").count() == 0
-                t = fr.projection_table(want, body, today)
-                assert grid_text(page) == [list(t.columns)] + [
-                    [str(v) for v in row] for row in t.itertuples(index=False)
-                ]
+                assert grid_all(page) == [HEAD, *own_rows(want, today)]
             page.close()
         b.close()
 
@@ -296,9 +343,8 @@ def test_percent_mode_and_a_spouse(samples):
         want = own_run(st, body)
         assert page.get_by_text(fr.projection_headline(want, body)).count() == 1
         assert page.get_by_text("and your spouse is").count() >= 1
-        t = fr.projection_table(want, body, True)
-        assert "Spouse's age" in t.columns
-        assert grid_text(page)[0] == list(t.columns)
+        assert grid_text(page)[0] == HEAD  # one age column, not two
+        assert all(re.fullmatch(r"\d+ / \d+", r[1]) for r in grid_all(page)[1:])
         assert page.locator(".x2title").text_content().strip() == "Your age"
         assert len(marker_lines(page)) == 3  # retirement, own Social Security, spouse's
         labels = page.locator(".annotation-text").all_text_contents()
@@ -1195,6 +1241,70 @@ def test_e_the_flash_rules_hold_when_the_box_makes_the_change(samples):
         calls = len(st.calls)
         box(page, "Your age", 57)  # another box: no flash, no call
         assert st.calls_to(MIXRET, calls) == 0 and alpha(figure_style(page)[0]) == 0
+        b.close()
+
+
+# --- task 4.3f: the table, every year ------------------------------------------------------------
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("view", VIEWS, ids=["1280", "1024"])
+def test_f_one_person_every_year_one_age_column_and_the_withdrawn_amount(samples, view, scheme):
+    st = samples
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=view, color_scheme=scheme)
+        open_view(page, st)
+        fill_basics(page)
+        press_run(page, st)
+        body = posts(st)[-1][1]
+        want = own_run(st, body)
+        n = len(posts(st))
+        for today in (True, False):
+            page.get_by_text(
+                "Today's dollars" if today else "Nominal dollars", exact=True
+            ).first.click()
+            page.wait_for_timeout(1000)
+            no_error_block(page)
+            rows = grid_all(page)
+            assert rows[0] == HEAD and "Spouse's age" not in rows[0]
+            assert rows[1:] == own_rows(want, today)
+            years = [int(r[0]) for r in rows[1:]]
+            assert years == list(range(want["years"][0], want["years"][-1] + 1))  # every year
+            kind = "today" if today else "nominal"
+            for r, w in zip(rows[1:], want["withdrawn"][kind], strict=True):
+                assert (r[2] == "–") == (int(r[0]) < RETIRE) == (w is None), r
+            if today:  # dollars mode, no Social Security: the user's own figure every year
+                assert {r[2] for r in rows[1:] if r[2] != "–"} == {"$100,000"}
+            assert len(posts(st)) == n  # the toggle made no call
+        no_error_block(page)
+        # the table has its own height, scrolls inside it, and its last row can be reached
+        grid = page.locator("[data-testid=stDataFrame]").first
+        assert grid.bounding_box()["height"] == pytest.approx(420, abs=2)
+        top, height, shown, wide, narrow = scroll_state(page)
+        assert height > shown + 100 and wide <= narrow  # taller than shown; no sideways scroll
+        assert page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth")
+        b.close()
+
+
+def test_f_two_people_read_both_ages_in_every_row(samples):
+    st = samples
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEWS[1])
+        open_view(page, st)
+        set_you_and_spouse(page, THIS + 6, spouse=THIS + 8)
+        press_run(page, st)
+        body = posts(st)[-1][1]
+        want = own_run(st, body)
+        for today in (True, False):
+            page.get_by_text(
+                "Today's dollars" if today else "Nominal dollars", exact=True
+            ).first.click()
+            page.wait_for_timeout(1000)
+            rows = grid_all(page)
+            assert rows[0] == HEAD and rows[1:] == own_rows(want, today)
+            assert all(re.fullmatch(r"\d+ / \d+", r[1]) for r in rows[1:])
+            assert rows[1][1] == f"{want['ages'][0][0]} / {want['ages'][1][0]}"
+        no_error_block(page)
         b.close()
 
 

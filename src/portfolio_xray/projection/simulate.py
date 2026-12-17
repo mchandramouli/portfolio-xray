@@ -26,6 +26,7 @@ class Result:
     ages: list[list[int]]  # one list per person
     nominal: dict[str, np.ndarray]  # dollars, by year
     today: dict[str, np.ndarray]
+    withdrawn: dict[str, np.ndarray]  # nominal / today: the planned amount, NaN before retirement
 
 
 class ShiftError(ValueError):
@@ -125,6 +126,8 @@ def simulate(
     base = level_then = None
     nominal = np.empty((paths, n))
     today = np.empty((paths, n))
+    wanted_nominal = np.full((paths, n), np.nan)  # the planned withdrawal after Social Security
+    wanted_today = np.full((paths, n), np.nan)  # at the prices of the year it is taken
     for t, year in enumerate(years):
         if year < retire:
             flow = savings * level
@@ -139,7 +142,9 @@ def simulate(
             for p in plan.people:
                 if p.ss_start_age <= year - p.birth_year <= p.plan_to_age:
                     ss = ss + (p.ss_cents / 100.0) * level
-            flow = -np.maximum(0.0, withdrawal - ss)
+            wanted = np.maximum(0.0, withdrawal - ss)  # for every path, failed or not
+            wanted_nominal[:, t], wanted_today[:, t] = wanted, wanted / level
+            flow = -wanted
         balance = (balance + flow) * (1.0 + ret[:, t])
         alive &= balance > 0
         balance = np.where(alive, balance, 0.0)
@@ -154,11 +159,28 @@ def simulate(
         [[y - p.birth_year for y in years] for p in plan.people],
         dict(zip(QUANTILES, np.percentile(nominal, q, axis=0), strict=True)),
         dict(zip(QUANTILES, np.percentile(today, q, axis=0), strict=True)),
+        {
+            "nominal": median_from(wanted_nominal, retire - this_year),
+            "today": median_from(wanted_today, retire - this_year),
+        },
     )
+
+
+def median_from(a: np.ndarray, first: int) -> np.ndarray:
+    """The median over the paths of each year from column `first` on; NaN before it."""
+    out = np.full(a.shape[1], np.nan)
+    if first < a.shape[1]:
+        out[first:] = np.median(a[:, first:], axis=0)
+    return out
 
 
 def to_cents(a: np.ndarray) -> list[int]:
     return [int(x) for x in np.rint(a * 100.0)]
+
+
+def to_cents_or_none(a: np.ndarray) -> list[int | None]:
+    """Integer cents, and None for a year with no amount (NaN)."""
+    return [None if np.isnan(x) else int(np.rint(x * 100.0)) for x in a]
 
 
 def averages(table: History) -> dict[str, dict[str, float]]:
@@ -182,4 +204,5 @@ def report(result: Result) -> dict:
         "ages": result.ages,
         "nominal": {k: to_cents(v) for k, v in result.nominal.items()},
         "today": {k: to_cents(v) for k, v in result.today.items()},
+        "withdrawn": {k: to_cents_or_none(v) for k, v in result.withdrawn.items()},
     }

@@ -384,3 +384,16 @@ def test_an_infinite_birth_year_in_the_file_is_a_plan_problem_not_an_exception(e
     assert eng.post("/projection/run", json=plan_body(savings_cents=7)).status_code == 200
     after = eng.get("/projection").json()
     assert after["plan"]["savings_cents"] == 7 and after["plan_problem"] is None
+
+
+def test_the_run_answers_the_planned_withdrawal_by_year_null_before_retirement(eng):
+    res = eng.post("/projection/run", json=plan_body()).json()
+    n = len(res["years"])
+    w = res["withdrawn"]
+    assert set(w) == {"nominal", "today"} and len(w["nominal"]) == len(w["today"]) == n
+    retire = THIS + 10
+    for y, nom, tod in zip(res["years"], w["nominal"], w["today"], strict=True):
+        if y < retire:
+            assert nom is None and tod is None
+        else:
+            assert isinstance(nom, int) and isinstance(tod, int) and nom >= tod >= 0

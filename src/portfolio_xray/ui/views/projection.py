@@ -11,6 +11,7 @@ import streamlit as st
 from portfolio_xray.engine.client import EngineClient, EngineError
 from portfolio_xray.ui import frames as fr
 
+TABLE_HEIGHT = 420  # pixels: about eleven rows, then it scrolls inside itself
 RAN = "proj_ran"  # {"body": the body last run, "result": the engine's answer}
 BOXES = [f"proj_p{i}_{k}" for i in (0, 1) for k in ("age", "retire", "to", "ss", "ssage")] + [
     "proj_savings", "proj_w_dollars", "proj_w_pct",
@@ -236,7 +237,10 @@ def result_panel(ran: dict, this_year: int) -> None:
     ) or "Today's dollars"  # fmt: skip
     today = unit.startswith("Today")
     st.plotly_chart(fr.projection_figure(result, body, this_year, today), key="proj_fan")
-    st.dataframe(fr.projection_table(result, body, today), hide_index=True, width="stretch")
+    st.dataframe(
+        fr.projection_table(result, body, today), hide_index=True, width="stretch",
+        height=TABLE_HEIGHT,
+    )  # fmt: skip
 
 
 def fold(info: dict) -> None:

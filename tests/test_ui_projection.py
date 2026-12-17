@@ -183,34 +183,50 @@ def full_result(n=41, first=2030, people=1):
     }
     return {"success_rate": 0.9, "paths": 10_000, "years": years,
             "ages": [[58 + i for i in range(n)], [55 + i for i in range(n)]][:people],
-            "nominal": q, "today": {k: [v // 2 for v in col] for k, col in q.items()}}  # fmt: skip
+            "nominal": q, "today": {k: [v // 2 for v in col] for k, col in q.items()},
+            "withdrawn": {  # none before the retirement year 2035, then a figure that moves
+                "nominal": [None if i < 5 else 8_000_000 + i * 1_000 + 50 for i in range(n)],
+                "today": [None if i < 5 else 7_000_000 + i * 100 + 50 for i in range(n)],
+            }}  # fmt: skip
 
 
-def test_the_table_has_the_first_year_every_fifth_the_retirement_year_and_the_last():
-    r = full_result()
-    t = fr.projection_table(r, body(), today=False)
-    assert list(t["Year"]) == [2030, 2035, 2040, 2045, 2050, 2055, 2060, 2065, 2070]
-    t = fr.projection_table(r, body(people=[person(retire_year=2033)]), today=False)
-    assert list(t["Year"])[:4] == [2030, 2033, 2035, 2040] and list(t["Year"])[-1] == 2070
-    t = fr.projection_table(full_result(n=43), body(), today=False)
-    assert list(t["Year"])[-1] == 2072 and 2070 in list(t["Year"])  # the last year is added
+def test_the_table_has_every_year_first_to_last_in_order():
+    for n in (41, 43, 3):
+        t = fr.projection_table(full_result(n=n), body(), today=False)
+        assert list(t["Year"]) == list(range(2030, 2030 + n))
+    # a retirement year in the middle adds no row of its own now
+    t = fr.projection_table(full_result(), body(people=[person(retire_year=2033)]), today=False)
+    assert list(t["Year"]) == list(range(2030, 2071))
 
 
 def test_the_table_columns_and_whole_dollars_in_both_kinds():
     r = full_result()
     t = fr.projection_table(r, body(), today=False)
-    assert list(t.columns) == ["Year", "Age", "10th percentile", "Median", "90th percentile"]
-    assert t.iloc[0].tolist() == [2030, 58, "$1,001", "$2,001", "$3,001"]  # 100,050: half up
+    assert list(t.columns) == [
+        "Year", "Age", "Withdrawn from portfolio", "10th percentile", "Median", "90th percentile",
+    ]  # fmt: skip
+    assert t.iloc[0].tolist() == [2030, 58, "–", "$1,001", "$2,001", "$3,001"]  # 100,050: half up
     td = fr.projection_table(r, body(), today=True)
     assert td.iloc[0]["Median"] == "$1,000"  # 100,025 cents, rounded to whole dollars
 
 
-def test_two_people_add_the_spouses_age_after_age():
+def test_the_withdrawn_column_is_a_dash_before_retirement_and_follows_the_dollar_kind():
+    r = full_result()
+    n = fr.projection_table(r, body(), today=False)["Withdrawn from portfolio"].tolist()
+    d = fr.projection_table(r, body(), today=True)["Withdrawn from portfolio"].tolist()
+    assert n[:5] == ["–"] * 5 and d[:5] == ["–"] * 5
+    assert n[5] == fr.whole_dollars(8_005_050) == "$80,051"
+    assert d[5] == fr.whole_dollars(7_000_550) and d[5] == "$70,006"
+    assert n[5] != d[5]
+
+
+def test_two_people_get_one_age_column_with_both_ages():
     t = fr.projection_table(
         full_result(people=2), body(people=[person(), person(age=55)]), today=False
     )
-    assert list(t.columns)[:3] == ["Year", "Age", "Spouse's age"]
-    assert t.iloc[0]["Spouse's age"] == 55
+    assert "Spouse's age" not in t.columns
+    assert list(t.columns)[:3] == ["Year", "Age", "Withdrawn from portfolio"]
+    assert t.iloc[0]["Age"] == "58 / 55" and t.iloc[40]["Age"] == "98 / 95"
 
 
 def test_whole_dollars_round_half_up_and_keep_the_sign_off_zero():
