@@ -325,11 +325,43 @@ def create_app(
             "history_years": [shipped().years[0], shipped().years[-1]],
         }
 
+    @app.get("/projection/mix-return")
+    def projection_mix_return(
+        stocks: float | None = None,
+        bonds: float | None = None,
+        bills: float | None = None,
+        inflation: float | None = None,
+    ) -> dict:
+        from ..projection import plan as plan_file
+        from ..projection.history import shipped
+        from ..projection.simulate import ShiftError, mix_return
+
+        sliders = {
+            k: v
+            for k, v in (
+                ("stocks", stocks),
+                ("bonds", bonds),
+                ("bills", bills),
+                ("inflation", inflation),
+            )
+            if v is not None
+        }
+        lo, hi = plan_file.SLIDER_RANGE
+        if any(not lo <= v <= hi for v in sliders.values()):  # also refuses nan
+            raise ApiError("A slider value is out of range.", 400)
+        mix, _ = _mix()
+        if isinstance(mix, Exception):
+            raise ApiError(str(mix), 400)
+        try:
+            return mix_return(shipped(), mix, sliders)
+        except ShiftError as e:
+            raise ApiError(str(e), 400) from None
+
     @app.post("/projection/run")
     def projection_run(body: PlanBody) -> dict:
         from ..projection import plan as plan_file
         from ..projection.history import shipped
-        from ..projection.simulate import report, simulate
+        from ..projection.simulate import ShiftError, report, simulate
 
         this_year = date.today().year
         try:
@@ -339,7 +371,10 @@ def create_app(
         mix, total = _mix()
         if isinstance(mix, Exception):
             raise ApiError(str(mix), 400)
-        result = simulate(shipped(), plan, total / 100.0, mix, this_year=this_year)
+        try:
+            result = simulate(shipped(), plan, total / 100.0, mix, this_year=this_year)
+        except ShiftError as e:
+            raise ApiError(str(e), 400) from None
         eng.writes.save_plan(plan)
         return report(result)
 

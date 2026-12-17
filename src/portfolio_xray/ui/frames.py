@@ -701,10 +701,10 @@ def exposures_frame(payload: dict) -> pd.DataFrame:
 # from the engine's own numbers. Nothing here imports from projection/.
 SLIDER_KEYS = ("stocks", "bonds", "bills", "inflation")
 SLIDER_LABELS = {
-    "stocks": "Stocks: average yearly return",
-    "bonds": "Bonds: average yearly return",
-    "bills": "Cash: average yearly return",
-    "inflation": "Inflation: average yearly rise in prices",
+    "stocks": "Stocks: compounded yearly return",
+    "bonds": "Bonds: compounded yearly return",
+    "bills": "Cash: compounded yearly return",
+    "inflation": "Inflation: compounded yearly rise in prices",
 }
 PERSON_BOXES = ("age", "retire_year", "plan_to_age", "ss", "ss_age")
 BOX_LABELS = {
@@ -766,14 +766,22 @@ def missing_box(form: dict) -> str | None:
     return None
 
 
+def slider_home(averages: dict, key: str) -> float:
+    """Where a slider stands at history: the compounded average, to the two decimals it shows."""
+    return round(averages[key]["compounded"], 2)
+
+
+def moved_sliders(values: dict, averages: dict) -> dict:
+    """The sliders off their home, to two decimals (a step of 0.01 leaves float dust). Those at
+    home are left out: that is what is sent to the engine, for a run and for the card."""
+    return {k: round(v, 2) for k, v in values.items() if round(v, 2) != slider_home(averages, k)}
+
+
 def projection_body(form: dict, averages: dict, this_year: int) -> dict:
     """The body of POST /projection/run: birth years, cents, one withdrawal kind. A slider that
     stands at its average (to two decimals) is not sent."""
     dollars = form["mode"] == "dollars"
-    moved = {
-        k: round(v, 2) for k, v in form["sliders"].items()
-        if round(v, 2) != round(averages[k]["simple"], 2)
-    }  # fmt: skip  # two decimals: a step of 0.01 leaves float dust (4.8300000000000001)
+    moved = moved_sliders(form["sliders"], averages)
     return {
         "people": [
             {
@@ -817,8 +825,8 @@ def slider_label(key: str) -> str:
 
 def history_line(avg: dict, years: list[int]) -> str:
     return (
-        f"History {years[0]} to {years[1]}: {avg['simple']:.2f}% "
-        f"(compounded {avg['compounded']:.2f}%)"
+        f"History {years[0]} to {years[1]}: {avg['compounded']:.2f}% compounded "
+        f"({avg['simple']:.2f}% simple average)"
     )
 
 
@@ -957,29 +965,53 @@ def projection_figure(result: dict, body: dict, this_year: int, today: bool):
     return fig
 
 
-def blended_return(mix: dict, values: dict) -> float:
-    """The mix's average yearly return in percent: share x slider value, summed over the three."""
-    return sum(mix[k] * values[k] for k in ("stocks", "bonds", "bills"))
-
-
-def mix_card(mix: dict | None, values: dict, averages: dict) -> dict | None:
-    """What the sidebar shows above the sliders: the blended return, its difference from the
-    same sum at the history averages (None while there is none), and the small line with the
-    shares and the figure after inflation. Recomputed on every slider move."""
+def mix_card(mix: dict | None, answer: dict) -> dict | None:
+    """What the sidebar shows above the sliders, from the engine's answer to
+    GET /projection/mix-return: the figure, its difference from history (None while the two show
+    the same to two decimals) with its direction, and the small line with the shares and the
+    figure after inflation."""
     if not mix:
         return None
-    now = blended_return(mix, values)
-    home = blended_return(mix, {k: round(averages[k]["simple"], 2) for k in SLIDER_KEYS})
-    diff = now - home
+    now, then = round(answer["compounded"], 2), round(answer["history"], 2)
     shares = " · ".join(
         f"{name} {round(mix[k] * 100)}%"
         for name, k in (("Stocks", "stocks"), ("Bonds", "bonds"), ("Cash", "bills"))
     )
     return {
         "figure": f"{now:.2f}%",
-        "diff": f"{diff:+.2f} vs history" if round(diff, 2) != 0 else None,
-        "line": f"{shares} · {now - values['inflation']:.2f}% after inflation",
+        "diff": f"{now - then:+.2f} vs history" if now != then else None,
+        "up": None if now == then else now > then,
+        "line": f"{shares} · {answer['after_inflation']:.2f}% after inflation",
     }
+
+
+def flash_step(last: str | None, n: int, figure: str) -> tuple[int, bool]:
+    """The flash counter: it rises, and the figure flashes, only when the figure's text differs
+    from the one drawn last. Nothing was drawn before on opening, so that does not flash."""
+    if last is not None and last != figure:
+        return n + 1, True
+    return n, False
+
+
+FLASH = "rgb(255,221,87)"
+FLASH_TEXT = "rgb(31,31,31)"  # dark on the yellow in both themes
+
+
+def figure_html(figure: str, n: int, flash: bool) -> str:
+    """The big figure. Only text the page computed goes in. While it flashes the background fades
+    from yellow to nothing and the text from dark to the theme's; the animation's name carries
+    the counter so each change starts it again."""
+    css = (
+        f"@keyframes mixflash{n} {{ 0% {{ background-color: {FLASH}; color: {FLASH_TEXT}; }} "
+        f"50% {{ background-color: {FLASH}; color: {FLASH_TEXT}; }} "
+        f"100% {{ background-color: rgba(255,221,87,0); color: inherit; }} }}"
+    )
+    anim = f"animation: mixflash{n} 1.8s ease-out;" if flash else ""
+    return (
+        f"<style>{css}</style>"
+        f'<div id="mixfig" style="font-size:2.25rem;line-height:1.3;border-radius:6px;'
+        f'padding:0 6px;display:inline-block;{anim}">{figure}</div>'
+    )
 
 
 def mix_line(mix: dict) -> str:

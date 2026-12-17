@@ -23,7 +23,7 @@ def person(**over):
 
 def form(**over):
     f = {"people": [person()], "savings": 30000, "mode": "dollars", "withdrawal": 120000,
-         "sliders": {"stocks": 11.85, "bonds": 4.82, "bills": 3.41, "inflation": 3.11}}  # fmt: skip
+         "sliders": {"stocks": 10.02, "bonds": 4.53, "bills": 3.37, "inflation": 3.04}}  # fmt: skip
     return {**f, **over}
 
 
@@ -50,10 +50,12 @@ def test_percent_mode_sends_the_percent_and_a_null_for_dollars():
 
 
 def test_a_slider_at_its_average_to_two_decimals_is_not_sent_only_a_moved_one():
-    s = {"stocks": 9.85, "bonds": 4.82, "bills": 3.41, "inflation": 3.11}
+    s = {"stocks": 9.85, "bonds": 4.53, "bills": 3.37, "inflation": 3.04}
     assert body(sliders=s)["sliders"] == {"stocks": 9.85}
-    s = {"stocks": 11.85, "bonds": 4.8, "bills": 3.41, "inflation": 3.15}
+    s = {"stocks": 10.02, "bonds": 4.8, "bills": 3.37, "inflation": 3.15}
     assert body(sliders=s)["sliders"] == {"bonds": 4.8, "inflation": 3.15}
+    s = {"stocks": 11.85, "bonds": 4.53, "bills": 3.37, "inflation": 3.04}  # the simple average
+    assert body(sliders=s)["sliders"] == {"stocks": 11.85}  # is a moved value now
 
 
 def test_two_people_send_two_entries_in_order():
@@ -109,7 +111,7 @@ def test_a_saved_percent_plan_and_a_spouse_fill_the_form():
 def test_the_saved_form_sent_back_gives_the_saved_body():
     b = fr.projection_body(
         fr.form_from_plan(saved(), THIS)
-        | {"sliders": {"stocks": 9.85, "bonds": 4.82, "bills": 3.41, "inflation": 3.11}},
+        | {"sliders": {"stocks": 9.85, "bonds": 4.53, "bills": 3.37, "inflation": 3.04}},
         AVG,
         THIS,
     )
@@ -131,14 +133,15 @@ def test_the_blank_form_has_its_starting_values():
 
 # --- the slider text -----------------------------------------------------------------------------
 def test_slider_labels_and_history_lines():
-    assert fr.slider_label("stocks") == "Stocks: average yearly return"
-    assert fr.slider_label("bonds") == "Bonds: average yearly return"
-    assert fr.slider_label("bills") == "Cash: average yearly return"
-    assert fr.slider_label("inflation") == "Inflation: average yearly rise in prices"
+    assert fr.slider_label("stocks") == "Stocks: compounded yearly return"
+    assert fr.slider_label("bonds") == "Bonds: compounded yearly return"
+    assert fr.slider_label("bills") == "Cash: compounded yearly return"
+    assert fr.slider_label("inflation") == "Inflation: compounded yearly rise in prices"
     assert (
         fr.history_line(AVG["stocks"], [1928, 2025])
-        == "History 1928 to 2025: 11.85% (compounded 10.02%)"
+        == "History 1928 to 2025: 10.02% compounded (11.85% simple average)"
     )
+    assert [fr.slider_home(AVG, k) for k in fr.SLIDER_KEYS] == [10.02, 4.53, 3.37, 3.04]
 
 
 # --- the headline --------------------------------------------------------------------------------
@@ -280,53 +283,67 @@ def test_a_marker_outside_the_chart_ages_is_left_out():
 
 
 def test_a_slider_value_is_sent_with_two_decimals():
-    s = {"stocks": 11.85 + 0.01, "bonds": 4.82, "bills": 3.41, "inflation": 3.11}
-    assert body(sliders=s)["sliders"] == {"stocks": 11.86}
+    s = {"stocks": 10.02 + 0.01, "bonds": 4.53, "bills": 3.37, "inflation": 3.04}
+    assert body(sliders=s)["sliders"] == {"stocks": 10.03}
 
 
-# --- task 4.3c (b): the blended return -----------------------------------------------------------
+# --- task 4.3d (d): the mix card, from the engine's answer ----------------------------------------
 MIX = {"stocks": 0.6, "bonds": 0.3, "bills": 0.1}
-HISTORY = {k: round(v["simple"], 2) for k, v in AVG.items()}  # 11.85, 4.82, 3.41, 3.11
+HISTORY = {k: fr.slider_home(AVG, k) for k in fr.SLIDER_KEYS}  # 10.02, 4.53, 3.37, 3.04
 
 
-def card(**moved):
-    return fr.mix_card(MIX, {**HISTORY, **moved}, AVG)
+def answer(compounded=7.0, history=7.0, after=3.9):
+    return {"compounded": compounded, "history": history, "after_inflation": after}
 
 
-def test_the_blended_return_is_the_mix_weighted_sum_of_the_sliders():
-    assert fr.blended_return(MIX, {"stocks": 10.0, "bonds": 5.0, "bills": 3.0}) == pytest.approx(
-        7.8
-    )
+def test_the_sliders_that_moved_are_those_off_their_compounded_average_to_two_decimals():
+    assert fr.moved_sliders(HISTORY, AVG) == {}
+    assert fr.moved_sliders({**HISTORY, "stocks": 8.0049999}, AVG) == {"stocks": 8.0}
+    assert fr.moved_sliders({**HISTORY, "stocks": 10.0199999}, AVG) == {}
+    assert fr.moved_sliders({**HISTORY, "bonds": 5.0, "inflation": 2.0}, AVG) == {
+        "bonds": 5.0, "inflation": 2.0,
+    }  # fmt: skip
 
 
 def test_at_history_there_is_no_difference_line():
-    c = card()
-    blended = 0.6 * 11.85 + 0.3 * 4.82 + 0.1 * 3.41
-    assert c["figure"] == f"{blended:.2f}%" and c["diff"] is None
-    assert c["line"] == f"Stocks 60% · Bonds 30% · Cash 10% · {blended - 3.11:.2f}% after inflation"
+    c = fr.mix_card(MIX, answer(7.004, 7.001, 3.876))
+    assert c["figure"] == "7.00%" and c["diff"] is None and c["up"] is None
+    assert c["line"] == "Stocks 60% · Bonds 30% · Cash 10% · 3.88% after inflation"
 
 
-def test_a_moved_slider_shows_the_signed_difference_and_the_after_inflation_figure():
-    c = card(stocks=12.85)  # one point up: 0.6 of it
-    assert c["diff"] == "+0.60 vs history"
-    assert card(stocks=10.85)["diff"] == "-0.60 vs history"
-    blended = 0.6 * 12.85 + 0.3 * 4.82 + 0.1 * 3.41
-    assert c["figure"] == f"{blended:.2f}%"
-    assert c["line"].endswith(f"{blended - 3.11:.2f}% after inflation")
+def test_a_figure_off_history_shows_the_signed_difference_and_its_direction():
+    up = fr.mix_card(MIX, answer(7.60, 7.00))
+    assert up["diff"] == "+0.60 vs history" and up["up"] is True
+    down = fr.mix_card(MIX, answer(6.40, 7.00))
+    assert down["diff"] == "-0.60 vs history" and down["up"] is False
 
 
-def test_only_the_after_inflation_figure_moves_with_inflation():
-    a, b = card(), card(inflation=4.11)
-    assert a["figure"] == b["figure"] and b["diff"] is None
-    assert a["line"] != b["line"] and "after inflation" in b["line"]
+def test_the_difference_is_of_the_two_figures_as_shown():
+    # 7.004 and 6.996 show as 7.00 and 7.00: no difference line
+    assert fr.mix_card(MIX, answer(7.004, 6.996))["diff"] is None
+    assert fr.mix_card(MIX, answer(7.006, 6.994))["diff"] == "+0.02 vs history"  # 7.01 vs 6.99
 
 
-def test_a_difference_under_half_a_hundredth_is_not_shown():
-    assert card(bills=3.41 + 0.04)["diff"] is None  # 0.1 of 0.04 is 0.004
+def test_the_shares_are_whole_percents_and_no_mix_is_no_card():
+    c = fr.mix_card({"stocks": 0.647, "bonds": 0.177, "bills": 0.176}, answer())
+    assert c["line"].startswith("Stocks 65% · Bonds 18% · Cash 18% · ")
+    assert fr.mix_card(None, answer()) is None
 
 
-def test_no_mix_no_card():
-    assert fr.mix_card(None, HISTORY, AVG) is None
+def test_the_flash_counter_rises_only_when_the_figure_changes_and_not_on_the_first_draw():
+    assert fr.flash_step(None, 0, "7.00%") == (0, False)  # opening
+    assert fr.flash_step("7.00%", 0, "7.00%") == (0, False)  # another box changed
+    assert fr.flash_step("7.00%", 0, "6.40%") == (1, True)
+    assert fr.flash_step("6.40%", 1, "6.40%") == (1, False)
+    assert fr.flash_step("6.40%", 1, "7.00%") == (2, True)
+
+
+def test_the_figure_html_holds_only_the_figure_and_a_keyframe_name():
+    h = fr.figure_html("6.40%", 3, True)
+    assert "6.40%" in h and "mixflash3" in h and 'id="mixfig"' in h
+    assert (
+        "animation" in h and "animation" not in fr.figure_html("6.40%", 3, False).split("<div")[1]
+    )
 
 
 # --- (c) and (d): the chart ----------------------------------------------------------------------

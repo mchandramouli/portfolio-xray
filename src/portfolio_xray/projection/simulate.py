@@ -28,16 +28,67 @@ class Result:
     today: dict[str, np.ndarray]
 
 
+class ShiftError(ValueError):
+    """No shift gives the series that return; the message is a sentence with no amounts."""
+
+
+def compounded(x: np.ndarray) -> float:
+    """The yearly return that gives the same growth over the years of `x`, as a fraction."""
+    return float(np.expm1(np.mean(np.log1p(x))))
+
+
+def solve_shift(x: np.ndarray, target: float) -> float:
+    """The one amount that, added to every year of `x`, makes it compound to `target` (a
+    fraction). Bisection on the amount, between the lowest that keeps every year above -100%
+    and a high one; the compounded return only rises with the amount."""
+    refuse = ShiftError("That return cannot be reached from the history; choose another.")
+    if not np.isfinite(target) or target <= -1.0:
+        raise refuse
+    lo = -1.0 - float(x.min())  # at or below this some year is -100% or worse
+    hi = max(1.0, target + 1.0) + 1.0
+    if compounded(x + hi) < target:
+        raise refuse
+    for _ in range(200):
+        mid = (lo + hi) / 2.0
+        if mid <= lo or mid >= hi:
+            break
+        if mid + float(x.min()) <= -1.0 or compounded(x + mid) < target:
+            lo = mid
+        else:
+            hi = mid
+    amount = (lo + hi) / 2.0
+    if amount + float(x.min()) <= -1.0 or abs(compounded(x + amount) - target) > 1e-9:
+        raise refuse
+    return amount
+
+
 def shifted(table: History, sliders: dict[str, float]) -> dict[str, np.ndarray]:
-    """Each series by year; a slider shifts every year by (value minus the series' average)."""
-    avg = table.averages
+    """Each series by year. A slider is the series' compounded yearly return: the series is
+    moved, every year by the one amount, until it compounds to that value. A series with no
+    slider is the history."""
     out = {}
     for name in ("stocks", "bonds", "bills", "inflation"):
         series = np.array(getattr(table, name), dtype=float)
         if name in sliders:
-            series = series + (sliders[name] / 100.0 - avg[name])
+            series = series + solve_shift(series, sliders[name] / 100.0)
         out[name] = series
     return out
+
+
+def mix_return(table: History, mix: Mix, sliders: dict[str, float]) -> dict[str, float]:
+    """The mix's compounded return, in percent: the mix-weighted yearly returns of the series as
+    shifted (the mix is rebalanced every year), the same with no slider, and the first after the
+    compounded inflation as shifted."""
+
+    def of(s: dict[str, np.ndarray]) -> float:
+        return compounded(
+            mix.stocks * s["stocks"] + mix.bonds * s["bonds"] + mix.bills * s["bills"]
+        )
+
+    s = shifted(table, sliders)
+    now, then = of(s), of(shifted(table, {}))
+    after = (1.0 + now) / (1.0 + compounded(s["inflation"])) - 1.0
+    return {"compounded": now * 100.0, "history": then * 100.0, "after_inflation": after * 100.0}
 
 
 def draws(

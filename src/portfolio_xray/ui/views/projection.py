@@ -48,7 +48,7 @@ def render(client: EngineClient) -> None:
     if info.get("plan_problem"):
         st.warning(info["plan_problem"])
     start = saved and fr.form_from_plan(saved, this_year) or fr.blank_form()
-    sliders = assumptions(avg, years, start["sliders"], info["mix"])
+    sliders = assumptions(client, avg, years, start["sliders"], info["mix"])
     st.markdown(
         f"Starting balance **{fr.fmt_money(info['start_cents'])}**. "
         "All open accounts, as of your latest statements."
@@ -82,16 +82,57 @@ def render(client: EngineClient) -> None:
     fold(info)
 
 
-def assumptions(avg: dict, years: list[int], saved: dict, mix: dict | None = None) -> dict:
-    """The four sliders in the sidebar. A slider starts at the saved value, else at the simple
-    average to two decimals; "Reset to history" puts all four back on new keys."""
+MIXRET = "proj_mixret"  # {"key": what was asked, "answer": the engine's reply}
+LAST_FIG, FLASH_N = "proj_mix_last", "proj_mix_n"
+GOOD, BAD = ":green", ":red"  # Streamlit's own text colours, made for each theme
+
+
+def mix_answer(client: EngineClient, mix: dict, moved: dict) -> dict | None:
+    """The engine's mix return for these slider values. One call per change of the four values
+    (or of the mix); a rerun with the same ones asks nothing. None if the engine refuses."""
+    key = (tuple(sorted(mix.items())), tuple(sorted(moved.items())))
+    kept = st.session_state.get(MIXRET)
+    if kept and kept["key"] == key:
+        return kept["answer"]
+    try:
+        answer = client.get("/projection/mix-return", **moved)
+    except EngineError:
+        return None
+    st.session_state[MIXRET] = {"key": key, "answer": answer}
+    return answer
+
+
+def mix_card(client: EngineClient, mix: dict | None, avg: dict, values: dict) -> None:
+    """Between two lines, above the sliders: the mix's compounded return, big; its difference
+    from history, green or red; the shares and the return after inflation."""
+    st.divider()
+    answer = mix_answer(client, mix, fr.moved_sliders(values, avg)) if mix else None
+    if card := fr.mix_card(mix, answer) if answer else None:
+        n, flash = fr.flash_step(
+            st.session_state.get(LAST_FIG), st.session_state.get(FLASH_N, 0), card["figure"]
+        )
+        st.session_state[LAST_FIG], st.session_state[FLASH_N] = card["figure"], n
+        st.caption("Your mix: compounded yearly return")
+        st.markdown(fr.figure_html(card["figure"], n, flash), unsafe_allow_html=True)
+        if card["diff"]:
+            st.markdown(f"{GOOD if card['up'] else BAD}[{card['diff']}]")
+        st.caption(card["line"])
+    st.divider()
+
+
+def assumptions(
+    client: EngineClient, avg: dict, years: list[int], saved: dict, mix: dict | None = None
+) -> dict:
+    """The mix card, then the four sliders in the sidebar. A slider starts at the saved value,
+    else at its compounded average to two decimals; "Reset to history" puts all four back on
+    new keys."""
     n = st.session_state.get("proj_slider_n", 0)
     values = {}
     with st.sidebar:
         st.header("Assumptions")
         top = st.container()  # drawn last, above the sliders, from their values
         for k in fr.SLIDER_KEYS:
-            home = round(avg[k]["simple"], 2)
+            home = fr.slider_home(avg, k)
             first = home if n else saved.get(k, home)
             values[k] = st.slider(
                 fr.slider_label(k), -5.0, 20.0, float(first), 0.01, format="%.2f%%",
@@ -101,12 +142,8 @@ def assumptions(avg: dict, years: list[int], saved: dict, mix: dict | None = Non
         if st.button("Reset to history", key="proj_reset"):
             st.session_state["proj_slider_n"] = n + 1
             st.rerun()
-        if card := fr.mix_card(mix, values, avg):
-            with top:
-                st.metric("Your mix: average yearly return", card["figure"])
-                if card["diff"]:
-                    st.markdown(card["diff"])
-                st.caption(card["line"])
+        with top:
+            mix_card(client, mix, avg, values)
     return values
 
 

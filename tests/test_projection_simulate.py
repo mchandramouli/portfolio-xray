@@ -120,36 +120,40 @@ def test_same_plan_twice_gives_equal_answers():
         assert np.array_equal(a.nominal[q], b.nominal[q]) and np.array_equal(a.today[q], b.today[q])
 
 
-def test_sliders_at_the_historical_averages_equal_no_sliders():
-    avg = {k: v * 100 for k, v in TABLE.averages.items()}
+def cagr(name):
+    x = np.array(getattr(TABLE, name))
+    return float(np.exp(np.mean(np.log1p(x))) - 1.0)
+
+
+def test_sliders_at_the_compounded_averages_equal_no_sliders():
+    avg = {k: cagr(k) * 100 for k in ("stocks", "bonds", "bills", "inflation")}
     with_sliders = Plan(LONG.people, 0, LONG.withdrawal_cents, None, avg)
     a = simulate(TABLE, LONG, 1_500_000.0, STOCKS, this_year=NOW)
     b = simulate(TABLE, with_sliders, 1_500_000.0, STOCKS, this_year=NOW)
     assert a.success_rate == b.success_rate
-    np.testing.assert_allclose(a.nominal["p50"], b.nominal["p50"], rtol=1e-9)
+    np.testing.assert_allclose(a.nominal["p50"], b.nominal["p50"], rtol=1e-6)
 
 
-def test_a_stocks_slider_two_points_down_lowers_drawn_stock_returns_by_two_points():
+def test_a_stocks_slider_at_9_85_moves_every_year_by_the_amount_that_compounds_to_it():
     base = draws(TABLE, LONG, paths=2_000, years=40)
     slid = draws(TABLE, Plan(LONG.people, 0, LONG.withdrawal_cents, None, {"stocks": 9.85}),
                  paths=2_000, years=40)  # fmt: skip
-    # 9.85 is the average 11.85 less two points, to the two decimals the page shows
-    assert base["stocks"].mean() - slid["stocks"].mean() == pytest.approx(0.02, abs=5e-5)
-    exact = Plan(LONG.people, 0, LONG.withdrawal_cents, None,
-                 {"stocks": TABLE.averages["stocks"] * 100 - 2})  # fmt: skip
-    low = draws(TABLE, exact, paths=2_000, years=40)
-    assert base["stocks"].mean() - low["stocks"].mean() == pytest.approx(0.02, abs=1e-12)
+    moved = slid["stocks"] - base["stocks"]
+    assert np.ptp(moved) < 1e-12  # one amount for every year
+    assert moved[0, 0] == pytest.approx(0.0985 - cagr("stocks"), abs=0.005)
+    assert moved[0, 0] != pytest.approx(0.0985 - cagr("stocks"), abs=1e-5)  # solved, not plain
     for k in ("bonds", "bills", "inflation"):
         assert np.array_equal(base[k], slid[k])
 
 
 def test_inflation_one_point_higher_changes_nothing_but_prices():
     hot = Plan(LONG.people, 0, LONG.withdrawal_cents, None,
-               {"inflation": TABLE.averages["inflation"] * 100 + 1})  # fmt: skip
+               {"inflation": cagr("inflation") * 100 + 1})  # fmt: skip
     base, shifted = draws(TABLE, LONG, 2_000, 40), draws(TABLE, hot, 2_000, 40)
     for k in ("stocks", "bonds", "bills"):
         assert np.array_equal(base[k], shifted[k])  # nominal returns, element for element
-    assert shifted["inflation"].mean() - base["inflation"].mean() == pytest.approx(0.01, abs=1e-12)
+    rise = shifted["inflation"] - base["inflation"]
+    assert np.ptp(rise) < 1e-12 and 0.009 < rise[0, 0] < 0.011
     a = simulate(TABLE, LONG, 1_500_000.0, STOCKS, this_year=NOW)
     b = simulate(TABLE, hot, 1_500_000.0, STOCKS, this_year=NOW)
     assert b.success_rate <= a.success_rate

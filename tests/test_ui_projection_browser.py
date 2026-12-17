@@ -78,11 +78,26 @@ def press_run(page, st):
         time.sleep(0.05)
     assert len(posts(st)) == n + 1, "no call was made"
     page.get_by_text("Running 10,000 simulated futures").wait_for(state="detached", timeout=60000)
-    page.get_by_text("of 10,000 simulated futures").wait_for(timeout=60000)
+    one_headline(page)
     grid_text(page)  # the table has drawn
     page.locator(".ytitle").wait_for(timeout=20000)  # and so has the chart
     settled(page)
     no_error_block(page)
+
+
+def headline(page):
+    return page.locator("[data-testid=stHeading]").filter(has_text="of 10,000 simulated futures")
+
+
+def one_headline(page, timeout=60000):
+    """Wait until exactly one headline is in the page. While the result is redrawn the old and the
+    new can both be there for a moment, so a plain wait on its text is a strict-mode error."""
+    headline(page).first.wait_for(timeout=timeout)
+    page.wait_for_function(
+        """() => [...document.querySelectorAll('[data-testid=stHeading]')]
+        .filter(h => h.textContent.includes('of 10,000 simulated futures')).length === 1""",
+        timeout=timeout,
+    )
 
 
 def posts(st):
@@ -176,7 +191,7 @@ def test_opening_the_view_then_the_run_and_every_check_that_makes_no_call(sample
             assert names.index("Projection") == names.index("Portfolio") + 1
             before = len(st.calls)
             open_view(page, st)
-            for k, home in zip(fr.SLIDER_KEYS, (11.85, 4.82, 3.41, 3.11), strict=True):
+            for k, home in zip(fr.SLIDER_KEYS, (10.02, 4.53, 3.37, 3.04), strict=True):
                 assert slider_value(page, fr.slider_label(k).split(":")[0]) == home
                 assert (
                     page.get_by_text(
@@ -190,7 +205,7 @@ def test_opening_the_view_then_the_run_and_every_check_that_makes_no_call(sample
                 == 1
             )
             assert non_get(st, before) == 0
-            assert page.get_by_text("of 10,000 simulated futures").count() == 0
+            assert headline(page).count() == 0
             # a change of age and a slider move: no call
             box(page, "Your age", 58)
             move_slider(page, "Stocks", 20)
@@ -203,7 +218,7 @@ def test_opening_the_view_then_the_run_and_every_check_that_makes_no_call(sample
             # fill and press: exactly one POST
             page.get_by_role("button", name="Reset to history").click()
             page.wait_for_timeout(800)
-            assert slider_value(page, "Stocks") == 11.85
+            assert slider_value(page, "Stocks") == 10.02
             box(page, "Retirement year", RETIRE)
             n = len(posts(st))
             press_run(page, st)
@@ -240,19 +255,19 @@ def test_a_slider_move_marks_inputs_changed_and_a_run_sends_only_that_slider(sam
         fill_basics(page)
         press_run(page, st)
         n = len(posts(st))
-        move_slider(page, "Stocks", 200)  # step 0.01: 200 presses from 11.85
-        assert slider_value(page, "Stocks") == 9.85
+        move_slider(page, "Stocks", 200)  # step 0.01: 200 presses from 10.02
+        assert slider_value(page, "Stocks") == 8.02
         page.get_by_text("Inputs changed. Press Run Projection to update.").wait_for(timeout=20000)
-        assert page.get_by_text("of 10,000 simulated futures").count() == 1  # the old result
+        one_headline(page)  # the old result, once
         assert len(posts(st)) == n
         press_run(page, st)
-        assert len(posts(st)) == n + 1 and posts(st)[-1][1]["sliders"] == {"stocks": 9.85}
+        assert len(posts(st)) == n + 1 and posts(st)[-1][1]["sliders"] == {"stocks": 8.02}
         assert page.get_by_text("Inputs changed").count() == 0
-        move_slider(page, "Stocks", 5, "ArrowRight")  # 9.90
+        move_slider(page, "Stocks", 5, "ArrowRight")  # 8.07
         page.get_by_text("Inputs changed").wait_for(timeout=20000)
         page.get_by_role("button", name="Reset to history").click()
         page.wait_for_timeout(800)
-        assert slider_value(page, "Stocks") == 11.85 and len(posts(st)) == n + 1
+        assert slider_value(page, "Stocks") == 10.02 and len(posts(st)) == n + 1
         page.get_by_text("Inputs changed").wait_for(timeout=20000)  # the line is back
         b.close()
 
@@ -321,11 +336,12 @@ def test_a_refused_run_says_why_and_keeps_the_last_result(samples):
         open_view(page, st)
         fill_basics(page)
         press_run(page, st)
-        headline = page.get_by_text(re.compile(r"of 10,000 simulated futures")).first.inner_text()
+        one_headline(page)
+        headline_text = headline(page).first.inner_text()
         st.refuse["/projection/run"] = "A test refusal."
         page.get_by_role("button", name="Run Projection").click()
         page.get_by_text("Not run: A test refusal.").wait_for(timeout=20000)
-        assert page.get_by_text(headline).count() >= 1
+        assert page.get_by_text(headline_text).count() >= 1
         b.close()
 
 
@@ -441,7 +457,7 @@ def test_each_slider_steps_one_hundredth_and_comes_back_to_history(samples, view
         press_run(page, st)
         for k in fr.SLIDER_KEYS:
             name = fr.slider_label(k).split(":")[0]
-            home = round(info["averages"][k]["simple"], 2)
+            home = round(info["averages"][k]["compounded"], 2)
             move_slider(page, name, 1, "ArrowRight")
             assert slider_value(page, name) == round(home + 0.01, 2)
             move_slider(page, name, 1, "ArrowLeft")
@@ -547,96 +563,6 @@ def test_c_a_the_withdrawal_is_on_its_own_line_in_both_modes(samples, view):
         b.close()
 
 
-def history_sum(info, values=None):
-    """The blended return the test works out itself from GET /projection."""
-    v = values or {k: round(info["averages"][k]["simple"], 2) for k in fr.SLIDER_KEYS}
-    m = info["mix"]
-    return m["stocks"] * v["stocks"] + m["bonds"] * v["bonds"] + m["bills"] * v["bills"]
-
-
-def card_text(page):
-    """(the figure, the difference line or None, the small line) as drawn in the sidebar."""
-    side = page.locator("[data-testid=stSidebar]")
-    figure = side.locator("[data-testid=stMetricValue]").inner_text().strip()
-    diff = side.get_by_text(re.compile(r"vs history$"))
-    small = side.get_by_text(re.compile(r"after inflation$")).first.inner_text().strip()
-    return figure, (diff.first.inner_text().strip() if diff.count() else None), small
-
-
-@pytest.mark.parametrize("view", VIEWS, ids=["1280", "1024"])
-def test_c_b_the_blended_return_follows_the_sliders_with_no_call(samples, view):
-    st = samples
-    info = st.client.get("/projection")
-    m = info["mix"]
-    shares = " · ".join(
-        f"{n} {round(m[k] * 100)}%"
-        for n, k in (("Stocks", "stocks"), ("Bonds", "bonds"), ("Cash", "bills"))
-    )
-    infl = round(info["averages"]["inflation"]["simple"], 2)
-    with playwright_sync.sync_playwright() as p:
-        b = p.chromium.launch(executable_path=SHELLS[-1])
-        page = b.new_page(viewport=view)
-        before = len(st.calls)
-        open_view(page, st)
-        home = history_sum(info)
-        figure, diff, small = card_text(page)
-        assert figure == f"{home:.2f}%" and diff is None
-        assert small == f"{shares} · {home - infl:.2f}% after inflation"
-        label = page.locator("[data-testid=stSidebar]").get_by_text(
-            "Your mix: average yearly return"
-        )
-        assert label.count() == 1
-        box_ = page.locator("[data-testid=stMetric]").bounding_box()
-        assert 0 <= box_["y"] and box_["y"] + box_["height"] <= view["height"]  # no scrolling
-        # the card is above the four sliders
-        first_slider = page.locator("[data-testid=stSlider]").first.bounding_box()
-        assert box_["y"] + box_["height"] <= first_slider["y"]
-        calls = len(st.calls)
-        move_slider(page, "Stocks", 100)  # 100 steps down: 1.00 point
-        moved = {k: round(info["averages"][k]["simple"], 2) for k in fr.SLIDER_KEYS}
-        moved["stocks"] = round(moved["stocks"] - 1.0, 2)
-        now = history_sum(info, moved)
-        figure, diff, small = card_text(page)
-        assert figure == f"{now:.2f}%"
-        assert diff == f"{now - home:+.2f} vs history"
-        assert small.endswith(f"{now - infl:.2f}% after inflation")
-        move_slider(page, "Inflation", 100, "ArrowRight")  # only the small line changes
-        f2, d2, s2 = card_text(page)
-        assert (
-            f2 == figure
-            and d2 == diff
-            and s2.endswith(f"{now - (infl + 1.0):.2f}% after inflation")
-        )
-        # no write, no run; each rerun re-reads the engine's state and the projection, as always
-        assert {c for c in st.calls[calls:]} <= {("GET", "/state"), ("GET", "/projection")}
-        assert non_get(st, before) == 0
-        page.get_by_role("button", name="Reset to history").click()
-        page.wait_for_timeout(800)
-        settled(page)
-        figure, diff, small = card_text(page)
-        assert figure == f"{home:.2f}%" and diff is None
-        b.close()
-
-
-def test_c_b_a_saved_plan_with_a_moved_slider_opens_on_the_moved_figure(samples):
-    st = samples
-    info = st.client.get("/projection")
-    body = {"people": [{"birth_year": THIS - 58, "retire_year": RETIRE, "plan_to_age": 95,
-                        "ss_cents": 0, "ss_start_age": 67}],
-            "savings_cents": 0, "withdrawal_cents": 10_000_000, "withdrawal_percent": None,
-            "sliders": {"stocks": 9.85}}  # fmt: skip
-    own_run(st, body)
-    moved = {k: round(info["averages"][k]["simple"], 2) for k in fr.SLIDER_KEYS} | {"stocks": 9.85}
-    with playwright_sync.sync_playwright() as p:
-        b = p.chromium.launch(executable_path=SHELLS[-1])
-        page = b.new_page(viewport=VIEWS[1])
-        open_view(page, st)
-        figure, diff, _ = card_text(page)
-        assert figure == f"{history_sum(info, moved):.2f}%"
-        assert diff == f"{history_sum(info, moved) - history_sum(info):+.2f} vs history"
-        b.close()
-
-
 def luminance(rgb):
     def ch(c):
         c /= 255
@@ -654,6 +580,241 @@ def contrast(a, b_):
 def rgb_of(css):
     nums = [float(x) for x in re.findall(r"[\d.]+", css)[:3]]
     return tuple(nums)
+
+
+# --- task 4.3d: the mix card ----------------------------------------------------------------------
+MIXRET = "/projection/mix-return"
+CARD_SIDE = "[data-testid=stSidebar]"
+
+
+def drag_slider(page, label_start, dx):
+    """Drag the thumb sideways by dx pixels and release: one value reaches the page."""
+    one = page.locator("[data-testid=stSlider]").filter(has_text=label_start)
+    value = one.locator("[data-testid=stSliderThumbValue]").bounding_box()
+    track = one.locator('input[type="range"]').bounding_box()
+    x = value["x"] + value["width"] / 2
+    y = track["y"] + track["height"] / 2
+    page.mouse.move(x, y)
+    page.mouse.down()
+    page.mouse.move(x + dx / 2, y, steps=5)
+    page.mouse.move(x + dx, y, steps=5)
+    page.mouse.up()
+
+
+def own_mix(st, **sliders):
+    """The engine's answer, asked directly (not through the counting proxy)."""
+    return st.client.get(MIXRET, **sliders)
+
+
+def card_text(page):
+    """(label, figure, difference or None, the small line) as drawn in the sidebar."""
+    side = page.locator(CARD_SIDE)
+    fig = side.locator("#mixfig")
+    diff = side.get_by_text(re.compile(r"vs history$"))
+    small = side.get_by_text(re.compile(r"after inflation$")).first.inner_text().strip()
+    return (
+        fig.inner_text().strip(),
+        diff.first.inner_text().strip() if diff.count() else None,
+        small,
+    )
+
+
+def expect_card(page, info, ans, home):
+    shares = " · ".join(
+        f"{n} {round(info['mix'][k] * 100)}%"
+        for n, k in (("Stocks", "stocks"), ("Bonds", "bonds"), ("Cash", "bills"))
+    )
+    now, then = round(ans["compounded"], 2), round(home["compounded"], 2)
+    figure, diff, small = card_text(page)
+    assert figure == f"{now:.2f}%"
+    assert diff == (None if now == then else f"{now - then:+.2f} vs history")
+    assert small == f"{shares} · {ans['after_inflation']:.2f}% after inflation"
+
+
+FIG_STYLE = """() => { const e = document.querySelector('#mixfig'); const s = getComputedStyle(e);
+  return [s.backgroundColor, s.color]; }"""
+
+
+def alpha(css):
+    nums = re.findall(r"[\d.]+", css)
+    return float(nums[3]) if len(nums) > 3 else 1.0
+
+
+def figure_style(page):
+    return page.evaluate(FIG_STYLE)
+
+
+def sidebar_bg(page):
+    return page.evaluate(
+        """() => { let e = document.querySelector('[data-testid=stSidebar]');
+        while (e) { const c = getComputedStyle(e).backgroundColor;
+          if (!c.endsWith(', 0)') && c !== 'transparent') return c; e = e.parentElement; }
+        return 'rgb(255,255,255)'; }"""
+    )
+
+
+def diff_colour(page):
+    return page.evaluate(
+        """() => { const e = [...document.querySelectorAll('[data-testid=stSidebar] *')]
+        .filter(n => n.children.length === 0 && /vs history$/.test(n.textContent))[0];
+        return getComputedStyle(e).color; }"""
+    )
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("view", VIEWS, ids=["1280", "1024"])
+def test_d_opening_shows_the_compounded_sliders_and_the_card_at_history(samples, view, scheme):
+    st = samples
+    info = st.client.get("/projection")
+    home = own_mix(st)
+    assert home["compounded"] == home["history"]
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=view, color_scheme=scheme)
+        before = len(st.calls)
+        open_view(page, st)
+        for k, want in zip(fr.SLIDER_KEYS, (10.02, 4.53, 3.37, 3.04), strict=True):
+            assert slider_value(page, fr.slider_label(k).split(":")[0]) == want
+            assert page.get_by_text(fr.slider_label(k), exact=True).count() == 1
+            line = fr.history_line(info["averages"][k], info["history_years"])
+            assert page.get_by_text(line).count() >= 1
+        expect_card(page, info, home, home)
+        assert card_text(page)[1] is None  # no "vs history"
+        side = page.locator(CARD_SIDE)
+        assert side.get_by_text("Your mix: compounded yearly return", exact=True).count() == 1
+        assert alpha(figure_style(page)[0]) == 0  # no flash on opening
+        rules = side.locator("hr")
+        assert rules.count() == 2
+        top, bottom = rules.nth(0).bounding_box(), rules.nth(1).bounding_box()
+        fig = side.locator("#mixfig").bounding_box()
+        assert top["y"] < fig["y"] and fig["y"] + fig["height"] < bottom["y"]
+        assert bottom["y"] < page.locator("[data-testid=stSlider]").first.bounding_box()["y"]
+        assert 0 <= fig["y"] and fig["y"] + fig["height"] <= view["height"]  # no scrolling
+        assert st.calls_to(MIXRET, before) == 1 and non_get(st, before) == 0
+        no_error_block(page)
+        b.close()
+
+
+def test_d_a_run_with_nothing_moved_sends_no_sliders_and_the_answer_is_the_engines(samples):
+    st = samples
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEWS[0])
+        open_view(page, st)
+        fill_basics(page)
+        press_run(page, st)
+        body = posts(st)[-1][1]
+        assert body["sliders"] == {}
+        want = own_run(st, body)
+        assert page.get_by_text(fr.projection_headline(want, body)).count() == 1
+        b.close()
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_d_one_step_down_one_call_a_red_difference_and_a_flash_that_fades(samples, scheme):
+    st = samples
+    info = st.client.get("/projection")
+    home = own_mix(st)
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEWS[0], color_scheme=scheme)
+        open_view(page, st)
+        calls = len(st.calls)
+        drag_slider(page, "Stocks", -120)
+        page.wait_for_function(
+            """() => { const e = document.querySelector('#mixfig'); if (!e) return false;
+            const c = getComputedStyle(e).backgroundColor.match(/[\\d.]+/g);
+            return c.length < 4 || parseFloat(c[3]) > 0.5; }""",
+            timeout=15000,
+            polling="raf",
+        )
+        bg, fg = figure_style(page)  # just after: yellow behind dark text
+        assert alpha(bg) > 0.5 and contrast(rgb_of(fg), rgb_of(bg)) >= 4.5, (scheme, bg, fg)
+        settled(page)
+        assert st.calls_to(MIXRET, calls) == 1  # one call for the one change
+        assert {c for c in st.calls[calls:]} <= {("GET", "/state"), ("GET", "/projection"),
+                                                 ("GET", MIXRET)}  # fmt: skip
+        assert non_get(st, calls) == 0
+        value = slider_value(page, "Stocks")
+        assert value < 10.02
+        ans = own_mix(st, stocks=value)
+        expect_card(page, info, ans, home)
+        assert round(ans["compounded"], 2) < round(home["compounded"], 2)
+        red = rgb_of(diff_colour(page))
+        assert contrast(red, rgb_of(sidebar_bg(page))) >= 3, (scheme, red)
+        assert red[0] > red[1] and red[0] > red[2]  # red
+        page.wait_for_timeout(2500)
+        assert alpha(figure_style(page)[0]) == 0  # the flash has faded
+        no_error_block(page)
+        # typing in another box: no call to the card's route and no flash
+        calls = len(st.calls)
+        box(page, "Your age", 57)
+        assert st.calls_to(MIXRET, calls) == 0
+        assert alpha(figure_style(page)[0]) == 0
+        b.close()
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_d_stocks_above_history_is_green_and_reset_brings_the_card_back(samples, scheme):
+    st = samples
+    info = st.client.get("/projection")
+    home = own_mix(st)
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEWS[0], color_scheme=scheme)
+        open_view(page, st)
+        move_slider(page, "Stocks", 150, "ArrowRight")  # 11.52
+        assert slider_value(page, "Stocks") == 11.52
+        ans = own_mix(st, stocks=11.52)
+        expect_card(page, info, ans, home)
+        assert card_text(page)[1].startswith("+")
+        green = rgb_of(diff_colour(page))
+        assert contrast(green, rgb_of(sidebar_bg(page))) >= 3, (scheme, green)
+        assert green[1] > green[0] and green[1] > green[2]  # green
+        n = len(posts(st))
+        page.get_by_role("button", name="Reset to history").click()
+        page.wait_for_timeout(800)
+        settled(page)
+        expect_card(page, info, home, home)
+        assert card_text(page)[1] is None and len(posts(st)) == n
+        no_error_block(page)
+        b.close()
+
+
+def test_d_a_run_with_a_moved_slider_sends_it_and_the_headline_is_the_engines(samples):
+    st = samples
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEWS[0])
+        open_view(page, st)
+        fill_basics(page)
+        move_slider(page, "Stocks", 1)
+        assert slider_value(page, "Stocks") == 10.01
+        press_run(page, st)
+        body = posts(st)[-1][1]
+        assert body["sliders"] == {"stocks": 10.01}
+        want = own_run(st, body)
+        assert page.get_by_text(fr.projection_headline(want, body)).count() == 1
+        b.close()
+
+
+def test_d_a_saved_plan_with_a_moved_slider_opens_on_the_moved_card_with_no_flash(samples):
+    st = samples
+    info = st.client.get("/projection")
+    home = own_mix(st)
+    body = {"people": [{"birth_year": THIS - 58, "retire_year": RETIRE, "plan_to_age": 95,
+                        "ss_cents": 0, "ss_start_age": 67}],
+            "savings_cents": 0, "withdrawal_cents": 10_000_000, "withdrawal_percent": None,
+            "sliders": {"stocks": 9.85}}  # fmt: skip
+    own_run(st, body)
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEWS[1])
+        open_view(page, st)
+        expect_card(page, info, own_mix(st, stocks=9.85), home)
+        assert slider_value(page, "Stocks") == 9.85
+        assert alpha(figure_style(page)[0]) == 0
+        b.close()
 
 
 @pytest.mark.parametrize("scheme", ["light", "dark"])
