@@ -80,6 +80,7 @@ def main() -> None:
     except (EngineUnreachable, EngineError):
         engine_down()
         return
+    projection.keep_boxes()  # the Projection boxes hold their values while another view is open
     build_navigation(client, state).run()
 
 

@@ -287,6 +287,31 @@ def test_a_slider_value_is_sent_with_two_decimals():
     assert body(sliders=s)["sliders"] == {"stocks": 10.03}
 
 
+# --- task 4.3e: the number box beside a slider ---------------------------------------------------
+def test_a_typed_value_is_taken_to_two_decimals_inside_the_slider_range():
+    assert fr.taken_value(4.37, 3.04) == 4.37
+    assert fr.taken_value(4.5, 3.04) == 4.5
+    assert fr.taken_value(-5.0, 3.04) == -5.0 and fr.taken_value(20.0, 3.04) == 20.0
+    assert fr.taken_value(4.3712, 3.04) == 4.37
+
+
+def test_an_emptied_box_or_a_value_outside_the_range_goes_back_to_the_value_in_use():
+    assert fr.taken_value(None, 3.04) == 3.04
+    assert fr.taken_value(25, 3.04) == 3.04 and fr.taken_value(-9, 3.04) == 3.04
+    assert fr.taken_value(20.01, 3.04) == 3.04 and fr.taken_value(-5.01, 3.04) == 3.04
+
+
+def test_a_start_off_the_slider_range_is_brought_to_its_nearest_end():
+    assert fr.slider_start(10.02) == 10.02 and fr.slider_start(25.0) == 20.0
+    assert fr.slider_start(-9.0) == -5.0
+
+
+def test_the_pair_names_for_assistive_tools():
+    assert [fr.box_label(k) for k in fr.SLIDER_KEYS] == [
+        "Stocks value", "Bonds value", "Cash value", "Inflation value",
+    ]  # fmt: skip
+
+
 # --- task 4.3d (d): the mix card, from the engine's answer ----------------------------------------
 MIX = {"stocks": 0.6, "bonds": 0.3, "bills": 0.1}
 HISTORY = {k: fr.slider_home(AVG, k) for k in fr.SLIDER_KEYS}  # 10.02, 4.53, 3.37, 3.04

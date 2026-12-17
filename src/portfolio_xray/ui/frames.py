@@ -823,6 +823,27 @@ def slider_label(key: str) -> str:
     return SLIDER_LABELS[key]
 
 
+SLIDER_MIN, SLIDER_MAX = -5.0, 20.0
+
+
+def box_label(key: str) -> str:
+    """The number box's name for assistive tools; it is not shown."""
+    return f"{SLIDER_LABELS[key].split(':')[0]} value"
+
+
+def slider_start(value: float) -> float:
+    """A start value inside the slider's range (a saved plan may hold one outside it)."""
+    return min(max(float(value), SLIDER_MIN), SLIDER_MAX)
+
+
+def taken_value(typed: float | None, in_use: float) -> float:
+    """The value in use after something was typed in the box: the typed value to two decimals,
+    or, for an emptied box or a value outside the slider's range, the value that was in use."""
+    if typed is None or not SLIDER_MIN <= typed <= SLIDER_MAX:
+        return in_use
+    return round(float(typed), 2)
+
+
 def history_line(avg: dict, years: list[int]) -> str:
     return (
         f"History {years[0]} to {years[1]}: {avg['compounded']:.2f}% compounded "

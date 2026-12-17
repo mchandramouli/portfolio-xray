@@ -255,15 +255,15 @@ def test_a_slider_move_marks_inputs_changed_and_a_run_sends_only_that_slider(sam
         fill_basics(page)
         press_run(page, st)
         n = len(posts(st))
-        move_slider(page, "Stocks", 200)  # step 0.01: 200 presses from 10.02
-        assert slider_value(page, "Stocks") == 8.02
+        move_slider(page, "Stocks", 20)  # step 0.1: 20 presses down from 10.02 (snapped to 10.0)
+        assert slider_value(page, "Stocks") == 8.0
         page.get_by_text("Inputs changed. Press Run Projection to update.").wait_for(timeout=20000)
         one_headline(page)  # the old result, once
         assert len(posts(st)) == n
         press_run(page, st)
-        assert len(posts(st)) == n + 1 and posts(st)[-1][1]["sliders"] == {"stocks": 8.02}
+        assert len(posts(st)) == n + 1 and posts(st)[-1][1]["sliders"] == {"stocks": 8.0}
         assert page.get_by_text("Inputs changed").count() == 0
-        move_slider(page, "Stocks", 5, "ArrowRight")  # 8.07
+        move_slider(page, "Stocks", 5, "ArrowRight")  # 8.5
         page.get_by_text("Inputs changed").wait_for(timeout=20000)
         page.get_by_role("button", name="Reset to history").click()
         page.wait_for_timeout(800)
@@ -446,7 +446,7 @@ def test_chart_labels_overlap_nothing_and_the_legend_has_two_entries(samples, vi
 
 
 @pytest.mark.parametrize("view", VIEWS, ids=["1280", "1024"])
-def test_each_slider_steps_one_hundredth_and_comes_back_to_history(samples, view):
+def test_each_pair_takes_a_typed_hundredth_and_comes_back_to_history(samples, view):
     st = samples
     info = st.client.get("/projection")
     with playwright_sync.sync_playwright() as p:
@@ -458,16 +458,17 @@ def test_each_slider_steps_one_hundredth_and_comes_back_to_history(samples, view
         for k in fr.SLIDER_KEYS:
             name = fr.slider_label(k).split(":")[0]
             home = round(info["averages"][k]["compounded"], 2)
-            move_slider(page, name, 1, "ArrowRight")
-            assert slider_value(page, name) == round(home + 0.01, 2)
-            move_slider(page, name, 1, "ArrowLeft")
-            assert slider_value(page, name) == home
+            up = round(home + 0.01, 2)
+            type_in(page, name, f"{up:.2f}")
+            assert pair(page, name) == (f"{up:.2f}",) * 2
+            type_in(page, name, f"{home:.2f}")
+            assert pair(page, name) == (f"{home:.2f}",) * 2
             assert page.get_by_text("Inputs changed").count() == 0, k
             n = len(posts(st))
-            move_slider(page, name, 1, "ArrowRight")
+            type_in(page, name, f"{up:.2f}")
             press_run(page, st)
             assert len(posts(st)) == n + 1
-            assert posts(st)[-1][1]["sliders"] == {k: round(home + 0.01, 2)}  # exactly
+            assert posts(st)[-1][1]["sliders"] == {k: up}  # exactly
             page.get_by_role("button", name="Reset to history").click()
             page.wait_for_timeout(800)
             press_run(page, st)
@@ -763,9 +764,10 @@ def test_d_stocks_above_history_is_green_and_reset_brings_the_card_back(samples,
         b = p.chromium.launch(executable_path=SHELLS[-1])
         page = b.new_page(viewport=VIEWS[0], color_scheme=scheme)
         open_view(page, st)
-        move_slider(page, "Stocks", 150, "ArrowRight")  # 11.52
-        assert slider_value(page, "Stocks") == 11.52
-        ans = own_mix(st, stocks=11.52)
+        move_slider(page, "Stocks", 15, "ArrowRight")  # 1.5 up
+        value = slider_value(page, "Stocks")
+        assert value > 11.0
+        ans = own_mix(st, stocks=value)
         expect_card(page, info, ans, home)
         assert card_text(page)[1].startswith("+")
         green = rgb_of(diff_colour(page))
@@ -789,10 +791,11 @@ def test_d_a_run_with_a_moved_slider_sends_it_and_the_headline_is_the_engines(sa
         open_view(page, st)
         fill_basics(page)
         move_slider(page, "Stocks", 1)
-        assert slider_value(page, "Stocks") == 10.01
+        value = slider_value(page, "Stocks")
+        assert value == 9.9  # one tenth down from 10.02, snapped
         press_run(page, st)
         body = posts(st)[-1][1]
-        assert body["sliders"] == {"stocks": 10.01}
+        assert body["sliders"] == {"stocks": value}
         want = own_run(st, body)
         assert page.get_by_text(fr.projection_headline(want, body)).count() == 1
         b.close()
@@ -900,6 +903,298 @@ def test_c_d_the_hover_bubble_shows_the_year_and_three_balances(samples, people)
             assert len(st.calls) == calls  # the hover and the toggle made no call at all
             assert sorted(legend_texts(page)) == ["10th to 90th percentile", "Median"]
             no_error_block(page)
+        b.close()
+
+
+# --- task 4.3e: sliders at tenths, a number box beside each --------------------------------------
+NAMES = {"stocks": "Stocks", "bonds": "Bonds", "bills": "Cash", "inflation": "Inflation"}
+
+
+def box_of(page, name):
+    return page.get_by_label(f"{name} value", exact=True)
+
+
+def pair(page, name):
+    """(the slider's text, the box's text), both as shown."""
+    return f"{slider_value(page, name):.2f}", box_of(page, name).input_value()
+
+
+def checked(page):
+    settled(page)
+    no_error_block(page)
+    assert page.get_by_text("created with a default value").count() == 0
+
+
+def type_in(page, name, text):
+    f = box_of(page, name)
+    f.fill(text)
+    f.press("Enter")
+    page.wait_for_timeout(900)
+    checked(page)
+
+
+def press_slider(page, name, key, times=1):
+    s = page.locator("[data-testid=stSlider]").filter(has_text=name)
+    s.locator('input[type="range"]').focus()
+    for _ in range(times):
+        page.keyboard.press(key)
+        page.wait_for_timeout(500)
+    page.wait_for_timeout(500)
+    checked(page)
+
+
+def step_button(page, name, which):
+    one = page.locator("[data-testid=stNumberInput]").filter(has=box_of(page, name))
+    one.locator(f"[data-testid=stNumberInputStep{which}]").click()
+    page.wait_for_timeout(900)
+    checked(page)
+
+
+def homes(info):
+    return {k: round(info["averages"][k]["compounded"], 2) for k in fr.SLIDER_KEYS}
+
+
+def tenth_up(h):
+    """Where one arrow right lands: the widget snaps (value + 0.1) to the nearest tenth."""
+    return round(round(h + 0.1, 1), 2)
+
+
+def saved_plan(st, sliders):
+    body = {"people": [{"birth_year": THIS - 58, "retire_year": RETIRE, "plan_to_age": 95,
+                        "ss_cents": 0, "ss_start_age": 67}],
+            "savings_cents": 0, "withdrawal_cents": 10_000_000, "withdrawal_percent": None,
+            "sliders": sliders}  # fmt: skip
+    own_run(st, body)
+    return body
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+@pytest.mark.parametrize("view", VIEWS, ids=["1280", "1024"])
+def test_e_opening_has_four_pairs_at_history_on_one_line_and_fitting(samples, view, scheme):
+    st = samples
+    info = st.client.get("/projection")
+    h = homes(info)
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=view, color_scheme=scheme)
+        open_view(page, st)
+        side = page.locator(CARD_SIDE).bounding_box()
+        for k, name in NAMES.items():
+            assert pair(page, name) == (f"{h[k]:.2f}", f"{h[k]:.2f}"), k
+            label = page.get_by_text(fr.slider_label(k), exact=True)
+            assert label.count() == 1
+            one = page.locator("[data-testid=stSlider]").filter(has_text=name)
+            sl, bx = one.bounding_box(), box_of(page, name).bounding_box()
+            lab = label.bounding_box()
+            hist = page.get_by_text(fr.history_line(info["averages"][k], info["history_years"]))
+            hb = hist.first.bounding_box()
+            assert lab["y"] + lab["height"] <= sl["y"] + 4  # the label above the pair
+            assert hb["y"] >= max(sl["y"] + sl["height"], bx["y"] + bx["height"]) - 4  # under it
+            centre = bx["y"] + bx["height"] / 2
+            assert sl["y"] - 4 <= centre <= sl["y"] + sl["height"] + 4  # the slider's line
+            assert bx["x"] >= sl["x"] + sl["width"] - 8  # to the right of it
+            assert bx["x"] + bx["width"] <= side["x"] + side["width"]  # inside the sidebar
+            cut = page.evaluate(
+                "(l) => { const e = document.querySelector(`input[aria-label=\"${l}\"]`);"
+                " return e.scrollWidth > e.clientWidth; }", f"{name} value")  # fmt: skip
+            assert not cut, k  # the box's text is not cut off
+        assert page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth")
+        assert page.evaluate(  # the sidebar's content (its resize handle sticks out by itself)
+            "() => { const e = document.querySelector('[data-testid=stSidebarUserContent]');"
+            " return e.scrollWidth <= e.clientWidth + 1; }"
+        )
+        checked(page)
+        b.close()
+
+
+def test_e_arrows_on_the_slider_move_by_a_tenth_and_the_box_follows(samples):
+    st = samples
+    h = homes(st.client.get("/projection"))
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEWS[1])
+        open_view(page, st)
+        for k, name in NAMES.items():
+            one = tenth_up(h[k])
+            press_slider(page, name, "ArrowRight")
+            assert pair(page, name) == (f"{one:.2f}", f"{one:.2f}"), (k, "right")
+            press_slider(page, name, "ArrowRight")
+            assert pair(page, name) == (f"{one + 0.1:.2f}",) * 2, (k, "right again")
+            press_slider(page, name, "ArrowLeft", 3)
+            assert pair(page, name) == (f"{one - 0.2:.2f}",) * 2, (k, "three left")
+        b.close()
+
+
+def test_e_a_saved_start_off_the_grid_lands_on_the_nearest_tenth_of_the_step(samples):
+    st = samples
+    saved_plan(st, {"stocks": 4.37})
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEWS[0])
+        open_view(page, st)
+        assert pair(page, "Stocks") == ("4.37", "4.37")
+        press_slider(page, "Stocks", "ArrowRight")
+        assert pair(page, "Stocks") == ("4.50", "4.50")  # 4.37 + 0.1 snaps to the nearest tenth
+        b.close()
+
+
+def test_e_the_box_sets_the_slider_the_card_and_one_call(samples):
+    st = samples
+    info = st.client.get("/projection")
+    home = own_mix(st)
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEWS[0])
+        open_view(page, st)
+        calls = len(st.calls)
+        type_in(page, "Bonds", "4.5")
+        assert pair(page, "Bonds") == ("4.50", "4.50")
+        expect_card(page, info, own_mix(st, bonds=4.5), home)
+        assert st.calls_to(MIXRET, calls) == 1 and non_get(st, calls) == 0
+        type_in(page, "Bonds", "4.37")
+        assert pair(page, "Bonds") == ("4.37", "4.37")
+        expect_card(page, info, own_mix(st, bonds=4.37), home)
+        # the buttons step by a tenth. Streamlit rounds the stepped value to one decimal (the
+        # precision of the step), so from 4.37 plus gives 4.50, not 4.47; from a tenth it is exact
+        step_button(page, "Bonds", "Up")
+        assert pair(page, "Bonds") == ("4.50", "4.50")
+        step_button(page, "Bonds", "Down")
+        assert pair(page, "Bonds") == ("4.40", "4.40")
+        step_button(page, "Bonds", "Down")
+        assert pair(page, "Bonds") == ("4.30", "4.30")
+        expect_card(page, info, own_mix(st, bonds=4.3), home)
+        b.close()
+
+
+def test_e_an_emptied_box_and_a_value_out_of_range_go_back_to_the_value_in_use(samples):
+    st = samples
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEWS[0])
+        open_view(page, st)
+        type_in(page, "Inflation", "4.37")
+        calls = len(st.calls)
+        type_in(page, "Inflation", "")
+        assert pair(page, "Inflation") == ("4.37", "4.37")
+        assert st.calls_to(MIXRET, calls) == 0
+        for text in ("25", "-9", "20.01", "-5.01"):
+            type_in(page, "Inflation", text)
+            assert pair(page, "Inflation") == ("4.37", "4.37"), text
+        assert st.calls_to(MIXRET, calls) == 0  # nothing new was asked
+        type_in(page, "Inflation", "20")
+        assert pair(page, "Inflation") == ("20.00", "20.00")  # the ends are inside the range
+        type_in(page, "Inflation", "-5")
+        assert pair(page, "Inflation") == ("-5.00", "-5.00")
+        b.close()
+
+
+def test_e_typing_the_history_value_clears_the_difference_and_a_run_sends_what_is_moved(samples):
+    st = samples
+    info = st.client.get("/projection")
+    h = homes(info)
+    home = own_mix(st)
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEWS[0])
+        open_view(page, st)
+        fill_basics(page)
+        type_in(page, "Bonds", "6")
+        assert card_text(page)[1] is not None
+        type_in(page, "Bonds", f"{h['bonds']:.2f}")
+        assert card_text(page)[1] is None
+        expect_card(page, info, home, home)
+        type_in(page, "Inflation", "4.5")
+        press_run(page, st)
+        body = posts(st)[-1][1]
+        assert body["sliders"] == {"inflation": 4.5}
+        want = own_run(st, body)
+        assert page.get_by_text(fr.projection_headline(want, body)).count() == 1
+        b.close()
+
+
+def test_e_reset_after_moves_by_both_controls_puts_all_four_pairs_back(samples):
+    st = samples
+    info = st.client.get("/projection")
+    h = homes(info)
+    home = own_mix(st)
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEWS[0])
+        open_view(page, st)
+        n = len(posts(st))
+        type_in(page, "Stocks", "6.5")
+        press_slider(page, "Bonds", "ArrowRight", 3)
+        type_in(page, "Cash", "1.25")
+        press_slider(page, "Inflation", "ArrowLeft", 2)
+        page.get_by_role("button", name="Reset to history").click()
+        page.wait_for_timeout(1000)
+        checked(page)
+        for k, name in NAMES.items():
+            assert pair(page, name) == (f"{h[k]:.2f}",) * 2, k
+        expect_card(page, info, home, home)
+        assert card_text(page)[1] is None and len(posts(st)) == n
+        b.close()
+
+
+def test_e_a_saved_plan_with_two_moved_sliders_fills_both_controls_and_runs_unchanged(samples):
+    st = samples
+    saved_plan(st, {"stocks": 6.5, "inflation": 4.37})
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEWS[0])
+        open_view(page, st)
+        assert pair(page, "Stocks") == ("6.50", "6.50")
+        assert pair(page, "Inflation") == ("4.37", "4.37")
+        press_run(page, st)
+        assert posts(st)[-1][1]["sliders"] == {"stocks": 6.5, "inflation": 4.37}
+        b.close()
+
+
+def test_e_away_to_portfolio_and_back_the_pairs_agree_and_hold_their_values(samples):
+    st = samples
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEWS[0])
+        open_view(page, st)
+        type_in(page, "Stocks", "6.5")
+        press_slider(page, "Bonds", "ArrowRight", 2)
+        want = {n: pair(page, n) for n in NAMES.values()}
+        page.get_by_role("link", name="Portfolio", exact=True).click()
+        page.wait_for_timeout(1500)
+        page.get_by_role("link", name="Projection", exact=True).click()
+        page.get_by_label("Your age").wait_for(timeout=30000)
+        settled(page)
+        for name, (sl, bx) in want.items():
+            assert pair(page, name) == (sl, bx) and sl == bx, name
+        checked(page)
+        b.close()
+
+
+def test_e_the_flash_rules_hold_when_the_box_makes_the_change(samples):
+    st = samples
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEWS[0])
+        open_view(page, st)
+        assert alpha(figure_style(page)[0]) == 0  # not on opening
+        f = box_of(page, "Stocks")
+        f.fill("5")
+        f.press("Enter")
+        page.wait_for_function(
+            """() => { const e = document.querySelector('#mixfig'); if (!e) return false;
+            const c = getComputedStyle(e).backgroundColor.match(/[\\d.]+/g);
+            return c.length < 4 || parseFloat(c[3]) > 0.5; }""",
+            timeout=15000,
+            polling="raf",
+        )
+        bg, fg = figure_style(page)
+        assert contrast(rgb_of(fg), rgb_of(bg)) >= 4.5
+        settled(page)
+        page.wait_for_timeout(2500)
+        assert alpha(figure_style(page)[0]) == 0
+        calls = len(st.calls)
+        box(page, "Your age", 57)  # another box: no flash, no call
+        assert st.calls_to(MIXRET, calls) == 0 and alpha(figure_style(page)[0]) == 0
         b.close()
 
 
