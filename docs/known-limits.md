@@ -19,6 +19,7 @@ What is known to be wrong, missing or unverified in the app as it is. Planned fe
 
 ## What the page gets wrong
 - **A scroll made about half a second after OK on Classify lands in the wrong place.** After OK in the Classify modal the whole view is redrawn and is for a moment shorter than the window's scroll position; a wheel scroll that lands in that moment is clamped. Measured 2026-12-09 at 1280x500: a 150 px scroll up 0.6 s after OK ended at 232 where 426 was expected, 2 of 2; at 0.1, 0.3, 1.0 and 1.5 s after OK it was right. Nothing is lost or saved wrongly. Not measured at other window heights. Two fixes (3.41, 3.42 part h) did not close it.
+- **Chart markers one year apart sit close, and their labels touch at 1024 wide** (4.3c). Each label is upright beside its own line, and two lines one year apart are closer together than a label is wide. Not measured at other sizes.
 
 ## Samples and brokers
 - Fidelity: only the 401(k) layout has been seen. A brokerage-account export (tickers, `SPAXX**`, several accounts) has not. **To do:** the user will bring one; it is scrubbed outside the repo first, and only the scrubbed file is committed and tested. The report is the same one as for a 401(k), with the account number and name in its first two columns.

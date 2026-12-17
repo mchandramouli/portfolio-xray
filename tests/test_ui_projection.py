@@ -255,7 +255,7 @@ def test_the_figure_has_a_band_a_median_markers_and_the_axis_title_of_the_unit()
     r = full_result()
     for today, title in ((True, "Today's dollars"), (False, "Nominal dollars")):
         fig = fr.projection_figure(r, body(), THIS, today)
-        assert fig.layout.yaxis.title.text == title and fig.layout.xaxis.title.text == "Your age"
+        assert fig.layout.yaxis.title.text == title and fig.layout.xaxis2.title.text == "Your age"
         legend = [t.name for t in fig.data if t.showlegend is not False]
         assert legend == ["10th to 90th percentile", "Median"]  # exactly two entries
         assert [round(v) for v in fig.data[2].y][:2] == [
@@ -282,3 +282,79 @@ def test_a_marker_outside_the_chart_ages_is_left_out():
 def test_a_slider_value_is_sent_with_two_decimals():
     s = {"stocks": 11.85 + 0.01, "bonds": 4.82, "bills": 3.41, "inflation": 3.11}
     assert body(sliders=s)["sliders"] == {"stocks": 11.86}
+
+
+# --- task 4.3c (b): the blended return -----------------------------------------------------------
+MIX = {"stocks": 0.6, "bonds": 0.3, "bills": 0.1}
+HISTORY = {k: round(v["simple"], 2) for k, v in AVG.items()}  # 11.85, 4.82, 3.41, 3.11
+
+
+def card(**moved):
+    return fr.mix_card(MIX, {**HISTORY, **moved}, AVG)
+
+
+def test_the_blended_return_is_the_mix_weighted_sum_of_the_sliders():
+    assert fr.blended_return(MIX, {"stocks": 10.0, "bonds": 5.0, "bills": 3.0}) == pytest.approx(
+        7.8
+    )
+
+
+def test_at_history_there_is_no_difference_line():
+    c = card()
+    blended = 0.6 * 11.85 + 0.3 * 4.82 + 0.1 * 3.41
+    assert c["figure"] == f"{blended:.2f}%" and c["diff"] is None
+    assert c["line"] == f"Stocks 60% · Bonds 30% · Cash 10% · {blended - 3.11:.2f}% after inflation"
+
+
+def test_a_moved_slider_shows_the_signed_difference_and_the_after_inflation_figure():
+    c = card(stocks=12.85)  # one point up: 0.6 of it
+    assert c["diff"] == "+0.60 vs history"
+    assert card(stocks=10.85)["diff"] == "-0.60 vs history"
+    blended = 0.6 * 12.85 + 0.3 * 4.82 + 0.1 * 3.41
+    assert c["figure"] == f"{blended:.2f}%"
+    assert c["line"].endswith(f"{blended - 3.11:.2f}% after inflation")
+
+
+def test_only_the_after_inflation_figure_moves_with_inflation():
+    a, b = card(), card(inflation=4.11)
+    assert a["figure"] == b["figure"] and b["diff"] is None
+    assert a["line"] != b["line"] and "after inflation" in b["line"]
+
+
+def test_a_difference_under_half_a_hundredth_is_not_shown():
+    assert card(bills=3.41 + 0.04)["diff"] is None  # 0.1 of 0.04 is 0.004
+
+
+def test_no_mix_no_card():
+    assert fr.mix_card(None, HISTORY, AVG) is None
+
+
+# --- (c) and (d): the chart ----------------------------------------------------------------------
+def test_the_marker_lines_are_one_set_colour():
+    fig = fr.projection_figure(full_result(), body(), THIS, True)
+    assert fig.layout.shapes and {s.line.color for s in fig.layout.shapes} == {fr.MARKER_COLOR}
+
+
+def test_hover_heads_name_the_age_and_the_year_and_the_spouse():
+    r = full_result(people=2)
+    one = fr.hover_heads(full_result(), body())
+    assert one[0] == "Age 58 (2030)" and one[14] == "Age 72 (2044)"
+    two = fr.hover_heads(r, body(people=[person(), person(age=55)]))
+    assert two[14] == "Age 72, spouse 69 (2044)"
+
+
+def test_one_bubble_with_the_age_year_and_three_balances_in_the_order_90_median_10():
+    r = full_result()
+    for today in (True, False):
+        fig = fr.projection_figure(r, body(), THIS, today)
+        assert fig.layout.hovermode == "x unified"
+        legend = [t.name for t in fig.data if t.showlegend is not False]
+        assert legend == ["10th to 90th percentile", "Median"]
+        rows = [t for t in fig.data if t.hoverinfo != "skip"]
+        assert len(rows) == 3  # no fourth series in the bubble
+        data = r["today" if today else "nominal"]
+        order = (("p90", "90th percentile"), ("p50", "Median"), ("p10", "10th percentile"))
+        for t, (q, label) in zip(rows, order, strict=True):
+            assert t.customdata[3].endswith(f"{label}  {fr.whole_dollars(data[q][3])}"), (q, today)
+        assert rows[0].x[3] == "Age 61 (2033)"  # the bubble's first line is the category
+        assert all(t.hovertemplate == "%{customdata}<extra></extra>" for t in rows)

@@ -897,31 +897,89 @@ def marker_groups(markers: list[tuple[int, str]], lo: int, hi: int) -> list[tupl
     return [(x, " and ".join(labels)) for x, labels in sorted(by_x.items())]
 
 
+MARKER_COLOR = "rgb(214,69,39)"  # red-orange: the median and band are blue; set, not themed
+
+
+def hover_heads(result: dict, body: dict) -> list[str]:
+    """The first line of the hover bubble for each year: "Age 72 (2040)", and with a spouse
+    "Age 72, spouse 69 (2040)"."""
+    out = []
+    for i, year in enumerate(result["years"]):
+        ages = [a[i] for a in result["ages"]]
+        who = f"Age {ages[0]}" + (f", spouse {ages[1]}" if len(ages) > 1 else "")
+        out.append(f"{who} ({year})")
+    return out
+
+
 def projection_figure(result: dict, body: dict, this_year: int, today: bool):
     import plotly.graph_objects as go
 
-    data = result["today" if today else "nominal"]
+    data = result["today"] if today else result["nominal"]
     ages = result["ages"][0]
     unit = "Today's dollars" if today else "Nominal dollars"
+    heads = hover_heads(result, body)
+    n = len(ages)
     fig = go.Figure()
-    fig.add_trace(go.Scatter(x=ages, y=[v / 100 for v in data["p90"]], mode="lines",
-                             line={"width": 0}, hoverinfo="skip", showlegend=False))  # fmt: skip
-    fig.add_trace(go.Scatter(x=ages, y=[v / 100 for v in data["p10"]], mode="lines",
-                             line={"width": 0}, fill="tonexty", fillcolor="rgba(31,119,180,0.2)",
-                             name="10th to 90th percentile", hoverinfo="skip"))  # fmt: skip
-    fig.add_trace(go.Scatter(x=ages, y=[v / 100 for v in data["p50"]], mode="lines",
-                             line={"width": 2, "color": "rgb(31,119,180)"}, name="Median"))  # fmt: skip # noqa: E501
+    # The axis is a category axis whose categories are the bubble's first line ("Age 72
+    # (2040)"), so the bubble's title is that line; the ticks are relabelled with the age. The
+    # band is one filled shape that takes no hover. The bubble's rows are three traces in the
+    # order wanted: 90th percentile, median, 10th percentile.
+    dollars = {q: [v / 100 for v in data[q]] for q in ("p10", "p50", "p90")}
+    fig.add_trace(go.Scatter(x=[*heads, *heads[::-1]], y=[*dollars["p90"], *dollars["p10"][::-1]],
+                             mode="lines", line={"width": 0}, fill="toself",
+                             fillcolor="rgba(31,119,180,0.2)", name="10th to 90th percentile",
+                             hoverinfo="skip"))  # fmt: skip
+    for q, label, width in (("p90", "90th percentile", 0), ("p50", "Median", 2),
+                            ("p10", "10th percentile", 0)):  # fmt: skip
+        rows = [f"{label}  {whole_dollars(data[q][i])}" for i in range(n)]
+        line = {"width": width, **({"color": "rgb(31,119,180)"} if width else {})}
+        fig.add_trace(go.Scatter(x=heads, y=dollars[q], mode="lines", line=line,
+                                 name=label, showlegend=(q == "p50"), customdata=rows,
+                                 hovertemplate="%{customdata}<extra></extra>"))  # fmt: skip
     # Each label is set upright along its own line, to the left of it, at the top: its box is
     # a line's width wide, so it cannot reach another marker's line or label, and markers in
-    # one year are one line with one label.
+    # one year are one line with one label. On a category axis a position is the year's index.
     for x, label in marker_groups(projection_markers(body, this_year), ages[0], ages[-1]):
-        fig.add_vline(x=x, line_dash="dot")
-        fig.add_annotation(x=x, y=1, xref="x", yref="paper", text=label, textangle=-90,
+        at = x - ages[0]
+        fig.add_vline(x=at, line_dash="dot", line_color=MARKER_COLOR)
+        fig.add_annotation(x=at, y=1, xref="x", yref="paper", text=label, textangle=-90,
                            showarrow=False, xanchor="right", yanchor="top", xshift=-2)  # fmt: skip
-    fig.update_layout(xaxis_title="Your age", yaxis_title=unit, yaxis_tickprefix="$",
-                      yaxis_tickformat=",.0f", height=380, margin={"t": 20, "b": 40},
+    fig.update_layout(yaxis_title=unit, yaxis_tickprefix="$", yaxis_tickformat=",.0f",
+                      height=380, margin={"t": 20, "b": 40}, hovermode="x unified",
                       legend={"orientation": "h", "y": -0.25})  # fmt: skip
+    fig.add_trace(go.Scatter(x=[ages[0], ages[-1]], y=[None, None], xaxis="x2", mode="markers",
+                             showlegend=False, hoverinfo="skip"))  # fmt: skip
+    # The category axis carries the bubble's title but shows nothing; a plain age axis lies over
+    # it (a tick label on a category axis would replace the title when the pointer is on it).
+    fig.update_xaxes(type="category", range=[0, n - 1], showticklabels=False, ticks="")
+    fig.update_layout(xaxis2={"overlaying": "x", "side": "bottom", "range": [ages[0], ages[-1]],
+                              "title": "Your age", "showgrid": False, "zeroline": False})  # fmt: skip  # noqa: E501
     return fig
+
+
+def blended_return(mix: dict, values: dict) -> float:
+    """The mix's average yearly return in percent: share x slider value, summed over the three."""
+    return sum(mix[k] * values[k] for k in ("stocks", "bonds", "bills"))
+
+
+def mix_card(mix: dict | None, values: dict, averages: dict) -> dict | None:
+    """What the sidebar shows above the sliders: the blended return, its difference from the
+    same sum at the history averages (None while there is none), and the small line with the
+    shares and the figure after inflation. Recomputed on every slider move."""
+    if not mix:
+        return None
+    now = blended_return(mix, values)
+    home = blended_return(mix, {k: round(averages[k]["simple"], 2) for k in SLIDER_KEYS})
+    diff = now - home
+    shares = " · ".join(
+        f"{name} {round(mix[k] * 100)}%"
+        for name, k in (("Stocks", "stocks"), ("Bonds", "bonds"), ("Cash", "bills"))
+    )
+    return {
+        "figure": f"{now:.2f}%",
+        "diff": f"{diff:+.2f} vs history" if round(diff, 2) != 0 else None,
+        "line": f"{shares} · {now - values['inflation']:.2f}% after inflation",
+    }
 
 
 def mix_line(mix: dict) -> str:

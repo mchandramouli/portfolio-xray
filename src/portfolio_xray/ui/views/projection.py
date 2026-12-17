@@ -48,7 +48,7 @@ def render(client: EngineClient) -> None:
     if info.get("plan_problem"):
         st.warning(info["plan_problem"])
     start = saved and fr.form_from_plan(saved, this_year) or fr.blank_form()
-    sliders = assumptions(avg, years, start["sliders"])
+    sliders = assumptions(avg, years, start["sliders"], info["mix"])
     st.markdown(
         f"Starting balance **{fr.fmt_money(info['start_cents'])}**. "
         "All open accounts, as of your latest statements."
@@ -82,13 +82,14 @@ def render(client: EngineClient) -> None:
     fold(info)
 
 
-def assumptions(avg: dict, years: list[int], saved: dict) -> dict:
+def assumptions(avg: dict, years: list[int], saved: dict, mix: dict | None = None) -> dict:
     """The four sliders in the sidebar. A slider starts at the saved value, else at the simple
     average to two decimals; "Reset to history" puts all four back on new keys."""
     n = st.session_state.get("proj_slider_n", 0)
     values = {}
     with st.sidebar:
         st.header("Assumptions")
+        top = st.container()  # drawn last, above the sliders, from their values
         for k in fr.SLIDER_KEYS:
             home = round(avg[k]["simple"], 2)
             first = home if n else saved.get(k, home)
@@ -100,6 +101,12 @@ def assumptions(avg: dict, years: list[int], saved: dict) -> dict:
         if st.button("Reset to history", key="proj_reset"):
             st.session_state["proj_slider_n"] = n + 1
             st.rerun()
+        if card := fr.mix_card(mix, values, avg):
+            with top:
+                st.metric("Your mix: average yearly return", card["figure"])
+                if card["diff"]:
+                    st.markdown(card["diff"])
+                st.caption(card["line"])
     return values
 
 
@@ -125,9 +132,9 @@ def the_form(start: dict, sliders: dict, this_year: int) -> dict:
     if st.checkbox("Include a spouse", value=len(start["people"]) > 1, key="proj_spouse"):
         spouse = start["people"][1] if len(start["people"]) > 1 else None
         people.append(person_boxes(1, spouse, this_year, "your spouse"))
-    f, g, h = st.columns([2, 2, 1])
-    savings = number(f, "Inflation-adjusted annual savings until retirement", "proj_savings",
+    savings = number(st, "Inflation-adjusted annual savings until retirement", "proj_savings",
                      0, 10**9, start["savings"], 1000)  # fmt: skip
+    g, h = st.columns([2, 1])  # the withdrawal: the choice, with its box beside it
     mode = g.radio(
         "Withdrawal", ["Dollars a year", "Percent of the balance at retirement"],
         index=0 if start["mode"] == "dollars" else 1, horizontal=True, key="proj_mode",

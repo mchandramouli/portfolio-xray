@@ -6,6 +6,7 @@ import json
 import re
 import time
 from datetime import date
+from pathlib import Path
 
 import pytest
 
@@ -283,7 +284,7 @@ def test_percent_mode_and_a_spouse(samples):
         t = fr.projection_table(want, body, True)
         assert "Spouse's age" in t.columns
         assert grid_text(page)[0] == list(t.columns)
-        assert page.locator(".xtitle").text_content().strip() == "Your age"
+        assert page.locator(".x2title").text_content().strip() == "Your age"
         assert len(marker_lines(page)) == 3  # retirement, own Social Security, spouse's
         labels = page.locator(".annotation-text").all_text_contents()
         assert "Retirement" in labels and "Social Security" in labels
@@ -423,8 +424,7 @@ def test_chart_labels_overlap_nothing_and_the_legend_has_two_entries(samples, vi
                     assert not (l1 <= (left + right) / 2 <= r1), (labels[i], lines[j])
         if case == "two in one year":
             assert labels[0][0] == "Retirement and Social Security"
-        texts = page.locator(".js-plotly-plot .legendtext").all_text_contents()
-        assert sorted(texts) == ["10th to 90th percentile", "Median"]  # exactly the two
+        assert sorted(legend_texts(page)) == ["10th to 90th percentile", "Median"]  # exactly two
         no_error_block(page)
         b.close()
 
@@ -514,3 +514,234 @@ def test_boxes_keep_their_values_when_a_row_or_a_kind_is_hidden(samples):
             assert page.get_by_label(label, exact=True).input_value() == v, label
         assert page.get_by_label("Before tax, today's $").input_value() == "300000"
         b.close()
+
+
+# --- task 4.3c ------------------------------------------------------------------------------------
+def rect(page, locator):
+    return locator.bounding_box()
+
+
+@pytest.mark.parametrize("view", VIEWS, ids=["1280", "1024"])
+def test_c_a_the_withdrawal_is_on_its_own_line_in_both_modes(samples, view):
+    st = samples
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=view)
+        open_view(page, st)
+        for mode in ("Dollars a year", "Percent of the balance at retirement"):
+            page.get_by_text(mode, exact=True).click()
+            page.wait_for_timeout(800)
+            settled(page)
+            savings = page.get_by_label("Inflation-adjusted annual savings until retirement")
+            choice = page.get_by_text(mode, exact=True)
+            amount = page.get_by_label(
+                "Before tax, today's $" if mode.startswith("Dollars") else "Percent", exact=True
+            )
+            sb, cb, ab = savings.bounding_box(), choice.bounding_box(), amount.bounding_box()
+            assert sb["y"] + sb["height"] <= cb["y"], (sb, cb)  # the savings line is above
+            centre = ab["y"] + ab["height"] / 2
+            assert cb["y"] - 8 <= centre <= cb["y"] + cb["height"] + 8, (cb, ab)  # one line
+            assert ab["x"] > cb["x"]  # the box is beside the choice
+            assert page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth")
+            no_error_block(page)
+        b.close()
+
+
+def history_sum(info, values=None):
+    """The blended return the test works out itself from GET /projection."""
+    v = values or {k: round(info["averages"][k]["simple"], 2) for k in fr.SLIDER_KEYS}
+    m = info["mix"]
+    return m["stocks"] * v["stocks"] + m["bonds"] * v["bonds"] + m["bills"] * v["bills"]
+
+
+def card_text(page):
+    """(the figure, the difference line or None, the small line) as drawn in the sidebar."""
+    side = page.locator("[data-testid=stSidebar]")
+    figure = side.locator("[data-testid=stMetricValue]").inner_text().strip()
+    diff = side.get_by_text(re.compile(r"vs history$"))
+    small = side.get_by_text(re.compile(r"after inflation$")).first.inner_text().strip()
+    return figure, (diff.first.inner_text().strip() if diff.count() else None), small
+
+
+@pytest.mark.parametrize("view", VIEWS, ids=["1280", "1024"])
+def test_c_b_the_blended_return_follows_the_sliders_with_no_call(samples, view):
+    st = samples
+    info = st.client.get("/projection")
+    m = info["mix"]
+    shares = " · ".join(
+        f"{n} {round(m[k] * 100)}%"
+        for n, k in (("Stocks", "stocks"), ("Bonds", "bonds"), ("Cash", "bills"))
+    )
+    infl = round(info["averages"]["inflation"]["simple"], 2)
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=view)
+        before = len(st.calls)
+        open_view(page, st)
+        home = history_sum(info)
+        figure, diff, small = card_text(page)
+        assert figure == f"{home:.2f}%" and diff is None
+        assert small == f"{shares} · {home - infl:.2f}% after inflation"
+        label = page.locator("[data-testid=stSidebar]").get_by_text(
+            "Your mix: average yearly return"
+        )
+        assert label.count() == 1
+        box_ = page.locator("[data-testid=stMetric]").bounding_box()
+        assert 0 <= box_["y"] and box_["y"] + box_["height"] <= view["height"]  # no scrolling
+        # the card is above the four sliders
+        first_slider = page.locator("[data-testid=stSlider]").first.bounding_box()
+        assert box_["y"] + box_["height"] <= first_slider["y"]
+        calls = len(st.calls)
+        move_slider(page, "Stocks", 100)  # 100 steps down: 1.00 point
+        moved = {k: round(info["averages"][k]["simple"], 2) for k in fr.SLIDER_KEYS}
+        moved["stocks"] = round(moved["stocks"] - 1.0, 2)
+        now = history_sum(info, moved)
+        figure, diff, small = card_text(page)
+        assert figure == f"{now:.2f}%"
+        assert diff == f"{now - home:+.2f} vs history"
+        assert small.endswith(f"{now - infl:.2f}% after inflation")
+        move_slider(page, "Inflation", 100, "ArrowRight")  # only the small line changes
+        f2, d2, s2 = card_text(page)
+        assert (
+            f2 == figure
+            and d2 == diff
+            and s2.endswith(f"{now - (infl + 1.0):.2f}% after inflation")
+        )
+        # no write, no run; each rerun re-reads the engine's state and the projection, as always
+        assert {c for c in st.calls[calls:]} <= {("GET", "/state"), ("GET", "/projection")}
+        assert non_get(st, before) == 0
+        page.get_by_role("button", name="Reset to history").click()
+        page.wait_for_timeout(800)
+        settled(page)
+        figure, diff, small = card_text(page)
+        assert figure == f"{home:.2f}%" and diff is None
+        b.close()
+
+
+def test_c_b_a_saved_plan_with_a_moved_slider_opens_on_the_moved_figure(samples):
+    st = samples
+    info = st.client.get("/projection")
+    body = {"people": [{"birth_year": THIS - 58, "retire_year": RETIRE, "plan_to_age": 95,
+                        "ss_cents": 0, "ss_start_age": 67}],
+            "savings_cents": 0, "withdrawal_cents": 10_000_000, "withdrawal_percent": None,
+            "sliders": {"stocks": 9.85}}  # fmt: skip
+    own_run(st, body)
+    moved = {k: round(info["averages"][k]["simple"], 2) for k in fr.SLIDER_KEYS} | {"stocks": 9.85}
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEWS[1])
+        open_view(page, st)
+        figure, diff, _ = card_text(page)
+        assert figure == f"{history_sum(info, moved):.2f}%"
+        assert diff == f"{history_sum(info, moved) - history_sum(info):+.2f} vs history"
+        b.close()
+
+
+def luminance(rgb):
+    def ch(c):
+        c /= 255
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+    r, g, b_ = rgb
+    return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b_)
+
+
+def contrast(a, b_):
+    hi, lo = sorted((luminance(a), luminance(b_)), reverse=True)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def rgb_of(css):
+    nums = [float(x) for x in re.findall(r"[\d.]+", css)[:3]]
+    return tuple(nums)
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_c_c_the_marker_lines_are_one_colour_that_shows_in_both_themes(samples, scheme):
+    st = samples
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEWS[0], color_scheme=scheme)
+        open_view(page, st)
+        set_you_and_spouse(page, THIS + 6, spouse=THIS + 8)
+        press_run(page, st)
+        strokes = page.evaluate(
+            """() => [...document.querySelectorAll('.js-plotly-plot .shapelayer path')]
+            .map(p => getComputedStyle(p).stroke)"""
+        )
+        assert len(strokes) == 3 and len(set(strokes)) == 1  # one colour for all
+        line = rgb_of(strokes[0])
+        assert line == rgb_of(fr.MARKER_COLOR)
+        bg = page.evaluate(
+            "() => getComputedStyle(document.querySelector('[data-testid=stApp]')).backgroundColor"
+        )
+        assert contrast(line, rgb_of(bg)) >= 3, (scheme, line, bg)
+        no_error_block(page)
+        b.close()
+
+
+def legend_texts(page):
+    """The legend's texts. The hover bubble reuses the class `legendtext` for its rows, so the
+    pointer is moved off the chart and only the legend of the info layer is read."""
+    page.mouse.move(0, 0)
+    page.wait_for_timeout(500)
+    return page.locator(".js-plotly-plot .infolayer > .legend .legendtext").all_text_contents()
+
+
+def hover_at(page, frac):
+    plot = page.locator(".js-plotly-plot .nsewdrag").first
+    plot.scroll_into_view_if_needed()  # the chart is below the fold at 720 high
+    box_ = plot.bounding_box()
+    page.mouse.move(box_["x"] + box_["width"] * frac, box_["y"] + box_["height"] * 0.5)
+    page.wait_for_timeout(700)
+    return page.locator(".js-plotly-plot .hoverlayer text").all_text_contents()
+
+
+@pytest.mark.parametrize("people", [1, 2])
+def test_c_d_the_hover_bubble_shows_the_year_and_three_balances(samples, people):
+    st = samples
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEWS[0])
+        open_view(page, st)
+        if people == 2:
+            set_you_and_spouse(page, THIS + 6, spouse=THIS + 8)
+        else:
+            fill_basics(page)
+        press_run(page, st)
+        body = posts(st)[-1][1]
+        want = own_run(st, body)
+        heads = fr.hover_heads(want, body)
+        n = len(heads)
+        for today in (True, False):
+            page.get_by_text(
+                "Today's dollars" if today else "Nominal dollars", exact=True
+            ).first.click()
+            page.wait_for_timeout(1000)
+            settled(page)
+            data = want["today" if today else "nominal"]
+            calls = len(st.calls)
+            for frac in (0.25, 0.75):
+                texts = " ".join(t.replace("\xa0", " ") for t in hover_at(page, frac))
+                idx = next((i for i, h in enumerate(heads) if h in texts), None)
+                assert idx is not None, (texts, heads[:3])
+                assert abs(idx - frac * (n - 1)) <= 1.5, (frac, idx, n)  # the nearest year
+                parts = [heads[idx]] + [
+                    f"{label}  {fr.whole_dollars(data[q][idx])}"
+                    for q, label in (("p90", "90th percentile"), ("p50", "Median"),
+                                     ("p10", "10th percentile"))
+                ]  # fmt: skip
+                squeezed = re.sub(r"\s+", " ", texts)
+                at = 0
+                for part in parts:  # all there, in this order
+                    at = squeezed.index(re.sub(r"\s+", " ", part), at) + 1
+                assert squeezed.count("percentile") == 2 and squeezed.count("Median") == 1
+            assert len(st.calls) == calls  # the hover and the toggle made no call at all
+            assert sorted(legend_texts(page)) == ["10th to 90th percentile", "Median"]
+            no_error_block(page)
+        b.close()
+
+
+def test_c_e_the_known_limit_is_written_down():
+    text = (Path(__file__).parents[1] / "docs/known-limits.md").read_text()
+    assert "one year apart" in text and "1024" in text and "labels touch" in text
