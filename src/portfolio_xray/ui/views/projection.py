@@ -1,0 +1,169 @@
+"""The Projection view (task 4.3): the plan's boxes, four market sliders at the left, one
+button. Nothing runs when the view opens or a box changes; Run Projection makes exactly one
+POST /projection/run. Shaping (the body, the headline, the table, the chart) is in frames.py."""
+
+from __future__ import annotations
+
+from datetime import date
+
+import streamlit as st
+
+from portfolio_xray.engine.client import EngineClient, EngineError
+from portfolio_xray.ui import frames as fr
+
+RAN = "proj_ran"  # {"body": the body last run, "result": the engine's answer}
+BOXES = [f"proj_p{i}_{k}" for i in (0, 1) for k in ("age", "retire", "to", "ss", "ssage")] + [
+    "proj_savings", "proj_w_dollars", "proj_w_pct",
+]  # fmt: skip
+
+
+def keep_boxes() -> None:
+    """Streamlit drops a widget's value in a run that does not draw it (the spouse's boxes while
+    the tick is off, the other withdrawal kind's box). Writing the value back to its own key at
+    the top of the run keeps it, so it is there when the widget is drawn again."""
+    for k in BOXES:
+        if k in st.session_state:
+            st.session_state[k] = st.session_state[k]
+
+
+def number(col, label, key, lo, hi, start, step):
+    """A number box that starts at `start` the first time and then at what it held. With a value
+    already in the session the starting value is left out (a widget given both warns)."""
+    return col.number_input(
+        label, lo, hi, None if key in st.session_state else start, step, key=key
+    )
+
+
+def render(client: EngineClient) -> None:
+    st.header("Projection")
+    try:
+        info = client.get("/projection")
+    except EngineError as e:
+        st.error(str(e))  # an unreadable file: the engine's sentence, and no form
+        return
+    keep_boxes()
+    this_year = date.today().year
+    avg, years = info["averages"], info["history_years"]
+    saved = info["plan"]
+    if info.get("plan_problem"):
+        st.warning(info["plan_problem"])
+    start = saved and fr.form_from_plan(saved, this_year) or fr.blank_form()
+    sliders = assumptions(avg, years, start["sliders"])
+    st.markdown(
+        f"Starting balance **{fr.fmt_money(info['start_cents'])}**. "
+        "All open accounts, as of your latest statements."
+    )
+    form = the_form(start, sliders, this_year)
+    missing = fr.missing_box(form)
+    body = None if missing else fr.projection_body(form, avg, this_year)
+
+    note = None
+    if st.button("Run Projection", type="primary", key="proj_run"):
+        if missing:
+            note = f"Not run: {missing} is empty."
+        else:
+            with st.spinner("Running 10,000 simulated futures…"):
+                try:
+                    result = client.post("/projection/run", body)
+                    st.session_state[RAN] = {"body": body, "result": result}
+                except EngineError as e:
+                    note = f"Not run: {e}"
+    if note:
+        st.error(note)
+    ran = st.session_state.get(RAN)
+    if ran is None:
+        if saved:
+            st.info("Press Run Projection to see the result.")
+        fold(info)
+        return
+    if body != ran["body"]:
+        st.warning("Inputs changed. Press Run Projection to update.")
+    result_panel(ran, this_year)
+    fold(info)
+
+
+def assumptions(avg: dict, years: list[int], saved: dict) -> dict:
+    """The four sliders in the sidebar. A slider starts at the saved value, else at the simple
+    average to two decimals; "Reset to history" puts all four back on new keys."""
+    n = st.session_state.get("proj_slider_n", 0)
+    values = {}
+    with st.sidebar:
+        st.header("Assumptions")
+        for k in fr.SLIDER_KEYS:
+            home = round(avg[k]["simple"], 2)
+            first = home if n else saved.get(k, home)
+            values[k] = st.slider(
+                fr.slider_label(k), -5.0, 20.0, float(first), 0.01, format="%.2f%%",
+                key=f"proj_s_{k}_{n}",
+            )  # fmt: skip
+            st.caption(fr.history_line(avg[k], years))
+        if st.button("Reset to history", key="proj_reset"):
+            st.session_state["proj_slider_n"] = n + 1
+            st.rerun()
+    return values
+
+
+def person_boxes(index: int, start: dict | None, this_year: int, who: str) -> dict:
+    s = start or {"age": None, "retire_year": None, "plan_to_age": 95, "ss": 0, "ss_age": 67}
+    a, b, c, d, e = st.columns(5)
+    k = f"proj_p{index}_"
+    return {
+        "age": number(a, fr.box_name(index, "age"), k + "age", 0, 120, s["age"], 1),
+        "retire_year": number(
+            b, fr.box_name(index, "retire_year"), k + "retire", 1900, 2200, s["retire_year"], 1
+        ),
+        "plan_to_age": number(
+            c, fr.box_name(index, "plan_to"), k + "to", 1, 130, s["plan_to_age"], 1
+        ),
+        "ss": number(d, fr.box_name(index, "ss"), k + "ss", 0, 10**9, s["ss"], 1000),
+        "ss_age": number(e, fr.box_name(index, "ss_age"), k + "ssage", 62, 70, s["ss_age"], 1),
+    }
+
+
+def the_form(start: dict, sliders: dict, this_year: int) -> dict:
+    people = [person_boxes(0, start["people"][0], this_year, "you")]
+    if st.checkbox("Include a spouse", value=len(start["people"]) > 1, key="proj_spouse"):
+        spouse = start["people"][1] if len(start["people"]) > 1 else None
+        people.append(person_boxes(1, spouse, this_year, "your spouse"))
+    f, g, h = st.columns([2, 2, 1])
+    savings = number(f, "Inflation-adjusted annual savings until retirement", "proj_savings",
+                     0, 10**9, start["savings"], 1000)  # fmt: skip
+    mode = g.radio(
+        "Withdrawal", ["Dollars a year", "Percent of the balance at retirement"],
+        index=0 if start["mode"] == "dollars" else 1, horizontal=True, key="proj_mode",
+    )  # fmt: skip
+    dollars = mode == "Dollars a year"
+    first = start["withdrawal"] if (start["mode"] == "dollars") == dollars else None
+    if dollars:
+        w = number(h, "Before tax, today's $", "proj_w_dollars", 0, 10**9, first, 1000)
+    else:
+        w = number(h, "Percent", "proj_w_pct", 0.0, 100.0,
+                   None if first is None else float(first), 0.25)  # fmt: skip
+    return {
+        "people": people, "savings": savings, "mode": "dollars" if dollars else "percent",
+        "withdrawal": w, "sliders": sliders,
+    }  # fmt: skip
+
+
+def result_panel(ran: dict, this_year: int) -> None:
+    body, result = ran["body"], ran["result"]
+    st.subheader(fr.projection_headline(result, body))
+    unit = st.segmented_control(
+        "Show in", ["Today's dollars", "Nominal dollars"], default="Today's dollars",
+        key="proj_unit",
+    ) or "Today's dollars"  # fmt: skip
+    today = unit.startswith("Today")
+    st.plotly_chart(fr.projection_figure(result, body, this_year, today), key="proj_fan")
+    st.dataframe(fr.projection_table(result, body, today), hide_index=True, width="stretch")
+
+
+def fold(info: dict) -> None:
+    with st.expander("What this projection assumes", expanded=False):
+        if info["mix"]:
+            st.markdown(f"**Mix in use:** {fr.mix_line(info['mix'])}.")
+        if line := fr.unmapped_line(info["unmapped_cents"], info["start_cents"]):
+            st.markdown(line)
+        st.markdown("**Left out:**")
+        st.markdown("\n".join(f"- {x}" for x in fr.LEFT_OUT))
+        st.markdown("**Sources:**")
+        st.markdown("\n".join(f"- {x}" for x in fr.CITATIONS))

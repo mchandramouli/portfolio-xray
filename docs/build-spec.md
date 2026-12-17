@@ -88,8 +88,8 @@ portfolio-xray/
     cli.py
     ui/                        # the web app: no database, no data path
       app.py
-      frames.py                # data-frame shaping; no SQL
-      views/                   # processing (the Import view), review, setup
+      frames.py                # data-frame shaping; no SQL; the Projection view's body, headline, table, figure
+      views/                   # processing (the Import view), review, setup, projection
   tests/
     fixtures/
       brokers/<broker>/        # sample exports with fake values

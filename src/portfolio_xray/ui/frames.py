@@ -692,3 +692,250 @@ def is_plain_private_equity(entry: dict) -> bool:
 def exposures_frame(payload: dict) -> pd.DataFrame:
     """The engine's `/exposures` answer (`{columns, rows}`) as a data frame."""
     return pd.DataFrame(payload["rows"], columns=payload["columns"])
+
+
+# --- the Projection view (task 4.3) ---------------------------------------------------------------
+# The view's form is a dict of what the boxes hold: people (each age, retire_year, plan_to_age,
+# ss, ss_age), savings, mode ("dollars" or "percent"), withdrawal, sliders. The body sent to the
+# engine, the form read back from a saved plan, and every sentence the view shows are made here,
+# from the engine's own numbers. Nothing here imports from projection/.
+SLIDER_KEYS = ("stocks", "bonds", "bills", "inflation")
+SLIDER_LABELS = {
+    "stocks": "Stocks: average yearly return",
+    "bonds": "Bonds: average yearly return",
+    "bills": "Cash: average yearly return",
+    "inflation": "Inflation: average yearly rise in prices",
+}
+PERSON_BOXES = ("age", "retire_year", "plan_to_age", "ss", "ss_age")
+BOX_LABELS = {
+    "age": ("Your age", "Spouse's age"),
+    "retire_year": ("Retirement year", "Spouse's retirement year"),
+    "plan_to": ("Plan to age", "Spouse's plan to age"),
+    "ss": ("Social Security a year (today's $)", "Spouse's Social Security a year (today's $)"),
+    "ss_age": ("Social Security starts at age", "Spouse's Social Security starts at age"),
+}  # fmt: skip
+LEFT_OUT = (
+    "Taxes: the withdrawal is what you take out before tax.",
+    "Pensions and other income.",
+    "A survivor rule: a person's Social Security stops at their plan-to age and the withdrawal "
+    "does not drop.",
+    "A mortality model: the question is whether the money lasts to the plan-to age.",
+    "Social Security above your withdrawal is not reinvested: that year takes nothing out and "
+    "adds nothing.",
+    "International holdings behave like US ones.",
+    "All bonds behave like 10-year Treasuries.",
+    "Bad years come singly: picking years independently breaks up runs such as 1929 to 1932.",
+    "Higher inflation leaves returns as they were, so it is a pure loss.",
+)
+CITATIONS = (
+    'Returns and inflation: Damodaran, A., "Historical Returns on Stocks, Bonds and Bills: '
+    '1928-2025", NYU Stern School of Business, https://pages.stern.nyu.edu/~adamodar/',
+    "Inflation: U.S. Bureau of Labor Statistics, CPI-U (not seasonally adjusted), via Federal "
+    "Reserve Bank of St. Louis, FRED series CPIAUCNS.",
+)
+
+
+def blank_form() -> dict:
+    return {
+        "people": [
+            {"age": None, "retire_year": None, "plan_to_age": 95, "ss": 0, "ss_age": 67}
+        ],
+        "savings": 0, "mode": "dollars", "withdrawal": None, "sliders": {},
+    }  # fmt: skip
+
+
+def _cents(dollars) -> int:
+    from decimal import ROUND_HALF_UP, Decimal
+
+    return int((Decimal(str(dollars)) * 100).to_integral_value(ROUND_HALF_UP))
+
+
+def box_name(index: int, key: str) -> str:
+    """The label of a person's box in the form's own words ("Your age", "Spouse's age")."""
+    return BOX_LABELS[key][min(index, 1)]
+
+
+def missing_box(form: dict) -> str | None:
+    """The label of the first required box that is empty, or None."""
+    for i, p in enumerate(form["people"]):
+        for key in ("age", "retire_year"):
+            if p.get(key) is None:
+                return box_name(i, key)
+    if form.get("withdrawal") is None:
+        return "Before tax, today's $" if form["mode"] == "dollars" else "Percent"
+    return None
+
+
+def projection_body(form: dict, averages: dict, this_year: int) -> dict:
+    """The body of POST /projection/run: birth years, cents, one withdrawal kind. A slider that
+    stands at its average (to two decimals) is not sent."""
+    dollars = form["mode"] == "dollars"
+    moved = {
+        k: round(v, 2) for k, v in form["sliders"].items()
+        if round(v, 2) != round(averages[k]["simple"], 2)
+    }  # fmt: skip  # two decimals: a step of 0.01 leaves float dust (4.8300000000000001)
+    return {
+        "people": [
+            {
+                "birth_year": this_year - int(p["age"]),
+                "retire_year": int(p["retire_year"]),
+                "plan_to_age": int(p["plan_to_age"]),
+                "ss_cents": _cents(p["ss"]),
+                "ss_start_age": int(p["ss_age"]),
+            }
+            for p in form["people"]
+        ],
+        "savings_cents": _cents(form["savings"]),
+        "withdrawal_cents": _cents(form["withdrawal"]) if dollars else None,
+        "withdrawal_percent": None if dollars else float(form["withdrawal"]),
+        "sliders": moved,
+    }  # fmt: skip
+
+
+def form_from_plan(plan: dict, this_year: int) -> dict:
+    """The form a saved plan fills: ages, whole dollars."""
+    percent = plan.get("withdrawal_percent") is not None
+    return {
+        "people": [
+            {
+                "age": this_year - p["birth_year"], "retire_year": p["retire_year"],
+                "plan_to_age": p["plan_to_age"], "ss": p["ss_cents"] // 100,
+                "ss_age": p["ss_start_age"],
+            }
+            for p in plan["people"]
+        ],
+        "savings": plan["savings_cents"] // 100,
+        "mode": "percent" if percent else "dollars",
+        "withdrawal": plan["withdrawal_percent"] if percent else plan["withdrawal_cents"] // 100,
+        "sliders": dict(plan.get("sliders") or {}),
+    }  # fmt: skip
+
+
+def slider_label(key: str) -> str:
+    return SLIDER_LABELS[key]
+
+
+def history_line(avg: dict, years: list[int]) -> str:
+    return (
+        f"History {years[0]} to {years[1]}: {avg['simple']:.2f}% "
+        f"(compounded {avg['compounded']:.2f}%)"
+    )
+
+
+def success_text(rate: float) -> str:
+    """Whole percent; "more than 99%" and "less than 1%" in place of 100 and 0 unless exact."""
+    if rate >= 1:
+        return "100%"
+    if rate <= 0:
+        return "0%"
+    p = rate * 100
+    if p >= 99.5:
+        return "more than 99%"
+    if p < 0.5:
+        return "less than 1%"
+    return f"{int(p + 0.5)}%"
+
+
+def projection_headline(result: dict, body: dict) -> str:
+    head = (
+        f"{success_text(result['success_rate'])} of {result['paths']:,} simulated futures last to"
+    )
+    people = body["people"]
+    if len(people) == 1:
+        return f"{head} age {people[0]['plan_to_age']}"
+    a, b = (ages[-1] for ages in result["ages"])
+    return f"{head} {result['years'][-1]}, when you are {a} and your spouse is {b}"
+
+
+def whole_dollars(cents: int) -> str:
+    """Whole dollars, half up, from integer cents."""
+    sign = "-" if cents < 0 else ""
+    return f"{sign}${(abs(int(cents)) + 50) // 100:,}"
+
+
+def retirement_year(body: dict, this_year: int) -> int:
+    return max(min(p["retire_year"] for p in body["people"]), this_year)
+
+
+def projection_table(result: dict, body: dict, today: bool):
+    """The first year, every fifth year after it, the retirement year and the last year."""
+    years = result["years"]
+    n = len(years)
+    retire = min(p["retire_year"] for p in body["people"])
+    keep = {0, n - 1, *range(0, n, 5)}
+    if years[0] <= retire <= years[-1]:
+        keep.add(retire - years[0])
+    keep = sorted(keep)
+    data = result["today" if today else "nominal"]
+    cols = {"Year": [years[i] for i in keep], "Age": [result["ages"][0][i] for i in keep]}
+    if len(result["ages"]) > 1:
+        cols["Spouse's age"] = [result["ages"][1][i] for i in keep]
+    for label, q in (("10th percentile", "p10"), ("Median", "p50"), ("90th percentile", "p90")):
+        cols[label] = [whole_dollars(data[q][i]) for i in keep]
+    return pd.DataFrame(cols)
+
+
+def projection_markers(body: dict, this_year: int) -> list[tuple[int, str]]:
+    """(your age, label) of the retirement year (the earlier) and each Social Security start,
+    none for an amount of 0. The axis is the first person's age."""
+    first = body["people"][0]["birth_year"]
+    out = [(retirement_year(body, this_year) - first, "Retirement")]
+    for i, p in enumerate(body["people"]):
+        if p["ss_cents"] > 0:
+            label = "Social Security" if i == 0 else "Spouse's Social Security"
+            out.append((p["birth_year"] + p["ss_start_age"] - first, label))
+    return out
+
+
+def marker_groups(markers: list[tuple[int, str]], lo: int, hi: int) -> list[tuple[int, str]]:
+    """One (x, label) per year: markers in the same year share a line and a label ("Retirement
+    and Social Security"). A marker outside the chart's ages is left out."""
+    by_x: dict[int, list[str]] = {}
+    for x, label in markers:
+        if lo <= x <= hi:
+            by_x.setdefault(x, []).append(label)
+    return [(x, " and ".join(labels)) for x, labels in sorted(by_x.items())]
+
+
+def projection_figure(result: dict, body: dict, this_year: int, today: bool):
+    import plotly.graph_objects as go
+
+    data = result["today" if today else "nominal"]
+    ages = result["ages"][0]
+    unit = "Today's dollars" if today else "Nominal dollars"
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=ages, y=[v / 100 for v in data["p90"]], mode="lines",
+                             line={"width": 0}, hoverinfo="skip", showlegend=False))  # fmt: skip
+    fig.add_trace(go.Scatter(x=ages, y=[v / 100 for v in data["p10"]], mode="lines",
+                             line={"width": 0}, fill="tonexty", fillcolor="rgba(31,119,180,0.2)",
+                             name="10th to 90th percentile", hoverinfo="skip"))  # fmt: skip
+    fig.add_trace(go.Scatter(x=ages, y=[v / 100 for v in data["p50"]], mode="lines",
+                             line={"width": 2, "color": "rgb(31,119,180)"}, name="Median"))  # fmt: skip # noqa: E501
+    # Each label is set upright along its own line, to the left of it, at the top: its box is
+    # a line's width wide, so it cannot reach another marker's line or label, and markers in
+    # one year are one line with one label.
+    for x, label in marker_groups(projection_markers(body, this_year), ages[0], ages[-1]):
+        fig.add_vline(x=x, line_dash="dot")
+        fig.add_annotation(x=x, y=1, xref="x", yref="paper", text=label, textangle=-90,
+                           showarrow=False, xanchor="right", yanchor="top", xshift=-2)  # fmt: skip
+    fig.update_layout(xaxis_title="Your age", yaxis_title=unit, yaxis_tickprefix="$",
+                      yaxis_tickformat=",.0f", height=380, margin={"t": 20, "b": 40},
+                      legend={"orientation": "h", "y": -0.25})  # fmt: skip
+    return fig
+
+
+def mix_line(mix: dict) -> str:
+    return (
+        f"stocks {mix['stocks'] * 100:.1f}%, bonds {mix['bonds'] * 100:.1f}%, "
+        f"cash {mix['bills'] * 100:.1f}%"
+    )
+
+
+def unmapped_line(unmapped_cents: int, total_cents: int) -> str | None:
+    if unmapped_cents <= 0:
+        return None
+    return (
+        f"{fmt_money(unmapped_cents)} ({pct(unmapped_cents, total_cents)}) is in Alternatives, "
+        "Other and Unclassified. They have no return history of their own and follow the mix "
+        "of the rest."
+    )

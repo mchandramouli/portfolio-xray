@@ -296,13 +296,14 @@ Engine only so far (tasks 4.1, 4.2); the view is task 4.3.
 | Nothing runs by itself | Nothing is imported until the user presses the button or runs `portfolio sync` |
 
 ## Web app
-Five views under a row of links: Setup, Import, Portfolio, App settings, Account settings.
+Six views under a row of links: Setup, Import, Portfolio, Projection, App settings, Account settings. Portfolio and Projection appear once there is processed data.
 
 | View | What it does |
 |---|---|
 | Setup | Shown alone until an SEC contact is saved (a name and an email, stored as one value) |
 | Import | Lists the files waiting; "Start importing"; a progress bar per file and an activity box. Afterwards the bars and "What changed" fold away, and "Import status" lists what needs doing: held statements, accounts with no type, the Unclassified share, each with its button |
 | Portfolio | Filters at the left (account, account type, institution; each takes several values) and saved named filters. Tabs below |
+| Projection | Four market sliders in the sidebar ("Assumptions", with "Reset to history"), the plan's boxes in the main area (you, an optional spouse, savings, the withdrawal), one "Run Projection" button. Nothing runs when the view opens or an input changes; a press makes exactly one `POST /projection/run`. After a change the old result stays with "Inputs changed. Press Run Projection to update.". A refused run shows "Not run: <sentence>" and keeps the result. The result: a headline, a fan chart (10th to 90th band, median, dotted markers at retirement and each Social Security start), a table, a Today's/Nominal dollars toggle that makes no call, and the fold "What this projection assumes". A saved plan fills the form; a slider at its average is not sent. One bad entry in the file: a warning above an empty form; an unreadable file or two entries: the sentence and no form |
 | App settings | SEC contact, optional OpenFIGI key, purge |
 | Account settings | One row per open account: the label, the date its holdings are as of, when it was imported (display only), a friendly-name box, a type dropdown, Close account. No Save button |
 

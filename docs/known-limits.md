@@ -42,7 +42,7 @@ What is known to be wrong, missing or unverified in the app as it is. Planned fe
 - Power loss, or the Docker VM dying, during a run.
 - Streamlit versions between the floor (1.56) and the locked 1.67.0.
 - A person other than the author following the user guide from nothing with real statements.
-- **The dark theme** for the Classify modal and the Account settings rows (3.41, 3.42): never looked at.
+- **The dark theme** for the Classify modal and the Account settings rows (3.41, 3.42), and for the Projection view (4.3): never looked at.
 - **One browser test is unsteady:** `test_picking_a_type_saves_once_shows_saved_and_survives_a_reload` failed once in a full-suite run at its first check and passed 7 of 7 on its own. Cause not found; it reads the row once without waiting.
 
 ## Git

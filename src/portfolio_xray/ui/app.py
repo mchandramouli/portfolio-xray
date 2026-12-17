@@ -18,7 +18,7 @@ import streamlit as st
 from portfolio_xray.engine.client import EngineClient, EngineError, EngineUnreachable
 from portfolio_xray.ui import frames as fr
 from portfolio_xray.ui.views import processing as import_view
-from portfolio_xray.ui.views import review, setup
+from portfolio_xray.ui.views import projection, review, setup
 
 st.set_page_config(page_title="Portfolio X-Ray", layout="wide")
 RETRY_SECONDS = 3
@@ -99,9 +99,9 @@ def engine_down() -> None:
 
 
 def build_navigation(client: EngineClient, state: dict):
-    """The five views through Streamlit's own page navigation. With no SEC contact there is one
+    """The six views through Streamlit's own page navigation. With no SEC contact there is one
     page, Setup, and Streamlit draws no menu for a single page. Otherwise one menu at the top of
-    every view; Portfolio is left out of it until processed data exists."""
+    every view; Portfolio and Projection are left out of it until processed data exists."""
     if not state["contact_set"]:
         return st.navigation(
             [st.Page(lambda: setup.contact_panel(client), title="Setup", url_path="setup")],
@@ -126,7 +126,10 @@ def build_navigation(client: EngineClient, state: dict):
         pages["portfolio"] = st.Page(
             lambda: view_portfolio(client), title="Portfolio", url_path="portfolio"
         )
-        order.insert(1, "portfolio")
+        pages["projection"] = st.Page(
+            lambda: projection.render(client), title="Projection", url_path="projection"
+        )
+        order[1:1] = ["portfolio", "projection"]
     st.session_state["_pages"] = pages
     return st.navigation([pages[k] for k in order], position="top")
 

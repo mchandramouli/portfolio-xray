@@ -83,7 +83,7 @@ def from_dict(raw: object, this_year: int | None = None) -> Plan:
             None if w_pct is None else float(w_pct),
             {str(k): float(v) for k, v in (raw.get("sliders") or {}).items()},
         )
-    except (KeyError, TypeError, ValueError, AttributeError):
+    except (KeyError, TypeError, ValueError, AttributeError, OverflowError):  # .inf, 1e999
         raise PlanError("The plan could not be read.") from None
     validate(plan, this_year)
     return plan

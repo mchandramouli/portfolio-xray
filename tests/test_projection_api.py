@@ -369,3 +369,18 @@ def test_an_invalid_one_plan_file_is_its_own_error_class():
 
     assert issubclass(pf.InvalidSavedPlan, pf.PlanError)
     assert pf.InvalidSavedPlan is not pf.PlanError
+
+
+# --- task 4.3 (a): an infinite year in the file --------------------------------------------------
+def test_an_infinite_birth_year_in_the_file_is_a_plan_problem_not_an_exception(eng):
+    f = eng.paths.config_dir / "projection.yaml"
+    f.write_text(
+        "plans:\n- people:\n  - birth_year: .inf\n    retire_year: 2040\n"
+        "  withdrawal_cents: 5000000\n"
+    )
+    g = eng.get("/projection")
+    assert g.status_code == 200, g.text
+    assert g.json()["plan"] is None and g.json()["plan_problem"]
+    assert eng.post("/projection/run", json=plan_body(savings_cents=7)).status_code == 200
+    after = eng.get("/projection").json()
+    assert after["plan"]["savings_cents"] == 7 and after["plan_problem"] is None

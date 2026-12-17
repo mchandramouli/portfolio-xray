@@ -121,6 +121,18 @@ Open **Portfolio** from the menu, or press **Go to Portfolio** on Import. The fi
 - **Coverage**: one table of how each dollar of your portfolio was classified, with a Total equal to your portfolio, and under it a legend with one line for each method shown. After you classify a holding on the Classify tab, come back here to see the Unclassified share fall.
 - **Classify**: click a row of the Unclassified table to open a window for that holding, then give it a proxy ticker, your own rows, or choose Private Equity. A holding with no symbol is matched by its CUSIP, or by its description when it has neither. A click on a saved row opens that entry, with Remove.
 
+## The Projection view
+Open **Projection** from the menu (it appears after Portfolio, once there is imported data). It asks: with this portfolio and these withdrawals, how likely is the money to last? It draws 10,000 simulated futures, each year picked at random from the actual years 1928 to 2025 (stocks, bonds, cash and inflation of the same year together).
+
+- **At the left, Assumptions:** four sliders (steps of 0.01), the average yearly return of stocks, bonds and cash and the average yearly rise in prices. Each starts at the history's own average, with "History 1928 to 2025: 11.85% (compounded 10.02%)" under it. Moving one shifts every year of that series by the same amount. **Higher inflation leaves returns as they were, so it is a pure loss.** **Reset to history** puts all four back.
+- **At the top:** your starting balance (all open accounts, as of your latest statements).
+- **About you:** your age, your retirement year, the age to plan to (95), your Social Security a year in today's dollars and the age it starts (62 to 70). Tick **Include a spouse** for a second row, labelled for the spouse; unticking and ticking again brings the spouse's boxes back as they were, and so does switching the withdrawal to the other kind and back. Then the savings you add each year until the first retirement (in today's dollars, rising with inflation), and the **withdrawal**: dollars a year before tax in today's dollars, or a percent of the balance in the year you retire. Either then rises with inflation.
+- **Run Projection:** nothing runs until you press it, not when the page opens and not when you change a box or a slider. If you change something after a run, the old result stays with the line "Inputs changed. Press Run Projection to update." A run the engine refuses shows "Not run:" and the reason, and keeps the last result. A box left empty is named.
+- **The result:** "96% of 10,000 simulated futures last to age 95". The chart shows the 10th to 90th percentile band and the median, by your age, with dotted lines at retirement and where Social Security starts (markers in the same year share one line and one label). The table gives the first year, every fifth year, the retirement year and the last year. **Today's dollars** and **Nominal dollars** switch both with no new run.
+- **What this projection assumes** (a fold under the result): the mix in use, how much sits in Alternatives, Other and Unclassified (they follow the mix of the rest), what is left out, and the sources.
+
+The plan, sliders included, is saved after every run in `config/projection.yaml` (birth years, not ages; no account names or numbers), so the form is filled the next time. A purge keeps the file. If the file holds one entry the app cannot read, the view says so and your next run replaces it; if it holds more than one, or cannot be read at all, the view shows the sentence and no form.
+
 ## The optional OpenFIGI key
 Set it in **App settings**.
 

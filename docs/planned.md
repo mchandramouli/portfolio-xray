@@ -9,28 +9,9 @@ A view that answers: with this portfolio and these withdrawals, how likely is th
 
 Being built as Phase 4 (tasks 4.1 to 4.4 in [tasks.md](tasks.md)). Decided by the user on 2026-12-05 and 2026-12-15.
 
-**Built (task 4.2):** the method, the shipped data, the mix and the engine calls are in [design.md](design.md) ("Retirement projection"). Before beta: a written yes from Damodaran (see known-limits).
+**Built (tasks 4.2, 4.3):** the method, the shipped data, the mix and the engine calls are in [design.md](design.md) ("Retirement projection"). Before beta: a written yes from Damodaran (see known-limits).
 
-**Inputs**
-- For self and spouse (spouse optional): current age, retirement year, plan-to age (default 95), Social Security yearly amount in today's dollars and start age (default 67, 62 to 70).
-- "Inflation-adjusted annual savings until retirement", zero allowed: entered in today's dollars, it rises with inflation. It stops when the first person retires; withdrawals start then.
-- The starting balance is every open account, with no filter.
-- Ages are asked for and shown; the saved plan holds a birth year, so it does not go out of date.
-- Withdrawal: Y dollars a year, or X% of the balance in the year of retirement. Both then rise with inflation. It is the amount taken out before tax.
-- Sliders at the left: average return for stocks, bonds and cash, and inflation. Each starts at the table's own simple average, with the compounded figure shown beside it; untouched, the projection is history as it was. Moving one shifts every year of that series by the same amount.
-- **Inflation slider:** nominal returns stay as history when it moves, so higher inflation is a pure loss. The page says so.
-- Every run saves the whole plan, sliders included, in a file in the data folder; there is no Save button. The file is a list of plans with one entry, the last run. It is kept by a purge.
-
-**Result**
-- The chart and the table can be switched between today's dollars and nominal dollars.
-- The simulation runs until the later of the two plan-to ages.
-
-**Left out of the first version, and said on the page**
-- Social Security above the withdrawal is not reinvested: that year takes nothing out and adds nothing.
-- Taxes. Pensions and other income. A survivor rule: a person's Social Security stops at their plan-to age and the withdrawal does not drop.
-- A mortality model: the question is whether the money lasts to the plan-to age.
-- International holdings behave like US ones. All bonds behave like 10-year Treasuries.
-- Bad years come singly: picking years independently breaks up runs such as 1929 to 1932.
+**Built (task 4.3):** the inputs, the sliders, the result and the left-out list are in [design.md](design.md) ("Retirement projection", "Web app") and [user-guide.md](user-guide.md).
 
 **Money:** paths are floats, a written exception to the cents rule for the simulation only. The API still answers in integer cents.
 
