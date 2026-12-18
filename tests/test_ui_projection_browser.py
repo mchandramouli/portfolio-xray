@@ -49,6 +49,14 @@ def headline(page):
     return page.locator("[data-testid=stHeading]").filter(has_text="of 10,000 simulated futures")
 
 
+def exactly_one(page, text, timeout=20000):
+    """Wait for a line to be drawn, then assert there is exactly one: a count read before the
+    page has finished redrawing sees none."""
+    page.get_by_text(text).first.wait_for(timeout=timeout)
+    settled(page)
+    assert page.get_by_text(text).count() == 1, text
+
+
 def one_headline(page, timeout=60000):
     """Wait until exactly one headline is in the page. While the result is redrawn the old and the
     new can both be there for a moment, so a plain wait on its text is a strict-mode error."""
@@ -683,7 +691,7 @@ def test_a_run_sends_the_plan_and_only_what_is_moved_and_the_answer_is_the_engin
         dfill(page, fr.slider_label("stocks"), 8)
         dfill(page, fr.slider_label("inflation"), 4.5)
         save(page)
-        assert page.get_by_text("Inputs changed. Press Run plan to update.").count() == 1
+        exactly_one(page, "Inputs changed. Press Run plan to update.")
         assert page.get_by_text(fr.projection_headline(want, body)).count() == 1
         assert lines(page)[1] == mix_line(st, info, {"stocks": 8.0, "inflation": 4.5})
         press_run(page, st)
@@ -703,7 +711,7 @@ def test_a_run_sends_the_plan_and_only_what_is_moved_and_the_answer_is_the_engin
         open_modal(page, "savings")
         dfill(page, "Inflation-adjusted annual savings until retirement", 1000)
         save(page)
-        assert page.get_by_text("Inputs changed. Press Run plan to update.").count() == 1
+        exactly_one(page, "Inputs changed. Press Run plan to update.")
         press_run(page, st)
         assert page.get_by_text("Inputs changed").count() == 0
         b.close()
@@ -726,8 +734,8 @@ def test_a_refused_run_says_why_and_keeps_the_last_result(samples):
         page.get_by_text(
             "Not run: The plan ends before this year; raise the plan-to age."
         ).wait_for(timeout=20000)
-        assert page.get_by_text(headline_text).count() >= 1  # the last result is kept
-        assert page.get_by_text("Inputs changed. Press Run plan to update.").count() == 1
+        page.get_by_text(headline_text).first.wait_for(timeout=20000)  # the last result is kept
+        exactly_one(page, "Inputs changed. Press Run plan to update.")
         no_error_block(page)
         b.close()
 
@@ -750,7 +758,8 @@ def test_a_passed_plan_to_age_with_a_spouse_is_refused_and_nothing_is_saved(samp
         page.get_by_text(
             "Not run: A plan-to age cannot be below that person's age this year."
         ).wait_for(timeout=20000)
-        assert page.get_by_text(headline_text).count() >= 1
+        page.get_by_text(headline_text).first.wait_for(timeout=20000)
+        settled(page)
         assert st.client.get("/projection")["plan"] == saved
         no_error_block(page)
         b.close()

@@ -75,6 +75,7 @@ def sortable_table(name, display, columns, sort, *, sig=None, key="", height="au
 def main() -> None:
     os.umask(0o077)
     st.title("Portfolio X-Ray")
+    st.markdown(fr.LINK_CSS, unsafe_allow_html=True)  # the one style rule for every link
     client = EngineClient()
     try:
         state = client.state()
@@ -185,7 +186,8 @@ def view_portfolio(client: EngineClient) -> None:
     )
     total = int(df["value_cents"].sum()) if not df.empty else 0
     a, b = st.columns([8, 1], vertical_alignment="center")
-    a.markdown(fr.included_line(sel, saved, options, total))
+    with a.container(key="incl_line"):  # drawn larger by the link rule's last line
+        st.markdown(fr.included_line(sel, saved, options, total))
     if b.button("Change", key="incl_change", type="tertiary"):
         st.session_state["incl_n"] = st.session_state.get("incl_n", 0) + 1
         filters_modal(client, options, saved)

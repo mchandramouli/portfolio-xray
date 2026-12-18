@@ -148,7 +148,7 @@ def test_a_run_sends_the_filter_only_when_set_and_changing_it_marks_the_inputs(s
         page.get_by_role("option", name=fr.ALL_OPEN, exact=True).click()
         settled(page)
         save(page)
-        assert page.get_by_text(fr.INPUTS_CHANGED).count() == 1
+        pj.exactly_one(page, fr.INPUTS_CHANGED)
         press_run(page, st)
         assert "filter" not in pj.posts(st)[-1][1]
         # a Save of the same choice does not mark them

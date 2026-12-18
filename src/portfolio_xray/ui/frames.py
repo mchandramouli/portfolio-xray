@@ -284,6 +284,25 @@ def applied_filter(saved: dict, accounts: dict[str, str], types, institutions) -
     }
 
 
+# --- the links at the end of a line (task 4.6b) ------------------------------------------------
+# "Change" and "Set" are tertiary buttons drawn as links: the theme's link colour and an underline.
+# Streamlit 1.67.0 publishes no link-colour variable, so the two values of a real markdown link are
+# written out. One rule, here; the keys it names are the buttons' keys.
+LINK_KEYS = ("incl_change", "proj_c_start", "proj_c_mix", "proj_c_people", "proj_c_savings",
+             "proj_c_w")  # fmt: skip
+LINK_LIGHT, LINK_DARK = "rgb(36, 79, 180)", "rgb(133, 184, 248)"
+_SELECT = ", ".join(f".st-key-{k} button" for k in LINK_KEYS)
+_TEXT = ", ".join(f".st-key-{k} button p" for k in LINK_KEYS)
+LINK_CSS = (
+    f"<style>{_SELECT} {{ padding: 0; min-height: 0; }}\n"
+    f"{_TEXT} {{ color: {LINK_LIGHT}; text-decoration: underline;"
+    " text-underline-offset: 3px; }\n"
+    f"@media (prefers-color-scheme: dark) {{ {_TEXT} {{ color: {LINK_DARK}; }} }}\n"
+    ".st-key-incl_line [data-testid=stMarkdownContainer] { margin-bottom: 0; }\n"
+    ".st-key-incl_line p { font-size: 1.25rem; margin: 0; }</style>"
+)
+
+
 # --- the "Included:" line above Portfolio's tabs (task 4.5) -----------------------------------
 EMPTY_SELECTION = {"accounts": [], "account_types": [], "institutions": []}
 
