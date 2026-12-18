@@ -397,3 +397,50 @@ def test_the_run_answers_the_planned_withdrawal_by_year_null_before_retirement(e
             assert nom is None and tod is None
         else:
             assert isinstance(nom, int) and isinstance(tod, int) and nom >= tod >= 0
+
+
+# --- 4.4b: a plan-to age below a person's age this year -------------------------------------
+def person(age, to, **over):
+    p = {"birth_year": THIS - age, "retire_year": THIS + 10, "plan_to_age": to,
+         "ss_cents": 3_000_000, "ss_start_age": 67}  # fmt: skip
+    p.update(over)
+    return p
+
+
+PASSED = {
+    "one": [person(58, 50)],
+    "first": [person(58, 50), person(55, 100)],
+    "second": [person(55, 100), person(58, 50)],
+}
+EQUAL = {
+    "one": [person(58, 58)],
+    "first": [person(58, 58), person(55, 100)],
+    "second": [person(55, 100), person(58, 58)],
+}
+
+
+@pytest.mark.parametrize("name", PASSED)
+def test_a_plan_where_anyone_has_passed_their_plan_to_age_is_refused(eng, name):
+    eng.post("/projection/run", json=plan_body())  # a saved plan to keep
+    f = eng.paths.config_dir / "projection.yaml"
+    before = f.read_bytes()
+    r = eng.post("/projection/run", json=plan_body(people=PASSED[name]))
+    assert r.status_code == 400, r.text
+    err = r.json()["error"]
+    assert err.endswith(".") and not re.search(r"\d", err)
+    assert f.read_bytes() == before
+
+
+@pytest.mark.parametrize("name", EQUAL)
+def test_plan_to_equal_to_the_age_is_accepted(eng, name):
+    r = eng.post("/projection/run", json=plan_body(people=EQUAL[name]))
+    assert r.status_code == 200, r.text
+
+
+def test_a_saved_file_with_such_a_plan_still_loads(eng):
+    assert eng.post("/projection/run", json=plan_body(people=EQUAL["one"])).status_code == 200
+    f = eng.paths.config_dir / "projection.yaml"
+    f.write_text(f.read_text().replace("plan_to_age: 58", "plan_to_age: 50"))
+    assert "plan_to_age: 50" in f.read_text()
+    r = eng.get("/projection")
+    assert r.status_code == 200 and r.json()["plan"]["people"][0]["plan_to_age"] == 50

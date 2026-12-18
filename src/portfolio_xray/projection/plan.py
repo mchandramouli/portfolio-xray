@@ -113,6 +113,8 @@ def validate(plan: Plan, this_year: int | None = None) -> None:
             raise PlanError("A retirement year cannot be before the birth year.")
         if plan.end_year() < this_year:
             raise PlanError("The plan ends before this year; raise the plan-to age.")
+        if any(p.plan_to_age < this_year - p.birth_year for p in plan.people):
+            raise PlanError("A plan-to age cannot be below that person's age this year.")
 
 
 # --- the file --------------------------------------------------------------------------------

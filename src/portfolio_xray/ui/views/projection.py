@@ -1,6 +1,7 @@
-"""The Projection view (task 4.3): the plan's boxes, four market sliders at the left, one
-button. Nothing runs when the view opens or a box changes; Run Projection makes exactly one
-POST /projection/run. Shaping (the body, the headline, the table, the chart) is in frames.py."""
+"""The Projection view (task 4.4): the plan as a list of sentences, each changed in a modal, and
+one "Run plan" button. Nothing runs when the view opens or a modal saves; Run plan makes exactly
+one POST /projection/run. Nothing is drawn in the sidebar. The sentences, the body, the headline,
+the table and the chart are made in frames.py."""
 
 from __future__ import annotations
 
@@ -12,24 +13,13 @@ from portfolio_xray.engine.client import EngineClient, EngineError
 from portfolio_xray.ui import frames as fr
 
 TABLE_HEIGHT = 420  # pixels: about eleven rows, then it scrolls inside itself
+PLAN = "proj_plan"  # the plan on the page (a form dict); changed only by a modal's Save
 RAN = "proj_ran"  # {"body": the body last run, "result": the engine's answer}
-BOXES = [f"proj_p{i}_{k}" for i in (0, 1) for k in ("age", "retire", "to", "ss", "ssage")] + [
-    "proj_savings", "proj_w_dollars", "proj_w_pct",
-]  # fmt: skip
-
-
-def pair_keys() -> list[str]:
-    n = st.session_state.get("proj_slider_n", 0)
-    return [f"proj_{w}_{k}_{n}" for k in fr.SLIDER_KEYS for w in ("s", "b")]
-
-
-def keep_boxes() -> None:
-    """Streamlit drops a widget's value in a run that does not draw it (the spouse's boxes while
-    the tick is off, the other withdrawal kind's box). Writing the value back to its own key at
-    the top of the run keeps it, so it is there when the widget is drawn again."""
-    for k in BOXES + pair_keys():
-        if k in st.session_state:
-            st.session_state[k] = st.session_state[k]
+OPEN_N = "proj_open_n"  # raised each time a modal opens, so its boxes start from the plan again
+MIXRET = "proj_mixret"  # {what was asked: the engine's reply}, the last few
+FLASH_N = "proj_mix_n"
+GOOD, BAD = ":green", ":red"  # Streamlit's own text colours, made for each theme
+PERSON_KEYS = ("age", "retire", "to", "ss", "ssage")
 
 
 def number(col, label, key, lo, hi, start, step):
@@ -40,194 +30,218 @@ def number(col, label, key, lo, hi, start, step):
     )
 
 
+def keep(keys: list[str]) -> None:
+    """Streamlit drops a widget's value in a run that does not draw it (the spouse's boxes while
+    the tick is off, the other withdrawal kind's box). Writing the value back to its own key at
+    the top of the run keeps it, so it is there when the widget is drawn again."""
+    for k in keys:
+        if k in st.session_state:
+            st.session_state[k] = st.session_state[k]
+
+
+def mix_answer(client: EngineClient, mix: dict | None, moved: dict) -> dict:
+    """The engine's mix return for these assumptions. One call per change of them (or of the
+    mix): the last answers are kept, so the page and a modal showing the same values ask once.
+    An EngineError (no mix) is left to the caller."""
+    kept = st.session_state.setdefault(MIXRET, {})
+    key = (tuple(sorted((mix or {}).items())), tuple(sorted(moved.items())))
+    if key not in kept:
+        if len(kept) > 40:
+            kept.clear()
+        kept[key] = client.get("/projection/mix-return", **moved)
+    return kept[key]
+
+
 def render(client: EngineClient) -> None:
-    st.header("Projection")
+    st.header("Retirement plan: Default")
     try:
         info = client.get("/projection")
     except EngineError as e:
-        st.error(str(e))  # an unreadable file: the engine's sentence, and no form
+        st.error(str(e))  # an unreadable file: the engine's sentence, and no lines
         return
-    keep_boxes()
     this_year = date.today().year
-    avg, years = info["averages"], info["history_years"]
-    saved = info["plan"]
+    avg, saved = info["averages"], info["plan"]
     if info.get("plan_problem"):
         st.warning(info["plan_problem"])
-    start = saved and fr.form_from_plan(saved, this_year) or fr.blank_form()
-    sliders = assumptions(client, avg, years, start["sliders"], info["mix"])
-    st.markdown(
-        f"Starting balance **{fr.fmt_money(info['start_cents'])}**. "
-        "All open accounts, as of your latest statements."
-    )
-    form = the_form(start, sliders, this_year)
-    missing = fr.missing_box(form)
-    body = None if missing else fr.projection_body(form, avg, this_year)
+    if PLAN not in st.session_state:
+        st.session_state[PLAN] = fr.form_from_plan(saved, this_year) if saved else fr.blank_plan()
+    plan = st.session_state[PLAN]
 
+    st.markdown("- " + fr.start_sentence(info["start_cents"]))
+    moved = fr.moved_sliders(plan["sliders"], avg)
+    try:
+        answer = mix_answer(client, info["mix"], moved)
+        line = fr.mix_sentence(info["mix"], answer, moved, avg)
+    except EngineError as e:
+        line = str(e)
+    if row(line, "proj_c_mix"):
+        open_modal(assumptions_modal, client, info)
+    if row(
+        fr.people_sentence(plan["people"], this_year), "proj_c_people", plan["people"] is not None
+    ):
+        open_modal(people_modal)
+    if row(fr.savings_sentence(plan["savings"]), "proj_c_savings"):
+        open_modal(savings_modal)
+    if row(
+        fr.withdrawal_sentence(plan["mode"], plan["withdrawal"]),
+        "proj_c_w",
+        plan["withdrawal"] is not None,
+    ):
+        open_modal(withdrawal_modal)
+
+    ready = fr.plan_ready(plan)
+    body = fr.projection_body(plan, avg, this_year) if ready else None
     note = None
-    if st.button("Run Projection", type="primary", key="proj_run"):
-        if missing:
-            note = f"Not run: {missing} is empty."
-        else:
-            with st.spinner("Running 10,000 simulated futures…"):
-                try:
-                    result = client.post("/projection/run", body)
-                    st.session_state[RAN] = {"body": body, "result": result}
-                except EngineError as e:
-                    note = f"Not run: {e}"
-    if note:
-        st.error(note)
+    run, beside = st.columns([2, 6], vertical_alignment="center")
+    if run.button("Run plan", type="primary", disabled=not ready, key="proj_run"):
+        with st.spinner("Running 10,000 simulated futures…"):
+            try:
+                result = client.post("/projection/run", body)
+                st.session_state[RAN] = {"body": body, "result": result}
+            except EngineError as e:
+                note = f"Not run: {e}"
     ran = st.session_state.get(RAN)
-    if ran is None:
-        if saved:
-            st.info("Press Run Projection to see the result.")
-        fold(info)
-        return
-    if body != ran["body"]:
-        st.warning("Inputs changed. Press Run Projection to update.")
-    result_panel(ran, this_year)
+    if not ready:
+        beside.caption(fr.NOT_READY)
+    if note:
+        beside.error(note)
+    if ready and ran is not None and body != ran["body"]:
+        beside.warning(fr.INPUTS_CHANGED)
+    if ready and ran is None and saved:
+        beside.info(fr.PRESS_RUN)
+    if ran is not None:
+        result_panel(ran, this_year)
     fold(info)
 
 
-MIXRET = "proj_mixret"  # {"key": what was asked, "answer": the engine's reply}
-LAST_FIG, FLASH_N = "proj_mix_last", "proj_mix_n"
-GOOD, BAD = ":green", ":red"  # Streamlit's own text colours, made for each theme
+def row(text: str, key: str, is_set: bool = True) -> bool:
+    """One sentence with its link at the right end: "Change", or "Set" while the line is not
+    set. True when the link was pressed. The first line has no link and is drawn apart."""
+    a, b = st.columns([8, 1], vertical_alignment="center")
+    a.markdown("- " + text)
+    return b.button("Change" if is_set else "Set", key=key, type="tertiary")
 
 
-def mix_answer(client: EngineClient, mix: dict, moved: dict) -> dict | None:
-    """The engine's mix return for these slider values. One call per change of the four values
-    (or of the mix); a rerun with the same ones asks nothing. None if the engine refuses."""
-    key = (tuple(sorted(mix.items())), tuple(sorted(moved.items())))
-    kept = st.session_state.get(MIXRET)
-    if kept and kept["key"] == key:
-        return kept["answer"]
-    try:
-        answer = client.get("/projection/mix-return", **moved)
-    except EngineError:
-        return None
-    st.session_state[MIXRET] = {"key": key, "answer": answer}
-    return answer
+def open_modal(modal, *args) -> None:
+    """Open a modal on boxes that start from the plan: new keys each time, so what was typed in
+    one that was closed any other way than Save is forgotten."""
+    st.session_state[OPEN_N] = st.session_state.get(OPEN_N, 0) + 1
+    modal(*args)
 
 
-def mix_card(client: EngineClient, mix: dict | None, avg: dict, values: dict) -> None:
-    """Between two lines, above the sliders: the mix's compounded return, big; its difference
-    from history, green or red; the shares and the return after inflation."""
-    st.divider()
-    answer = mix_answer(client, mix, fr.moved_sliders(values, avg)) if mix else None
-    if card := fr.mix_card(mix, answer) if answer else None:
-        n, flash = fr.flash_step(
-            st.session_state.get(LAST_FIG), st.session_state.get(FLASH_N, 0), card["figure"]
-        )
-        st.session_state[LAST_FIG], st.session_state[FLASH_N] = card["figure"], n
-        st.caption("Your mix: compounded yearly return")
-        st.markdown(fr.figure_html(card["figure"], n, flash), unsafe_allow_html=True)
-        if card["diff"]:
-            st.markdown(f"{GOOD if card['up'] else BAD}[{card['diff']}]")
-        st.caption(card["line"])
-    st.divider()
-
-
-def from_slider(s_key: str, b_key: str) -> None:
-    """The slider moved: the box shows its value."""
-    st.session_state[b_key] = round(st.session_state[s_key], 2)
-
-
-def from_box(s_key: str, b_key: str) -> None:
-    """Something was typed (or a button pressed) in the box: the slider takes it. An emptied box
-    or a value outside the slider's range goes back to the value in use, in the box too."""
-    value = fr.taken_value(st.session_state[b_key], st.session_state[s_key])
-    st.session_state[b_key] = value
-    st.session_state[s_key] = value
-
-
-def pair(k: str, avg: dict, saved: dict, n: int) -> float:
-    """One slider and its number box, kept equal, on one line. Both start at the saved value,
-    else at the compounded average (a start off the 0.1 grid stays until the slider is moved).
-    The box has no bounds or default of its own: with a bound the browser keeps a value outside
-    it on screen and sends nothing, and with a default an emptied box reports that default
-    instead of nothing. The range is kept in `from_box`."""
-    s_key, b_key = f"proj_s_{k}_{n}", f"proj_b_{k}_{n}"
-    if s_key not in st.session_state:
-        home = fr.slider_home(avg, k)
-        st.session_state[s_key] = fr.slider_start(home if n else saved.get(k, home))
-    if b_key not in st.session_state:
-        st.session_state[b_key] = round(st.session_state[s_key], 2)
-    st.markdown(fr.slider_label(k))
-    a, b = st.columns([2, 3], vertical_alignment="center")
-    value = a.slider(
-        f"{fr.box_label(k).split()[0]} slider", fr.SLIDER_MIN, fr.SLIDER_MAX, step=0.1,
-        format="%.2f%%", key=s_key, on_change=from_slider, args=(s_key, b_key),
-        label_visibility="collapsed",
-    )  # fmt: skip
-    b.number_input(
-        fr.box_label(k), value=None, step=0.1, format="%.2f", key=b_key, on_change=from_box,
-        args=(s_key, b_key), label_visibility="collapsed",
-    )  # fmt: skip
-    return value
-
-
-def assumptions(
-    client: EngineClient, avg: dict, years: list[int], saved: dict, mix: dict | None = None
-) -> dict:
-    """The mix card, then the four pairs (slider, number box) in the sidebar; "Reset to history"
-    puts all four back on new keys."""
-    n = st.session_state.get("proj_slider_n", 0)
-    values = {}
-    with st.sidebar:
-        st.header("Assumptions")
-        top = st.container()  # drawn last, above the sliders, from their values
-        for k in fr.SLIDER_KEYS:
-            values[k] = pair(k, avg, saved, n)
-            st.caption(fr.history_line(avg[k], years))
-        if st.button("Reset to history", key="proj_reset"):
-            st.session_state["proj_slider_n"] = n + 1
-            st.rerun()
-        with top:
-            mix_card(client, mix, avg, values)
-    return values
-
-
-def person_boxes(index: int, start: dict | None, this_year: int, who: str) -> dict:
-    s = start or {"age": None, "retire_year": None, "plan_to_age": 95, "ss": 0, "ss_age": 67}
-    a, b, c, d, e = st.columns(5)
-    k = f"proj_p{index}_"
+# --- the modals ----------------------------------------------------------------------------------
+def person_boxes(index: int, start: dict, n: int) -> dict:
+    a, b, c = st.columns(3)
+    d, e = st.columns(2)
+    k = f"pm_{n}_{index}_"
     return {
-        "age": number(a, fr.box_name(index, "age"), k + "age", 0, 120, s["age"], 1),
+        "age": number(a, fr.box_name(index, "age"), k + "age", 0, 120, start["age"], 1),
         "retire_year": number(
-            b, fr.box_name(index, "retire_year"), k + "retire", 1900, 2200, s["retire_year"], 1
+            b, fr.box_name(index, "retire_year"), k + "retire", 1900, 2200, start["retire_year"], 1
         ),
         "plan_to_age": number(
-            c, fr.box_name(index, "plan_to"), k + "to", 1, 130, s["plan_to_age"], 1
+            c, fr.box_name(index, "plan_to"), k + "to", 1, 130, start["plan_to_age"], 1
         ),
-        "ss": number(d, fr.box_name(index, "ss"), k + "ss", 0, 10**9, s["ss"], 1000),
-        "ss_age": number(e, fr.box_name(index, "ss_age"), k + "ssage", 62, 70, s["ss_age"], 1),
+        "ss": number(d, fr.box_name(index, "ss"), k + "ss", 0, 10**9, start["ss"], 1000),
+        "ss_age": number(e, fr.box_name(index, "ss_age"), k + "ssage", 62, 70, start["ss_age"], 1),
     }
 
 
-def the_form(start: dict, sliders: dict, this_year: int) -> dict:
-    people = [person_boxes(0, start["people"][0], this_year, "you")]
-    if st.checkbox("Include a spouse", value=len(start["people"]) > 1, key="proj_spouse"):
-        spouse = start["people"][1] if len(start["people"]) > 1 else None
-        people.append(person_boxes(1, spouse, this_year, "your spouse"))
-    savings = number(st, "Inflation-adjusted annual savings until retirement", "proj_savings",
-                     0, 10**9, start["savings"], 1000)  # fmt: skip
-    g, h = st.columns([2, 1])  # the withdrawal: the choice, with its box beside it
-    mode = g.radio(
+@st.dialog("You and your spouse", width="large")
+def people_modal() -> None:
+    n, plan = st.session_state[OPEN_N], st.session_state[PLAN]
+    keep([f"pm_{n}_{i}_{k}" for i in (0, 1) for k in PERSON_KEYS] + [f"pm_{n}_spouse"])
+    cur = plan["people"] or [dict(fr.NEW_PERSON)]
+    people = [person_boxes(0, cur[0], n)]
+    if st.checkbox("Include a spouse", value=len(cur) > 1, key=f"pm_{n}_spouse"):
+        people.append(person_boxes(1, cur[1] if len(cur) > 1 else dict(fr.NEW_PERSON), n))
+    ready = all(p["age"] is not None and p["retire_year"] is not None for p in people)
+    if st.button("Save", type="primary", disabled=not ready, key=f"pm_{n}_save"):
+        plan["people"] = people
+        st.rerun()
+
+
+@st.dialog("Savings until retirement")
+def savings_modal() -> None:
+    n, plan = st.session_state[OPEN_N], st.session_state[PLAN]
+    value = number(
+        st, "Inflation-adjusted annual savings until retirement", f"sm_{n}", 0, 10**9,
+        plan["savings"], 1000,
+    )  # fmt: skip
+    if st.button("Save", type="primary", disabled=value is None, key=f"sm_{n}_save"):
+        plan["savings"] = value
+        st.rerun()
+
+
+@st.dialog("Withdrawal in retirement")
+def withdrawal_modal() -> None:
+    n, plan = st.session_state[OPEN_N], st.session_state[PLAN]
+    keep([f"wm_{n}_dollars", f"wm_{n}_percent"])
+    mode = st.radio(
         "Withdrawal", ["Dollars a year", "Percent of the balance at retirement"],
-        index=0 if start["mode"] == "dollars" else 1, horizontal=True, key="proj_mode",
+        index=0 if plan["mode"] == "dollars" else 1, horizontal=True, key=f"wm_{n}_mode",
     )  # fmt: skip
     dollars = mode == "Dollars a year"
-    first = start["withdrawal"] if (start["mode"] == "dollars") == dollars else None
+    was = plan["withdrawal"] if (plan["mode"] == "dollars") == dollars else None
     if dollars:
-        w = number(h, "Before tax, today's $", "proj_w_dollars", 0, 10**9, first, 1000)
+        value = number(st, "Before tax, today's $", f"wm_{n}_dollars", 0, 10**9, was, 1000)
     else:
-        w = number(h, "Percent", "proj_w_pct", 0.0, 100.0,
-                   None if first is None else float(first), 0.25)  # fmt: skip
-    return {
-        "people": people, "savings": savings, "mode": "dollars" if dollars else "percent",
-        "withdrawal": w, "sliders": sliders,
-    }  # fmt: skip
+        value = number(st, "Percent", f"wm_{n}_percent", 0.0, 100.0,
+                       None if was is None else float(was), 0.25)  # fmt: skip
+    if st.button("Save", type="primary", disabled=value is None, key=f"wm_{n}_save"):
+        plan["mode"], plan["withdrawal"] = ("dollars" if dollars else "percent"), value
+        st.rerun()
 
 
+@st.dialog("Return and inflation assumptions", width="large")
+def assumptions_modal(client: EngineClient, info: dict) -> None:
+    """The four assumptions as number boxes, with the mix's return above them following the
+    boxes before Save. An emptied box, or a value outside the range, goes back to the value in
+    use; "Reset to history" puts the four boxes at history inside the modal."""
+    ss = st.session_state
+    n, plan, avg = ss[OPEN_N], ss[PLAN], info["averages"]
+    top = st.container()  # filled after the boxes are read
+    keys = {k: f"am_{n}_{k}" for k in fr.SLIDER_KEYS}
+
+    def taken(key: str) -> None:
+        ss[key] = ss[key + "_use"] = fr.taken_value(ss[key], ss[key + "_use"])
+
+    def reset() -> None:
+        for k, key in keys.items():
+            ss[key] = ss[key + "_use"] = fr.slider_home(avg, k)
+
+    values = {}
+    cells = [c for pair in (st.columns(2), st.columns(2)) for c in pair]  # two boxes to a row
+    for cell, (k, key) in zip(cells, keys.items(), strict=True):
+        if key not in ss:
+            ss[key] = ss[key + "_use"] = float(plan["sliders"].get(k, fr.slider_home(avg, k)))
+        with cell:
+            st.number_input(fr.slider_label(k), value=None, step=0.1, format="%.2f", key=key,
+                            on_change=taken, args=(key,))  # fmt: skip
+            st.caption(fr.history_line(avg[k], info["history_years"]))
+        values[k] = ss[key + "_use"]
+    moved = fr.moved_sliders(values, avg)
+    try:
+        card = fr.mix_card(info["mix"], mix_answer(client, info["mix"], moved))
+    except EngineError:
+        card = None
+    if card:
+        flash_n, flash = fr.flash_step(ss.get(f"am_{n}_last"), ss.get(FLASH_N, 0), card["figure"])
+        ss[f"am_{n}_last"], ss[FLASH_N] = card["figure"], flash_n
+        with top:
+            st.caption("Your mix: compounded yearly return")
+            st.markdown(fr.figure_html(card["figure"], flash_n, flash), unsafe_allow_html=True)
+            if card["diff"]:
+                st.markdown(f"{GOOD if card['up'] else BAD}[{card['diff']}]")
+            st.caption(card["line"])
+    a, b = st.columns(2)
+    if a.button("Save", type="primary", key=f"am_{n}_save"):
+        plan["sliders"] = moved
+        st.rerun()
+    b.button("Reset to history", key=f"am_{n}_reset", on_click=reset)
+
+
+# --- the result ----------------------------------------------------------------------------------
 def result_panel(ran: dict, this_year: int) -> None:
     body, result = ran["body"], ran["result"]
     st.subheader(fr.projection_headline(result, body))

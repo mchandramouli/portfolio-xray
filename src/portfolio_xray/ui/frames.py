@@ -735,12 +735,13 @@ CITATIONS = (
 )
 
 
-def blank_form() -> dict:
+NEW_PERSON = {"age": None, "retire_year": None, "plan_to_age": 95, "ss": 0, "ss_age": 67}
+
+
+def blank_plan() -> dict:
+    """The plan on the page before anything is set: no people, no withdrawal."""
     return {
-        "people": [
-            {"age": None, "retire_year": None, "plan_to_age": 95, "ss": 0, "ss_age": 67}
-        ],
-        "savings": 0, "mode": "dollars", "withdrawal": None, "sliders": {},
+        "people": None, "savings": 0, "mode": "dollars", "withdrawal": None, "sliders": {},
     }  # fmt: skip
 
 
@@ -755,15 +756,13 @@ def box_name(index: int, key: str) -> str:
     return BOX_LABELS[key][min(index, 1)]
 
 
-def missing_box(form: dict) -> str | None:
-    """The label of the first required box that is empty, or None."""
-    for i, p in enumerate(form["people"]):
-        for key in ("age", "retire_year"):
-            if p.get(key) is None:
-                return box_name(i, key)
-    if form.get("withdrawal") is None:
-        return "Before tax, today's $" if form["mode"] == "dollars" else "Percent"
-    return None
+def plan_ready(plan: dict) -> bool:
+    """Whether the plan on the page can be run: its people are set with an age and a retirement
+    year each, and the withdrawal has an amount."""
+    people = plan.get("people")
+    if not people or plan.get("withdrawal") is None:
+        return False
+    return all(p.get(k) is not None for p in people for k in ("age", "retire_year"))
 
 
 def slider_home(averages: dict, key: str) -> float:
@@ -823,17 +822,7 @@ def slider_label(key: str) -> str:
     return SLIDER_LABELS[key]
 
 
-SLIDER_MIN, SLIDER_MAX = -5.0, 20.0
-
-
-def box_label(key: str) -> str:
-    """The number box's name for assistive tools; it is not shown."""
-    return f"{SLIDER_LABELS[key].split(':')[0]} value"
-
-
-def slider_start(value: float) -> float:
-    """A start value inside the slider's range (a saved plan may hold one outside it)."""
-    return min(max(float(value), SLIDER_MIN), SLIDER_MAX)
+SLIDER_MIN, SLIDER_MAX = -5.0, 20.0  # the assumptions boxes' range
 
 
 def taken_value(typed: float | None, in_use: float) -> float:
@@ -1041,6 +1030,75 @@ def figure_html(figure: str, n: int, flash: bool) -> str:
         f"<style>{css}</style>"
         f'<div id="mixfig" style="font-size:2.25rem;line-height:1.3;border-radius:6px;'
         f'padding:0 6px;display:inline-block;{anim}">{figure}</div>'
+    )
+
+
+NOT_READY = "Set the lines marked above to run the plan."
+INPUTS_CHANGED = "Inputs changed. Press Run plan to update."
+PRESS_RUN = "Press Run plan to see the result."
+SET_PEOPLE = "Set your retirement, and optionally your spouse's."
+SET_WITHDRAWAL = "Set your withdrawal needs."
+SERIES_NAMES = {"stocks": "Stocks", "bonds": "Bonds", "bills": "Cash", "inflation": "Inflation"}
+
+
+def start_sentence(start_cents: int) -> str:
+    return (
+        f"Starting balance **{fmt_money(start_cents)}**. "
+        "All open accounts, as of your latest statements."
+    )
+
+
+def mix_sentence(mix: dict, answer: dict, moved: dict, averages: dict) -> str:
+    """Line 2: what the mix compounds at, from the engine's answer to GET /projection/mix-return
+    for the plan's assumptions. "(at history)" while none is moved, else the signed difference;
+    each moved assumption is named after the shares."""
+    now, then = round(answer["compounded"], 2), round(answer["history"], 2)
+    vs = f"{now - then:+.2f} vs history" if moved else "at history"
+    inflation = moved.get("inflation", slider_home(averages, "inflation"))
+    shares = " · ".join(
+        f"{SERIES_NAMES[k]} {round(mix[k] * 100)}%" for k in ("stocks", "bonds", "bills")
+    )
+    named = "".join(f" {SERIES_NAMES[k]} {moved[k]:.2f}%." for k in SLIDER_KEYS if k in moved)
+    return (
+        f"Your mix compounds at **{now:.2f}%** a year ({vs}), "
+        f"**{answer['after_inflation']:.2f}%** after inflation of {inflation:.2f}%. "
+        f"{shares}.{named}"
+    )
+
+
+def person_sentence(p: dict, index: int, this_year: int) -> str:
+    you = index == 0
+    start = f"Your age is {p['age']}." if you else f"Your spouse is {p['age']}."
+    if p["retire_year"] <= this_year:
+        retire = "Already retired."
+    else:
+        retire = f"{'You plan' if you else 'Plans'} to retire in {p['retire_year']}."
+    ss = (
+        f" with Social Security of ${p['ss']:,} a year from age {p['ss_age']}"
+        if p["ss"]
+        else " with no Social Security"
+    )
+    return f"{start} {retire} Plan to age {p['plan_to_age']}{ss}."
+
+
+def people_sentence(people: list | None, this_year: int) -> str:
+    if not people:
+        return SET_PEOPLE
+    return " ".join(person_sentence(p, i, this_year) for i, p in enumerate(people))
+
+
+def savings_sentence(savings: int) -> str:
+    return f"You plan to save **${savings:,}** a year until retirement starts."
+
+
+def withdrawal_sentence(mode: str, value) -> str:
+    if value is None:
+        return SET_WITHDRAWAL
+    if mode == "dollars":
+        return f"You want to withdraw **${value:,}** a year, in today's dollars, before tax."
+    return (
+        f"You want to withdraw **{value:g}%** of the balance at the start of retirement, "
+        "rising with inflation after that."
     )
 
 

@@ -71,15 +71,16 @@ def test_dollars_become_cents_without_float_error():
 
 
 # --- an empty box is named -----------------------------------------------------------------------
-def test_missing_box_names_the_first_empty_one():
-    assert fr.missing_box(form()) is None
-    assert fr.missing_box(form(people=[person(age=None)])) == "Your age"
-    assert fr.missing_box(form(people=[person(retire_year=None)])) == "Retirement year"
-    assert fr.missing_box(form(withdrawal=None)) == "Before tax, today's $"
-    assert fr.missing_box(form(mode="percent", withdrawal=None)) == "Percent"
-    sp = person(retire_year=None)
-    assert fr.missing_box(form(people=[person(), sp])) == "Spouse's retirement year"
-    assert fr.missing_box(form(people=[person(age=None), sp])) == "Your age"
+def test_a_plan_is_ready_to_run_when_the_people_and_the_withdrawal_are_set():
+    assert fr.plan_ready(form())
+    assert not fr.plan_ready(fr.blank_plan())
+    assert not fr.plan_ready(form(people=None))
+    assert not fr.plan_ready(form(withdrawal=None))
+    assert not fr.plan_ready(form(people=[person(age=None)]))
+    assert not fr.plan_ready(form(people=[person(retire_year=None)]))
+    sp = person(age=55, retire_year=None)
+    assert not fr.plan_ready(form(people=[person(), sp]))
+    assert fr.plan_ready(form(savings=0, mode="percent", withdrawal=4.0))
 
 
 # --- the form from a saved plan ------------------------------------------------------------------
@@ -118,17 +119,12 @@ def test_the_saved_form_sent_back_gives_the_saved_body():
     assert b == saved()  # fmt: skip
 
 
-def test_the_blank_form_has_its_starting_values():
-    f = fr.blank_form()
-    p = f["people"][0]
-    assert (p["age"], p["retire_year"], p["plan_to_age"], p["ss"], p["ss_age"]) == (
-        None,
-        None,
-        95,
-        0,
-        67,
-    )
-    assert (f["savings"], f["mode"], f["withdrawal"]) == (0, "dollars", None)
+def test_the_blank_plan_has_nothing_set_but_savings_and_the_dollars_kind():
+    f = fr.blank_plan()
+    assert f["people"] is None and f["withdrawal"] is None and f["mode"] == "dollars"
+    assert (f["savings"], f["sliders"]) == (0, {})
+    assert fr.NEW_PERSON == {"age": None, "retire_year": None, "plan_to_age": 95, "ss": 0,
+                             "ss_age": 67}  # fmt: skip
 
 
 # --- the slider text -----------------------------------------------------------------------------
@@ -317,17 +313,6 @@ def test_an_emptied_box_or_a_value_outside_the_range_goes_back_to_the_value_in_u
     assert fr.taken_value(20.01, 3.04) == 3.04 and fr.taken_value(-5.01, 3.04) == 3.04
 
 
-def test_a_start_off_the_slider_range_is_brought_to_its_nearest_end():
-    assert fr.slider_start(10.02) == 10.02 and fr.slider_start(25.0) == 20.0
-    assert fr.slider_start(-9.0) == -5.0
-
-
-def test_the_pair_names_for_assistive_tools():
-    assert [fr.box_label(k) for k in fr.SLIDER_KEYS] == [
-        "Stocks value", "Bonds value", "Cash value", "Inflation value",
-    ]  # fmt: skip
-
-
 # --- task 4.3d (d): the mix card, from the engine's answer ----------------------------------------
 MIX = {"stocks": 0.6, "bonds": 0.3, "bills": 0.1}
 HISTORY = {k: fr.slider_home(AVG, k) for k in fr.SLIDER_KEYS}  # 10.02, 4.53, 3.37, 3.04
@@ -416,3 +401,83 @@ def test_one_bubble_with_the_age_year_and_three_balances_in_the_order_90_median_
             assert t.customdata[3].endswith(f"{label}  {fr.whole_dollars(data[q][3])}"), (q, today)
         assert rows[0].x[3] == "Age 61 (2033)"  # the bubble's first line is the category
         assert all(t.hovertemplate == "%{customdata}<extra></extra>" for t in rows)
+
+
+# --- task 4.4: the plan in sentences -------------------------------------------------------------
+def test_line_1_is_the_starting_balance():
+    assert fr.start_sentence(1_098_262_803) == (
+        "Starting balance **$10,982,628.03**. All open accounts, as of your latest statements."
+    )
+
+
+def test_a_person_in_a_sentence_you_then_your_spouse():
+    you = person(age=54, retire_year=2032, plan_to_age=100, ss=36000, ss_age=67)
+    assert fr.person_sentence(you, 0, THIS) == (
+        "Your age is 54. You plan to retire in 2032. "
+        "Plan to age 100 with Social Security of $36,000 a year from age 67."
+    )
+    sp = person(age=52, retire_year=THIS, plan_to_age=100, ss=0)
+    assert fr.person_sentence(sp, 1, THIS) == (
+        "Your spouse is 52. Already retired. Plan to age 100 with no Social Security."
+    )
+    later = person(age=52, retire_year=THIS + 3, plan_to_age=95, ss=20000, ss_age=65)
+    assert fr.person_sentence(later, 1, THIS) == (
+        f"Your spouse is 52. Plans to retire in {THIS + 3}. "
+        "Plan to age 95 with Social Security of $20,000 a year from age 65."
+    )
+    assert fr.person_sentence(person(retire_year=THIS - 4), 0, THIS).count("Already retired.") == 1
+
+
+def test_line_3_joins_the_people_and_reads_set_when_nothing_is_there_yet():
+    one = fr.people_sentence([person()], THIS)
+    two = fr.people_sentence([person(), person(age=55)], THIS)
+    assert one.startswith("Your age is 58.") and "spouse" not in one
+    assert two.startswith(one) and two.endswith("Plan to age 95 with Social Security of "
+                                                 "$36,000 a year from age 67.")  # fmt: skip
+    assert "Your spouse is 55." in two
+    assert fr.people_sentence(None, THIS) == "Set your retirement, and optionally your spouse's."
+
+
+def test_lines_4_and_5():
+    assert fr.savings_sentence(0) == "You plan to save **$0** a year until retirement starts."
+    assert fr.savings_sentence(25000) == (
+        "You plan to save **$25,000** a year until retirement starts."
+    )
+    assert fr.withdrawal_sentence("dollars", 300000) == (
+        "You want to withdraw **$300,000** a year, in today's dollars, before tax."
+    )
+    assert fr.withdrawal_sentence("percent", 2.5) == (
+        "You want to withdraw **2.5%** of the balance at the start of retirement, "
+        "rising with inflation after that."
+    )
+    assert fr.withdrawal_sentence("percent", 4.0).count("**4%**") == 1
+    assert fr.withdrawal_sentence("dollars", None) == "Set your withdrawal needs."
+
+
+def test_line_2_at_history_names_the_figures_and_the_shares():
+    a = {"compounded": 8.494, "history": 8.494, "after_inflation": 5.29}
+    assert fr.mix_sentence(MIX, a, {}, AVG) == (
+        "Your mix compounds at **8.49%** a year (at history), **5.29%** after inflation of "
+        "3.04%. Stocks 60% · Bonds 30% · Cash 10%."
+    )
+
+
+def test_line_2_with_assumptions_moved_gives_the_difference_and_names_each():
+    a = {"compounded": 7.0, "history": 8.0, "after_inflation": 2.4}
+    t = fr.mix_sentence(MIX, a, {"stocks": 8.0, "inflation": 4.5}, AVG)
+    assert t == (
+        "Your mix compounds at **7.00%** a year (-1.00 vs history), **2.40%** after inflation "
+        "of 4.50%. Stocks 60% · Bonds 30% · Cash 10%. Stocks 8.00%. Inflation 4.50%."
+    )
+    up = fr.mix_sentence(MIX, {"compounded": 9.0, "history": 8.0, "after_inflation": 5.0},
+                         {"bonds": 6.0}, AVG)  # fmt: skip
+    assert "(+1.00 vs history)" in up and up.endswith("Bonds 6.00%.")
+    flat = {"compounded": 8.0, "history": 8.0, "after_inflation": 3.0}
+    only_inflation = fr.mix_sentence(MIX, flat, {"inflation": 5.0}, AVG)
+    assert "(+0.00 vs history)" in only_inflation and "inflation of 5.00%" in only_inflation
+
+
+def test_the_run_line_texts():
+    assert fr.NOT_READY == "Set the lines marked above to run the plan."
+    assert fr.INPUTS_CHANGED == "Inputs changed. Press Run plan to update."
+    assert fr.PRESS_RUN == "Press Run plan to see the result."
