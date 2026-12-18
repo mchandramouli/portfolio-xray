@@ -310,9 +310,29 @@ def current_snapshot_count(conn: sqlite3.Connection) -> int:
 
 
 # --- projection ------------------------------------------------------------------------------
-def class_totals(conn: sqlite3.Connection) -> dict[str, int]:
-    """Cents per asset class over the current exposure rows of every open account."""
+def class_totals(conn: sqlite3.Connection, f: Filters | None = None) -> dict[str, int]:
+    """Cents per asset class over the current exposure rows of every open account, or of the
+    accounts the filters leave."""
+    where, args = _where(f or Filters())
     cur = conn.execute(
-        "SELECT asset_class, SUM(value_cents) FROM v_current_exposures GROUP BY asset_class"
+        f"SELECT asset_class, SUM(value_cents) FROM v_current_exposures{where} "  # noqa: S608
+        "GROUP BY asset_class",
+        args,
     )
     return {cls: int(cents or 0) for cls, cents in cur.fetchall()}
+
+
+def count_accounts(conn: sqlite3.Connection, f: Filters | None = None) -> tuple[int, int]:
+    """(accounts the filters leave, open accounts with a current statement)."""
+    where, args = _where(f or Filters())
+    mine = conn.execute(
+        f"SELECT COUNT(*) FROM v_current_snapshots{where}",
+        args,  # noqa: S608
+    ).fetchone()[0]
+    every = conn.execute("SELECT COUNT(*) FROM v_current_snapshots").fetchone()[0]
+    return int(mine), int(every)
+
+
+def has_accounts(conn: sqlite3.Connection) -> bool:
+    """Whether any account is known at all (open or closed)."""
+    return conn.execute("SELECT 1 FROM accounts LIMIT 1").fetchone() is not None

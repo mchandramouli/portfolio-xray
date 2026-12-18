@@ -275,12 +275,15 @@ def create_app(
 
     @app.get("/saved-filters")
     def saved_filters_list() -> list[dict]:
+        """The saved filters that are live; one with nothing left to select is never listed."""
         from .. import saved_filters
 
         try:
-            return saved_filters.load(eng.paths.filters_file)
+            saved = saved_filters.load(eng.paths.filters_file)
         except saved_filters.FilterError as e:
             raise ApiError(str(e), 400) from None
+        options = q.filter_options(eng.read())
+        return [f for f in saved if saved_filters.is_live(f, options)]
 
     @app.post("/saved-filters")
     def saved_filters_save(body: FilterBody) -> dict:
@@ -291,10 +294,35 @@ def create_app(
         return eng.writes.delete_filter(name)
 
     # --- retirement projection --------------------------------------------------------
-    def _mix():
+    def _selected(name: str | None) -> q.Filters | None:
+        """The accounts a saved filter selects now, or None for every open account. A name with
+        no saved filter, or a filter with nothing left, is refused; it is never widened."""
+        from .. import saved_filters
+
+        if name is None:
+            return None
+        gone = ApiError(
+            "The saved filter this plan uses is gone. Choose another on the plan's first line.",
+            400,
+        )
+        try:
+            wanted = saved_filters.clean_name(name)
+            saved = saved_filters.load(eng.paths.filters_file)
+        except saved_filters.FilterError:
+            raise gone from None
+        options = q.filter_options(eng.read())
+        flt = next((f for f in saved if f["name"] == wanted), None)
+        if flt is None or not saved_filters.is_live(flt, options):
+            raise gone
+        now = saved_filters.selection(flt, options)
+        return q.Filters(
+            tuple(now["accounts"]), tuple(now["account_types"]), tuple(now["institutions"])
+        )
+
+    def _mix(name: str | None = None):
         from ..projection.mix import MixError, from_totals
 
-        totals = q.class_totals(eng.read())
+        totals = q.class_totals(eng.read(), _selected(name))
         try:
             return from_totals(totals), sum(totals.values())
         except MixError as e:
@@ -325,12 +353,31 @@ def create_app(
             "history_years": [shipped().years[0], shipped().years[-1]],
         }
 
+    @app.get("/projection/start")
+    def projection_start(filter: str | None = None) -> dict:
+        """The starting balance, mix and unmapped amount of every open account, or of the
+        accounts a saved filter selects now."""
+        chosen = _selected(filter)
+        mix, total = _mix(filter)
+        if isinstance(mix, Exception):
+            raise ApiError(str(mix), 400)
+        mine, every = q.count_accounts(eng.read(), chosen)
+        return {
+            "filter": filter,
+            "start_cents": total,
+            "mix": mix.weights(),
+            "unmapped_cents": mix.unmapped_cents,
+            "accounts": mine,
+            "open_accounts": every,
+        }
+
     @app.get("/projection/mix-return")
     def projection_mix_return(
         stocks: float | None = None,
         bonds: float | None = None,
         bills: float | None = None,
         inflation: float | None = None,
+        filter: str | None = None,
     ) -> dict:
         from ..projection import plan as plan_file
         from ..projection.history import shipped
@@ -349,7 +396,7 @@ def create_app(
         lo, hi = plan_file.SLIDER_RANGE
         if any(not lo <= v <= hi for v in sliders.values()):  # also refuses nan
             raise ApiError("A slider value is out of range.", 400)
-        mix, _ = _mix()
+        mix, _ = _mix(filter)
         if isinstance(mix, Exception):
             raise ApiError(str(mix), 400)
         try:
@@ -368,7 +415,7 @@ def create_app(
             plan = plan_file.from_dict(body.model_dump(), this_year)
         except plan_file.PlanError as e:
             raise ApiError(str(e), 400) from None
-        mix, total = _mix()
+        mix, total = _mix(plan.filter)
         if isinstance(mix, Exception):
             raise ApiError(str(mix), 400)
         try:

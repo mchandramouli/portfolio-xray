@@ -49,6 +49,7 @@ class Engine:
         from .writes import Writes
 
         self.writes = Writes(self)
+        self.writes.prune_filters()  # a filter whose accounts are gone is deleted at start
         self.ready = True
 
     def build_ctx(self):

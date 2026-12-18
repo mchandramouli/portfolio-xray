@@ -74,3 +74,4 @@ class PlanBody(_Body):
     withdrawal_cents: int | None = Field(default=None, ge=0, le=10**13)
     withdrawal_percent: float | None = Field(default=None, ge=0, le=100)
     sliders: dict[str, float] = Field(default_factory=dict, max_length=4)
+    filter: str | None = Field(default=None, max_length=200)

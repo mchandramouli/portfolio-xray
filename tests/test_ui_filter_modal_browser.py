@@ -340,13 +340,44 @@ def test_a_change_of_selection_resets_the_drill_and_it_holds_through_projection(
         b.close()
 
 
+MEASURE = """() => {
+  const d = document.querySelector('[role=dialog]'), r = d.getBoundingClientRect();
+  const chain = [];
+  for (let e = d; e; e = e.parentElement) chain.push(e);
+  const all = [...chain, ...d.querySelectorAll('*'), document.scrollingElement];
+  const moved = all.filter(e => e && (e.scrollTop !== 0 || e.scrollLeft !== 0) &&
+    (e === document.scrollingElement || /auto|scroll/.test(getComputedStyle(e).overflowY) ||
+     /auto|scroll/.test(getComputedStyle(e).overflowX))).length;
+  const scrolls = [d, ...d.querySelectorAll('*')].filter(e => {
+    const o = getComputedStyle(e);
+    return (e.scrollHeight > e.clientHeight + 1 && /auto|scroll/.test(o.overflowY)) ||
+           (e.scrollWidth > e.clientWidth + 1 && /auto|scroll/.test(o.overflowX));
+  }).length;
+  const buttons = {};
+  for (const b of d.querySelectorAll('button')) {
+    const t = (b.innerText || '').trim();
+    if (['Apply', 'Clear all', 'Save', 'Delete saved filter'].includes(t))
+      buttons[t] = b.getBoundingClientRect().bottom;
+  }
+  return {top: r.top, bottom: r.bottom, moved, scrolls, buttons, inner: innerHeight,
+          sideways: document.documentElement.scrollWidth > innerWidth};
+}"""
+
+
+def assert_inside(page, view, with_saved: bool) -> None:
+    m = page.evaluate(MEASURE)
+    h = view["height"]
+    assert m["top"] >= 0 and m["bottom"] <= h, (view, m)
+    assert m["moved"] == 0 and m["scrolls"] == 0 and not m["sideways"], (view, m)
+    want = ["Apply", "Clear all", "Save"] + (["Delete saved filter"] if with_saved else [])
+    assert sorted(m["buttons"]) == sorted(want), m
+    assert all(0 <= v <= h for v in m["buttons"].values()), (view, m)
+
+
 @pytest.mark.parametrize("scheme", ["light", "dark"])
-def test_apply_and_save_are_reachable_with_everything_showing(samples, scheme):
+def test_the_modal_is_inside_the_window_with_and_without_a_saved_filter(samples, scheme):
     st = samples
     opts = st.client.get("/filters")
-    both = [o["account_key"] for o in opts[:2]]
-    st.client.post("/saved-filters", {"name": "Pair", "accounts": both,
-                                      "account_types": [], "institutions": []})  # fmt: skip
     with playwright_sync.sync_playwright() as p:
         b = p.chromium.launch(executable_path=SHELLS[-1])
         for view in VIEWS:
@@ -354,22 +385,52 @@ def test_apply_and_save_are_reachable_with_everything_showing(samples, scheme):
             open_portfolio(page, st.url)
             settled(page)
             open_it(page)
-            dialog(page).get_by_label("Saved filter", exact=True).click()
-            page.get_by_role("option", name="Pair", exact=True).click()
+            assert_inside(page, view, False)  # no saved filter yet
+            page.keyboard.press("Escape")
+            gone(page)
+            both = [o["account_key"] for o in opts[:2]]
+            st.client.post(
+                "/saved-filters",
+                {"name": "Pair", "accounts": both, "account_types": [], "institutions": []},
+            )
+            page.reload()
+            page.get_by_role("tab", name="Allocation").wait_for(timeout=30000)
             settled(page)
-            dialog(page).get_by_label("Save this selection as").fill("x")
+            open_it(page)
+            pick_saved(page, "Pair", 2)
+            dialog(page).get_by_label("Save this selection as").fill("A name that is typed")
             dialog(page).get_by_label("Save this selection as").press("Enter")
             dialog(page).get_by_text("Yes, delete Pair").click()
             settled(page)
-            for name in ("Apply", "Clear all", "Save", "Delete saved filter"):
-                btn = (
-                    clear_all(page)
-                    if name == "Clear all"
-                    else dialog(page).get_by_role("button", name=name, exact=True)
-                )
-                box_ = btn.bounding_box()
-                assert box_["y"] >= 0 and box_["y"] + box_["height"] <= view["height"], (name, view)
-            assert page.evaluate("() => document.documentElement.scrollWidth <= innerWidth")
+            assert_inside(page, view, True)
             no_error_block(page)
+            st.client.delete_saved_filter("Pair")
             page.close()
+        b.close()
+
+
+def test_a_filter_whose_last_account_is_closed_is_not_offered(samples):
+    st = samples
+    opts = st.client.get("/filters")
+    a, c = opts[0]["account_key"], opts[1]["account_key"]
+    st.client.post("/saved-filters", {"name": "Dead", "accounts": [a]})
+    st.client.post(f"/accounts/{a}/close", {})
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        page = b.new_page(viewport=VIEWS[1])
+        open_portfolio(page, st.url)
+        settled(page)
+        open_it(page)
+        assert dialog(page).get_by_label("Saved filter", exact=True).count() == 0
+        page.keyboard.press("Escape")
+        gone(page)
+        st.client.post("/saved-filters", {"name": "Live", "accounts": [c]})
+        page.reload()
+        page.get_by_role("tab", name="Allocation").wait_for(timeout=30000)
+        settled(page)
+        open_it(page)
+        dialog(page).get_by_label("Saved filter", exact=True).click()
+        page.get_by_role("option").first.wait_for(state="attached", timeout=10000)
+        offered = [t.strip() for t in page.get_by_role("option").all_inner_texts()]
+        assert offered == ["(none)", "Live"]
         b.close()

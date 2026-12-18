@@ -222,7 +222,7 @@ def open_view(page, st):
 
 
 LINKS = {"mix": "proj_c_mix", "people": "proj_c_people", "savings": "proj_c_savings",
-         "w": "proj_c_w"}  # fmt: skip
+         "w": "proj_c_w", "start": "proj_c_start"}  # fmt: skip
 
 
 def link(page, name):

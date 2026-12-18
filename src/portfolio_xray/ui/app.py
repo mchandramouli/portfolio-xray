@@ -247,8 +247,9 @@ def filters_modal(client, options: list[dict], saved: list[dict]) -> None:
     if saved:
         st.selectbox("Saved filter", [NO_PICK, *names], key=k["pick"], on_change=pick_one)
     acc = st.multiselect("Account", list(labels), format_func=labels.get, key=k["acc"])
-    typ = st.multiselect("Account type", types, key=k["type"])
-    inst = st.multiselect("Institution", insts, key=k["inst"])
+    c1, c2 = st.columns(2)  # side by side so the whole modal fits a laptop window
+    typ = c1.multiselect("Account type", types, key=k["type"])
+    inst = c2.multiselect("Institution", insts, key=k["inst"])
     chosen = {"accounts": list(acc), "account_types": list(typ), "institutions": list(inst)}
     a, b = st.columns(2)
     if a.button("Apply", type="primary", key=f"fm_{n}_apply"):
@@ -256,9 +257,10 @@ def filters_modal(client, options: list[dict], saved: list[dict]) -> None:
         st.rerun()
     b.button("Clear all", key=f"fm_{n}_clear", on_click=clear_all)
     st.divider()
-    name = st.text_input("Save this selection as", key=k["name"]).strip()
+    n1, n2 = st.columns([3, 1], vertical_alignment="bottom")
+    name = n1.text_input("Save this selection as", key=k["name"]).strip()
     empty = fr.selection_is_empty(chosen)
-    if st.button("Save", key=f"fm_{n}_save", disabled=not name or empty):
+    if n2.button("Save", key=f"fm_{n}_save", disabled=not name or empty):
         try:
             client.post("/saved-filters", {"name": name, "accounts": chosen["accounts"],
                                            "account_types": chosen["account_types"],
@@ -270,8 +272,9 @@ def filters_modal(client, options: list[dict], saved: list[dict]) -> None:
             st.rerun()
     pick = ss.get(k["pick"], NO_PICK)
     if pick != NO_PICK:
-        sure = st.checkbox(f"Yes, delete {fr.md_text(pick)}", key=k["ok"])
-        if st.button("Delete saved filter", key=f"fm_{n}_delete", disabled=not sure):
+        d1, d2 = st.columns([3, 2], vertical_alignment="center")
+        sure = d1.checkbox(f"Yes, delete {fr.md_text(pick)}", key=k["ok"])
+        if d2.button("Delete saved filter", key=f"fm_{n}_delete", disabled=not sure):
             try:
                 client.delete_saved_filter(pick)
             except (EngineError, EngineUnreachable) as e:

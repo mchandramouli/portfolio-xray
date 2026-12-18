@@ -481,3 +481,30 @@ def test_the_run_line_texts():
     assert fr.NOT_READY == "Set the lines marked above to run the plan."
     assert fr.INPUTS_CHANGED == "Inputs changed. Press Run plan to update."
     assert fr.PRESS_RUN == "Press Run plan to see the result."
+
+
+# --- 4.6: the plan's saved filter ---------------------------------------------------------------
+def test_line_one_with_and_without_a_saved_filter():
+    assert fr.start_sentence(123_456_789) == (
+        "Starting balance **$1,234,567.89**. All open accounts, as of your latest statements."
+    )
+    assert fr.start_sentence(5_000_000, "Retire $ *core*", (2, 11)) == (
+        "Starting balance **$50,000.00**. Saved filter *Retire \\$ \\*core\\**: "
+        "2 of 11 open accounts, as of your latest statements."
+    )
+    assert fr.start_refused("It is gone.") == "Starting balance: It is gone."
+
+
+def test_the_body_carries_the_filter_only_when_the_plan_holds_one():
+    f = form()
+    assert "filter" not in fr.projection_body(f, AVG, THIS)
+    assert fr.projection_body({**f, "filter": "Mine"}, AVG, THIS)["filter"] == "Mine"
+    assert fr.blank_plan()["filter"] is None
+    saved_plan = saved(filter="Mine")
+    assert fr.form_from_plan(saved_plan, THIS)["filter"] == "Mine"
+    assert fr.form_from_plan(saved(), THIS)["filter"] is None
+
+
+def test_the_choice_text_in_the_modal():
+    text = fr.start_choice_text({"start_cents": 100_000, "accounts": 1, "open_accounts": 11})
+    assert text == "Starting balance **$1,000.00** · 1 of 11 open accounts"

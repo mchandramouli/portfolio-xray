@@ -14,6 +14,8 @@ from pathlib import Path
 
 import yaml
 
+from ..saved_filters import clean_name
+
 SLIDERS = ("stocks", "bonds", "bills", "inflation")
 SLIDER_RANGE = (-20.0, 40.0)  # percent
 HEADER = "# Rewritten by the Projection view: comments are not kept.\n"
@@ -44,6 +46,7 @@ class Plan:
     withdrawal_cents: int | None  # a year in today's dollars, or
     withdrawal_percent: float | None  # a share of the balance in the retirement year
     sliders: dict[str, float] = field(default_factory=dict)  # percent; absent means history
+    filter: str | None = None  # a saved filter's name; none means every open account
 
     def end_year(self) -> int:
         return max(p.birth_year + p.plan_to_age for p in self.people)
@@ -56,6 +59,8 @@ class Plan:
             "withdrawal_percent": self.withdrawal_percent,
             "sliders": dict(self.sliders),
         }
+        if self.filter is not None:  # a plan without one is written as it always was
+            d["filter"] = self.filter
         return d
 
 
@@ -82,8 +87,9 @@ def from_dict(raw: object, this_year: int | None = None) -> Plan:
             None if w_cents is None else int(w_cents),
             None if w_pct is None else float(w_pct),
             {str(k): float(v) for k, v in (raw.get("sliders") or {}).items()},
+            None if raw.get("filter") is None else clean_name(raw["filter"]),
         )
-    except (KeyError, TypeError, ValueError, AttributeError, OverflowError):  # .inf, 1e999
+    except (KeyError, TypeError, ValueError, AttributeError, OverflowError):  # .inf, a bad name
         raise PlanError("The plan could not be read.") from None
     validate(plan, this_year)
     return plan

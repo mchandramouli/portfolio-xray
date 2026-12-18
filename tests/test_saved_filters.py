@@ -123,7 +123,7 @@ def test_a_purge_leaves_filters_yaml_byte_for_byte(eng):
     before = eng.paths.filters_file.read_bytes()
     assert eng.post("/purge", json={"overrides": True}).status_code == 200
     assert eng.paths.filters_file.read_bytes() == before
-    assert eng.get("/saved-filters").json()[0]["name"] == "Keep"
+    assert eng.get("/saved-filters").json() == []  # nothing is open to select, so none is listed
 
 
 def test_an_unreadable_file_is_a_plain_sentence_not_a_crash(eng):

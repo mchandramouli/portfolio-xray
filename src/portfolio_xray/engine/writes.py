@@ -17,6 +17,7 @@ from ..classifying import holding_key, rebuild_all, remove_and_reclassify, save_
 from ..config import ConfigError, load_config
 from ..projection import plan as plan_file
 from ..secrets import SecretStore
+from . import queries as q
 
 
 class ActionError(ValueError):
@@ -72,6 +73,7 @@ class Writes:
                 self._accounts(repo).set_type(account_key, account_type)
             except LookupError as e:
                 raise ActionError(str(e)) from None
+        self.prune_filters()  # the last account of a type may have just left it
 
     def name_waiting_file(self, file_hash: str, name: str) -> None:
         name = " ".join(name.split())
@@ -94,6 +96,7 @@ class Writes:
                 snapshots.reject_held(repo, snapshot_id)
             except LookupError:
                 raise ActionError("That statement is no longer held.") from None
+        self.prune_filters()
 
     def dismiss_item(self, item_id: int) -> dict:
         """Dismiss an item. For a held statement this discards it."""
@@ -134,6 +137,7 @@ class Writes:
                 self._accounts(repo).close(account_key, when)
             except LookupError as e:
                 raise ActionError(str(e)) from None
+        self.prune_filters()
 
     # --- classification ---------------------------------------------------------------
     def classify(
@@ -197,6 +201,21 @@ class Writes:
         except saved_filters.FilterError as e:
             raise ActionError(str(e)) from None
         return {"saved": flt["name"]}
+
+    def prune_filters(self) -> int:
+        """Delete the saved filters that select nothing now (every box that names something has
+        nothing left). Called after each change that can end an account's place in the view, and
+        when the engine starts. Not when there are no accounts at all (a purge, or before the
+        first import): a purge leaves the file as it is."""
+        try:
+            conn = self.e.db.reader()
+            options = q.filter_options(conn)
+            if not options and not q.has_accounts(conn):
+                return 0
+            with self._filters_mu:
+                return saved_filters.prune(self.paths.filters_file, options)
+        except (saved_filters.FilterError, OSError):
+            return 0  # an unreadable file is reported by the read that shows it
 
     def delete_filter(self, name: str) -> dict:
         try:

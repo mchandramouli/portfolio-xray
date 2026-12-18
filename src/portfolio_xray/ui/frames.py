@@ -811,6 +811,7 @@ def blank_plan() -> dict:
     """The plan on the page before anything is set: no people, no withdrawal."""
     return {
         "people": None, "savings": 0, "mode": "dollars", "withdrawal": None, "sliders": {},
+        "filter": None,
     }  # fmt: skip
 
 
@@ -865,7 +866,7 @@ def projection_body(form: dict, averages: dict, this_year: int) -> dict:
         "withdrawal_cents": _cents(form["withdrawal"]) if dollars else None,
         "withdrawal_percent": None if dollars else float(form["withdrawal"]),
         "sliders": moved,
-    }  # fmt: skip
+    } | ({"filter": form["filter"]} if form.get("filter") else {})  # fmt: skip
 
 
 def form_from_plan(plan: dict, this_year: int) -> dict:
@@ -884,6 +885,7 @@ def form_from_plan(plan: dict, this_year: int) -> dict:
         "mode": "percent" if percent else "dollars",
         "withdrawal": plan["withdrawal_percent"] if percent else plan["withdrawal_cents"] // 100,
         "sliders": dict(plan.get("sliders") or {}),
+        "filter": plan.get("filter"),
     }  # fmt: skip
 
 
@@ -1110,10 +1112,38 @@ SET_WITHDRAWAL = "Set your withdrawal needs."
 SERIES_NAMES = {"stocks": "Stocks", "bonds": "Bonds", "bills": "Cash", "inflation": "Inflation"}
 
 
-def start_sentence(start_cents: int) -> str:
+ALL_OPEN = "All open accounts"
+START_CAPTION = "Saved filters are made on Portfolio: Included, Change, Save this selection as."
+
+
+def start_sentence(start_cents: int, name: str | None = None, counts: tuple | None = None) -> str:
+    """Line 1. With no saved filter: all open accounts. With one: its name and how many of the
+    open accounts it counts (the name is the person's text, shown as typed)."""
+    if name is None:
+        return (
+            f"Starting balance **{fmt_money(start_cents)}**. "
+            "All open accounts, as of your latest statements."
+        )
+    n, m = counts
     return (
-        f"Starting balance **{fmt_money(start_cents)}**. "
-        "All open accounts, as of your latest statements."
+        f"Starting balance **{fmt_money(start_cents)}**. Saved filter *{md_text(name)}*: "
+        f"{n} of {m} open accounts, as of your latest statements."
+    )
+
+
+def start_refused(sentence: str) -> str:
+    """Line 1 when the plan's saved filter is gone or selects nothing: the engine's sentence."""
+    return f"Starting balance: {sentence}"
+
+
+MIX_DASH = "Your mix compounds at **–** a year."
+
+
+def start_choice_text(answer: dict) -> str:
+    """Under the modal's dropdown: the balance and the accounts counted for the choice."""
+    return (
+        f"Starting balance **{fmt_money(answer['start_cents'])}** · "
+        f"{answer['accounts']} of {answer['open_accounts']} open accounts"
     )
 
 

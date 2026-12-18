@@ -18,6 +18,7 @@ RAN = "proj_ran"  # {"body": the body last run, "result": the engine's answer}
 OPEN_N = "proj_open_n"  # raised each time a modal opens, so its boxes start from the plan again
 MIXRET = "proj_mixret"  # {what was asked: the engine's reply}, the last few
 FLASH_N = "proj_mix_n"
+START_NOW = "proj_start_now"  # the engine's answer for the plan's filter, as drawn on line 1
 GOOD, BAD = ":green", ":red"  # Streamlit's own text colours, made for each theme
 PERSON_KEYS = ("age", "retire", "to", "ss", "ssage")
 
@@ -39,16 +40,18 @@ def keep(keys: list[str]) -> None:
             st.session_state[k] = st.session_state[k]
 
 
-def mix_answer(client: EngineClient, mix: dict | None, moved: dict) -> dict:
+def mix_answer(
+    client: EngineClient, mix: dict | None, moved: dict, name: str | None = None
+) -> dict:
     """The engine's mix return for these assumptions. One call per change of them (or of the
     mix): the last answers are kept, so the page and a modal showing the same values ask once.
     An EngineError (no mix) is left to the caller."""
     kept = st.session_state.setdefault(MIXRET, {})
-    key = (tuple(sorted((mix or {}).items())), tuple(sorted(moved.items())))
+    key = (tuple(sorted((mix or {}).items())), tuple(sorted(moved.items())), name)
     if key not in kept:
         if len(kept) > 40:
             kept.clear()
-        kept[key] = client.get("/projection/mix-return", **moved)
+        kept[key] = client.get("/projection/mix-return", filter=name, **moved)
     return kept[key]
 
 
@@ -67,13 +70,41 @@ def render(client: EngineClient) -> None:
         st.session_state[PLAN] = fr.form_from_plan(saved, this_year) if saved else fr.blank_plan()
     plan = st.session_state[PLAN]
 
-    st.markdown("- " + fr.start_sentence(info["start_cents"]))
-    moved = fr.moved_sliders(plan["sliders"], avg)
     try:
-        answer = mix_answer(client, info["mix"], moved)
-        line = fr.mix_sentence(info["mix"], answer, moved, avg)
-    except EngineError as e:
-        line = str(e)
+        names = [f["name"] for f in client.get("/saved-filters")]
+    except EngineError:
+        names = []
+    all_open = info  # GET /projection: every open account
+    gone = None
+    if plan.get("filter"):  # the plan's saved filter: its balance, mix and counts
+        try:
+            start = client.get("/projection/start", filter=plan["filter"])
+            st.session_state[START_NOW] = {plan["filter"]: start}  # the modal opens on it
+            info = {**info, **{k: start[k] for k in ("start_cents", "mix", "unmapped_cents")}}
+            line1 = fr.start_sentence(
+                start["start_cents"], plan["filter"], (start["accounts"], start["open_accounts"])
+            )
+        except EngineError as e:
+            gone = str(e)
+            info = {**info, "start_cents": None, "mix": None, "unmapped_cents": 0}
+            line1 = fr.start_refused(gone)
+    else:
+        line1 = fr.start_sentence(info["start_cents"])
+    info = {**info, "filter": None if gone else plan.get("filter")}
+    if names or plan.get("filter"):  # a link only when there is something to choose
+        if row(line1, "proj_c_start"):
+            open_modal(start_modal, client, all_open, names)
+    else:
+        st.markdown("- " + line1)
+    moved = fr.moved_sliders(plan["sliders"], avg)
+    if gone:
+        line = fr.MIX_DASH
+    else:
+        try:
+            answer = mix_answer(client, info["mix"], moved, info["filter"])
+            line = fr.mix_sentence(info["mix"], answer, moved, avg)
+        except EngineError as e:
+            line = str(e)
     if row(line, "proj_c_mix"):
         open_modal(assumptions_modal, client, info)
     if row(
@@ -89,7 +120,7 @@ def render(client: EngineClient) -> None:
     ):
         open_modal(withdrawal_modal)
 
-    ready = fr.plan_ready(plan)
+    ready = fr.plan_ready(plan) and not gone
     body = fr.projection_body(plan, avg, this_year) if ready else None
     note = None
     run, beside = st.columns([2, 6], vertical_alignment="center")
@@ -161,6 +192,39 @@ def people_modal() -> None:
         st.rerun()
 
 
+@st.dialog("Starting balance")
+def start_modal(client: EngineClient, all_open: dict, names: list[str]) -> None:
+    """Which accounts the plan starts from: every open account, or a saved filter. The balance
+    and the counts follow the choice before Save; a choice the engine refuses shows its sentence
+    and Save is off. Saved filters are made on Portfolio."""
+    ss = st.session_state
+    n, plan = ss[OPEN_N], ss[PLAN]
+    options = [fr.ALL_OPEN, *names]
+    now = plan.get("filter") if plan.get("filter") in names else fr.ALL_OPEN
+    choice = st.selectbox(
+        "Accounts included", options, index=options.index(now), key=f"stm_{n}_pick"
+    )
+    name = None if choice == fr.ALL_OPEN else choice
+    refused = None
+    try:
+        if name is None:
+            every = fr.fmt_money(all_open["start_cents"])
+            shown = f"Starting balance **{every}** · every open account"
+        else:
+            kept = ss.setdefault(f"stm_{n}_answers", dict(ss.get(START_NOW) or {}))
+            if name not in kept:
+                kept[name] = client.get("/projection/start", filter=name)
+            shown = fr.start_choice_text(kept[name])
+        st.markdown(shown)
+    except EngineError as e:
+        refused = str(e)
+        st.error(refused)
+    st.caption(fr.START_CAPTION)
+    if st.button("Save", type="primary", disabled=refused is not None, key=f"stm_{n}_save"):
+        plan["filter"] = name
+        st.rerun()
+
+
 @st.dialog("Savings until retirement")
 def savings_modal() -> None:
     n, plan = st.session_state[OPEN_N], st.session_state[PLAN]
@@ -222,7 +286,7 @@ def assumptions_modal(client: EngineClient, info: dict) -> None:
         values[k] = ss[key + "_use"]
     moved = fr.moved_sliders(values, avg)
     try:
-        card = fr.mix_card(info["mix"], mix_answer(client, info["mix"], moved))
+        card = fr.mix_card(info["mix"], mix_answer(client, info["mix"], moved, info.get("filter")))
     except EngineError:
         card = None
     if card:
@@ -261,7 +325,9 @@ def fold(info: dict) -> None:
     with st.expander("What this projection assumes", expanded=False):
         if info["mix"]:
             st.markdown(f"**Mix in use:** {fr.mix_line(info['mix'])}.")
-        if line := fr.unmapped_line(info["unmapped_cents"], info["start_cents"]):
+        if info["start_cents"] and (
+            line := fr.unmapped_line(info["unmapped_cents"], info["start_cents"])
+        ):
             st.markdown(line)
         st.markdown("**Left out:**")
         st.markdown("\n".join(f"- {x}" for x in fr.LEFT_OUT))

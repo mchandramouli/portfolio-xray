@@ -338,11 +338,16 @@ def test_the_client_round_trips_names_with_odd_characters_through_save_and_delet
         for n in names:
             c.post("/saved-filters", {"name": n, "accounts": [], "account_types": [],
                                       "institutions": ["fidelity"]})  # fmt: skip
-        assert sorted(f["name"] for f in c.get("/saved-filters")) == sorted(names)
+        from portfolio_xray import saved_filters
+
+        def in_file() -> list[str]:  # no account is open here, so none is listed (4.6)
+            return sorted(f["name"] for f in saved_filters.load(paths.filters_file))
+
+        assert c.get("/saved-filters") == [] and in_file() == sorted(names)
         left = list(names)
         for n in names:
             c.delete_saved_filter(n)
             left.remove(n)
-            assert sorted(f["name"] for f in c.get("/saved-filters")) == sorted(left)
+            assert in_file() == sorted(left)
         with pytest.raises(EngineError):
             c.delete_saved_filter("50% bonds?")  # gone: a sentence, not a cut name

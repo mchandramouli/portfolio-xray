@@ -17,7 +17,7 @@ import yaml
 
 from .accounts import ACCOUNT_TYPES, UNKNOWN_TYPE
 
-HEADER = "# Rewritten by the Portfolio sidebar: comments are not kept.\n"
+HEADER = "# Rewritten by the Portfolio filter modal: comments are not kept.\n"
 KEY = re.compile(r"[0-9a-f]{32}")  # an account key is a salted hash, never a label or a number
 INSTITUTION = re.compile(r"[a-z0-9_ -]{1,40}")
 MAX_NAME = 60
@@ -124,3 +124,38 @@ def delete(path: Path, name: str) -> bool:
         return False
     _write(Path(path), kept)
     return True
+
+
+def selection(flt: dict, options: list[dict]) -> dict:
+    """What a saved filter selects now, from the engine's own list of open accounts (`options`:
+    `account_key`, `account_type`, `institution`): its accounts that are still open, its account
+    types and institutions that an open account still has. The one rule, used by every route."""
+    keys = {o["account_key"] for o in options}
+    types = {o["account_type"] for o in options}
+    insts = {o["institution"] for o in options}
+    return {
+        "accounts": [a for a in flt["accounts"] if a in keys],
+        "account_types": [t for t in flt["account_types"] if t in types],
+        "institutions": [i for i in flt["institutions"] if i in insts],
+    }
+
+
+def is_live(flt: dict, options: list[dict]) -> bool:
+    """A filter is live when every box in which it names something still has a value left, and
+    it names something. One that is not would select all accounts if its emptied lists were
+    passed on, so it is never used."""
+    now = selection(flt, options)
+    named = [k for k in now if flt[k]]
+    return bool(named) and all(now[k] for k in named)
+
+
+def prune(path: Path, options: list[dict]) -> int:
+    """Delete from the file every filter that is not live; the number deleted. The file is not
+    touched when none is."""
+    path = Path(path)
+    current = load(path)
+    kept = [x for x in current if is_live(x, options)]
+    if len(kept) == len(current):
+        return 0
+    _write(path, kept)
+    return len(current) - len(kept)
