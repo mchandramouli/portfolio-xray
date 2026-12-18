@@ -457,7 +457,7 @@ Local HTTP, JSON. Default address `127.0.0.1:8502`; `PORTFOLIO_ENGINE_URL` tells
 | `GET /state` | `{contact_set, openfigi_key_set, counts{accounts, current_snapshots, current_positions, open_review_items}, inbox, recovered}` |
 | `GET /inbox` | The files waiting: `[{name, size_bytes, source_id}]`. `name` has long digit runs masked; no path |
 | `GET /exposures?account=&account_type=&institution=` | `{columns, rows}` of current exposure rows. Each filter may repeat. A missing dimension reads `Unknown`, a missing account type `Unknown type` |
-| `GET /filters` | `[{account_key, label, institution, account_type}]` for the sidebar. `label` is the shown name: the friendly name when set, else the label |
+| `GET /filters` | `[{account_key, label, institution, account_type}]` for the filter modal. `label` is the shown name: the friendly name when set, else the label |
 | `GET /coverage/accounts` | One row per current account: shown name, institution, type, statement date, date source, status, cash included, value in cents |
 | `GET /coverage/lookthrough` | One row per look-through fund: oldest and newest filing date, value, tail and Other cents |
 | `GET /coverage/unclassified` | Why each Unclassified holding is: holding, reason, value, account label |
@@ -520,7 +520,7 @@ CLI: `portfolio engine` starts the engine; `portfolio ui` starts the web app; `p
 | `config.yaml` | `keep_processed`, `stale_account_days`, `lookup_max_age_days` (default 90: age after which a stored lookup is checked again), `mixed_dates_days`, `drop_guard_pct`, `cd_short_as_cash`, `stable_value_as`, `sec_user_agent` (contact for SEC requests; no default), `llm_enabled`. The optional OpenFIGI key is in the secrets store (or `OPENFIGI_API_KEY`), not here. Clearing it removes it from the keychain and the file |
 | `overrides.yaml` | Manual classifications and symbol aliases. Format below. Written by the classify screen as well as by hand |
 | `projection.yaml` | The last projection run: `plans:` with one entry. Birth years, amounts in cents, slider values. No account key, label or contact. Written by the engine, owner-only; kept by a purge |
-| `filters.yaml` | Named filters for the Portfolio sidebar: a name, account keys, account types and institutions. No label, number, amount or contact. Written by the sidebar; kept by a purge |
+| `filters.yaml` | Named filters for Portfolio's filter modal: a name, account keys, account types and institutions. No label, number, amount or contact. Written by the modal; kept by a purge |
 
 ### `overrides.yaml` format
 ```yaml

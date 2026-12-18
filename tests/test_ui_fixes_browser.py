@@ -146,7 +146,9 @@ def drill_state(page):
 
     txt = page.get_by_text(re.compile(r"Level: ")).first.inner_text()
     level = re.search(r"Level: (.+?)\.", txt).group(1)
-    crumbs = page.locator("[data-testid=stHorizontalBlock]").first.locator("button")
+    crumbs = page.locator(
+        "[data-testid=stHorizontalBlock]:not(:has(.st-key-incl_change))"
+    ).first.locator("button")
     return level, [crumbs.nth(i).inner_text().strip() for i in range(crumbs.count())]
 
 

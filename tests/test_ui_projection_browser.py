@@ -825,7 +825,7 @@ def test_a_reload_fills_the_lines_from_the_saved_plan_and_runs_nothing(samples):
         b.close()
 
 
-def test_away_to_portfolio_and_back_an_unrun_change_holds_and_the_sidebar_is_portfolios(samples):
+def test_away_to_portfolio_and_back_an_unrun_change_holds_and_neither_has_a_sidebar(samples):
     st = samples
     with playwright_sync.sync_playwright() as p:
         b = p.chromium.launch(executable_path=SHELLS[-1])
@@ -840,8 +840,8 @@ def test_away_to_portfolio_and_back_an_unrun_change_holds_and_the_sidebar_is_por
         save(page)
         before = lines(page)
         page.get_by_role("link", name="Portfolio", exact=True).click()
-        page.get_by_text("Filters", exact=True).first.wait_for(timeout=30000)
-        assert page.locator("[data-testid=stSidebar]").count() == 1  # Portfolio's, as before
+        page.get_by_text("Included:").first.wait_for(timeout=30000)
+        assert page.locator("[data-testid=stSidebar]").count() == 0  # since 4.5 none has one
         page.get_by_role("link", name="Projection", exact=True).click()
         page.get_by_role("button", name="Run plan").wait_for(timeout=30000)
         settled(page)

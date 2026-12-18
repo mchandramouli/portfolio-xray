@@ -22,6 +22,7 @@ from portfolio_xray.ui.views import projection, review, setup
 
 st.set_page_config(page_title="Portfolio X-Ray", layout="wide")
 RETRY_SECONDS = 3
+NO_PICK = "(none)"  # the saved-filter dropdown's first entry
 # Seconds added inside every "working" spinner. Zero in use; a test sets it so an action lasts
 # long enough to be seen (the spinner itself only appears after Streamlit's own half second).
 UI_DELAY = float(os.environ.get("PORTFOLIO_UI_DELAY") or 0)
@@ -166,42 +167,31 @@ def view_portfolio(client: EngineClient) -> None:
         "nav", 0
     )  # bumps on every move so the table never keeps a stale selection
 
-    opts = pd.DataFrame(client.get("/filters"))
-    labels = dict(zip(opts["account_key"], opts["label"], strict=True))
-    types, institutions = (
-        sorted(opts["account_type"].unique()),
-        sorted(opts["institution"].unique()),
-    )
-    with st.sidebar:
-        st.header("Filters")
-        saved_filters(client, labels, types, institutions)
-        n = st.session_state.get("filter_n", 0)  # a new key makes a chosen saved filter apply
-        sel_acc = st.multiselect(
-            "Account", list(labels), format_func=labels.get, key=f"f_acc{n}",
-            default=st.session_state.pop("apply_accounts", None),
-        )  # fmt: skip
-        sel_type = st.multiselect(
-            "Account type", types, key=f"f_type{n}",
-            default=st.session_state.pop("apply_types", None),
-        )  # fmt: skip
-        sel_inst = st.multiselect(
-            "Institution", institutions, key=f"f_inst{n}",
-            default=st.session_state.pop("apply_institutions", None),
-        )  # fmt: skip
-        save_filter_form(client, sel_acc, sel_type, sel_inst)
-    sig = (tuple(sel_acc), tuple(sel_type), tuple(sel_inst))
-    if st.session_state.get("filters") != sig:  # a filter change resets the drill
+    options = client.get("/filters")
+    try:
+        saved = client.get("/saved-filters")
+    except (EngineError, EngineUnreachable):
+        saved = []
+    sel = st.session_state.setdefault("sel", fr.copy_selection(fr.EMPTY_SELECTION))
+    sig = (tuple(sel["accounts"]), tuple(sel["account_types"]), tuple(sel["institutions"]))
+    if st.session_state.get("filters") != sig:  # a change of selection resets the drill
         st.session_state["filters"] = sig
         st.session_state["path"] = []
         st.session_state["nav"] += 1
     df = fr.with_holding(  # one holding per identifier; the shown name is worked out once here
         fr.exposures_frame(
-            client.get("/exposures", account=sel_acc, account_type=sel_type, institution=sel_inst)
+            client.get("/exposures", account=sig[0], account_type=sig[1], institution=sig[2])
         )
     )
+    total = int(df["value_cents"].sum()) if not df.empty else 0
+    a, b = st.columns([8, 1], vertical_alignment="center")
+    a.markdown(fr.included_line(sel, saved, options, total))
+    if b.button("Change", key="incl_change", type="tertiary"):
+        st.session_state["incl_n"] = st.session_state.get("incl_n", 0) + 1
+        filters_modal(client, options, saved)
 
     if df.empty:
-        st.info("Nothing matches these filters.")
+        st.info(fr.NOTHING_MATCHES)
         return
 
     drill_tab, sectors_tab, names_tab, overlap_tab, coverage_tab, classify_tab = st.tabs(
@@ -223,62 +213,71 @@ def view_portfolio(client: EngineClient) -> None:
         classify(client)
 
 
-def _index_of(names: list[str], shown: str | None) -> int:
-    """The position in [None, *names] of the filter to show; 0 is "(none)"."""
-    return names.index(shown) + 1 if shown in names else 0
-
-
-def saved_filters(client, labels, types, institutions) -> None:
-    """ "Saved filters": choose one to apply it, or delete it. Saved by account key; one whose
-    account is closed or gone is applied without it, with no message."""
-    try:
-        saved = client.get("/saved-filters")
-    except (EngineError, EngineUnreachable):
-        return
-    if not saved:
-        return
+@st.dialog("Accounts included")
+def filters_modal(client, options: list[dict], saved: list[dict]) -> None:
+    """The selection in a modal: a saved filter to start from, the three boxes, Apply, Clear all,
+    and below a line the name to save it under and, with a saved filter chosen, its deletion.
+    Boxes sit on keys that change each time the modal opens, so closing it any other way
+    forgets what was changed; they start from the view's selection."""
+    ss = st.session_state
+    n = ss["incl_n"]
+    labels = {o["account_key"]: o["label"] for o in options}
+    types = sorted({o["account_type"] for o in options})
+    insts = sorted({o["institution"] for o in options})
+    k = {name: f"fm_{n}_{name}" for name in ("pick", "acc", "type", "inst", "name", "ok")}
     names = [f["name"] for f in saved]
-    n = st.session_state.get("saved_pick_n", 0)  # the key changes to show another choice
-    pick = st.selectbox("Saved filters", [None, *names], format_func=lambda x: x or "(none)",
-                        index=_index_of(names, st.session_state.pop("saved_show", None)),
-                        key=f"saved_pick{n}")  # fmt: skip
-    if pick is None:
-        return
-    if st.button("Apply", key="saved_apply"):
-        flt = fr.applied_filter(saved[names.index(pick)], labels, types, institutions)
-        st.session_state["apply_accounts"] = flt["accounts"]
-        st.session_state["apply_types"] = flt["account_types"]
-        st.session_state["apply_institutions"] = flt["institutions"]
-        st.session_state["filter_n"] = st.session_state.get("filter_n", 0) + 1
+    if k["acc"] not in ss:  # the view's selection, what is still there to choose
+        sel = ss["sel"]
+        ss[k["acc"]] = [a for a in sel["accounts"] if a in labels]
+        ss[k["type"]] = [t for t in sel["account_types"] if t in types]
+        ss[k["inst"]] = [i for i in sel["institutions"] if i in insts]
+        ss[k["pick"]] = NO_PICK
+
+    def pick_one() -> None:  # a saved filter fills the three boxes with what it selects now
+        if ss[k["pick"]] == NO_PICK:
+            return
+        flt = fr.applied_filter(saved[names.index(ss[k["pick"]])], labels, types, insts)
+        ss[k["acc"]], ss[k["type"]], ss[k["inst"]] = (
+            flt["accounts"], flt["account_types"], flt["institutions"],
+        )  # fmt: skip
+
+    def clear_all() -> None:
+        ss[k["acc"]], ss[k["type"]], ss[k["inst"]], ss[k["pick"]] = [], [], [], NO_PICK
+
+    if saved:
+        st.selectbox("Saved filter", [NO_PICK, *names], key=k["pick"], on_change=pick_one)
+    acc = st.multiselect("Account", list(labels), format_func=labels.get, key=k["acc"])
+    typ = st.multiselect("Account type", types, key=k["type"])
+    inst = st.multiselect("Institution", insts, key=k["inst"])
+    chosen = {"accounts": list(acc), "account_types": list(typ), "institutions": list(inst)}
+    a, b = st.columns(2)
+    if a.button("Apply", type="primary", key=f"fm_{n}_apply"):
+        ss["sel"] = chosen
         st.rerun()
-    sure = st.checkbox(f"Yes, delete {pick}", key=f"saved_delete_ok{n}")
-    if st.button("Delete", key="saved_delete", disabled=not sure):
+    b.button("Clear all", key=f"fm_{n}_clear", on_click=clear_all)
+    st.divider()
+    name = st.text_input("Save this selection as", key=k["name"]).strip()
+    empty = fr.selection_is_empty(chosen)
+    if st.button("Save", key=f"fm_{n}_save", disabled=not name or empty):
         try:
-            client.delete_saved_filter(pick)
+            client.post("/saved-filters", {"name": name, "accounts": chosen["accounts"],
+                                           "account_types": chosen["account_types"],
+                                           "institutions": chosen["institutions"]})  # fmt: skip
         except (EngineError, EngineUnreachable) as e:
             st.error(str(e))
         else:
-            st.session_state["saved_pick_n"] = n + 1  # a new key: the list starts at (none)
+            ss["sel"] = chosen
             st.rerun()
-
-
-def save_filter_form(client, accounts, types, institutions) -> None:
-    """ "Save current filters as": the name, then Save. Only account keys, types and
-    institutions go to the engine."""
-    n = st.session_state.get("save_filter_n", 0)
-    name = st.text_input("Save current filters as", key=f"save_filter_name{n}").strip()
-    if st.button("Save filters", key="save_filter_go", disabled=not name):
-        try:
-            client.post("/saved-filters", {"name": name, "accounts": list(accounts),
-                                           "account_types": list(types),
-                                           "institutions": list(institutions)})  # fmt: skip
-        except (EngineError, EngineUnreachable) as e:
-            st.error(str(e))
-        else:
-            st.session_state["save_filter_n"] = n + 1
-            st.session_state["saved_pick_n"] = st.session_state.get("saved_pick_n", 0) + 1
-            st.session_state["saved_show"] = name  # the new list opens on the filter just saved
-            st.rerun()
+    pick = ss.get(k["pick"], NO_PICK)
+    if pick != NO_PICK:
+        sure = st.checkbox(f"Yes, delete {fr.md_text(pick)}", key=k["ok"])
+        if st.button("Delete saved filter", key=f"fm_{n}_delete", disabled=not sure):
+            try:
+                client.delete_saved_filter(pick)
+            except (EngineError, EngineUnreachable) as e:
+                st.error(str(e))
+            else:
+                st.rerun()  # the selection stays; the line shows its counts if it was the name
 
 
 def drill(df) -> None:

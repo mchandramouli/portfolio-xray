@@ -341,7 +341,10 @@ def test_the_portfolio_filter_and_coverage_show_the_friendly_name_else_the_label
         b = p.chromium.launch(executable_path=SHELLS[-1])
         page = b.new_page(viewport=VIEW)
         open_portfolio(page, st.url)
-        page.get_by_label("Account", exact=True).first.click()
+        from test_ui_filter_modal_browser import open_it
+
+        open_it(page)
+        page.get_by_role("dialog").get_by_label("Account", exact=True).click()
         page.get_by_role("option").first.wait_for(timeout=10000)
         names = [o.inner_text().strip() for o in page.get_by_role("option").all()]
         assert "Kid savings" in names and a["label"] not in names

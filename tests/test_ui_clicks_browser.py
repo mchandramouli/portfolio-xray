@@ -157,7 +157,9 @@ def test_a_click_on_us_equity_reaches_size_and_a_sorted_table_drills_into_the_ro
         want = f"Level: {level_of(df, first_by_name)}"
         page.wait_for_function("t => document.body.innerText.includes(t)", arg=want, timeout=20000)
         assert level_text(page).startswith(want)
-        crumbs = page.locator("[data-testid=stHorizontalBlock]").first.locator("button")
+        crumbs = page.locator(
+            "[data-testid=stHorizontalBlock]:not(:has(.st-key-incl_change))"
+        ).first.locator("button")
         assert [crumbs.nth(i).inner_text().strip() for i in range(crumbs.count())][:2] == [
             "All >",
             first_by_name,
@@ -174,7 +176,9 @@ def test_a_click_on_us_equity_reaches_size_and_a_sorted_table_drills_into_the_ro
         last_by_name = sorted(names, key=str.lower)[-1]
         want = f"Level: {level_of(df, last_by_name)}"
         page.wait_for_function("t => document.body.innerText.includes(t)", arg=want, timeout=20000)
-        crumbs = page.locator("[data-testid=stHorizontalBlock]").first.locator("button")
+        crumbs = page.locator(
+            "[data-testid=stHorizontalBlock]:not(:has(.st-key-incl_change))"
+        ).first.locator("button")
         assert crumbs.nth(1).inner_text().strip() == last_by_name
         b.close()
 
@@ -349,13 +353,15 @@ def test_one_header_click_on_allocation_sorts_and_does_not_drill(samples, col_fr
         click_header(page, 0, col_frac)  # no row click
         time.sleep(3)  # long enough for a rerun to have happened
         assert level_text(page).startswith("Level: Asset class")
-        crumbs = page.locator("[data-testid=stHorizontalBlock]").first.locator("button")
+        crumbs = page.locator(
+            "[data-testid=stHorizontalBlock]:not(:has(.st-key-incl_change))"
+        ).first.locator("button")
         assert [crumbs.nth(i).inner_text().strip() for i in range(crumbs.count())] == ["All"]
         b.close()
 
 
 CLASSIFY_HEADERS = [  # (header, a click in its left part)
-    ("symbol", 0.03), ("cusip", 0.14), ("description", 0.26), ("value", 0.58), ("reason", 0.70),
+    ("symbol", 0.03), ("cusip", 0.14), ("description", 0.32), ("value", 0.58), ("reason", 0.80),
 ]  # fmt: skip
 
 
@@ -390,7 +396,7 @@ def test_a_header_click_on_classify_opens_no_modal_and_sorting_reorders_the_rows
             page.get_by_role("tab", name="Classify").click(timeout=40000)
             page.get_by_text("Click a row to classify that holding.").wait_for(timeout=40000)
             for n in range(hdr_clicks):
-                click_and_see_sort(page, 0, 0.26, "description", up=(n == 0))
+                click_and_see_sort(page, 0, 0.32, "description", up=(n == 0))
             click_cell(page, 0, 0.26, 0)
             page.get_by_role("dialog").get_by_role("heading", name=want).wait_for(timeout=20000)
             modal_button(page, "Cancel").click()
@@ -456,7 +462,9 @@ def test_sorting_allocation_by_name_and_value_in_both_directions_and_filters_sur
             page.wait_for_function(
                 "t => document.body.innerText.includes(t)", arg=want, timeout=20000
             )
-            crumbs = page.locator("[data-testid=stHorizontalBlock]").first.locator("button")
+            crumbs = page.locator(
+                "[data-testid=stHorizontalBlock]:not(:has(.st-key-incl_change))"
+            ).first.locator("button")
             assert [crumbs.nth(i).inner_text().strip() for i in range(crumbs.count())][:2] == [
                 "All >",
                 expect_name,
@@ -479,7 +487,10 @@ def test_sorting_allocation_by_name_and_value_in_both_directions_and_filters_sur
     assert flt  # the filter check follows
 
 
-def test_a_sidebar_filter_set_before_sorting_is_still_set_after(samples):
+def test_a_filter_set_before_sorting_is_still_set_after(samples):
+    # was: a sidebar filter; now the selection in the modal and the "Included:" line (4.5)
+    from test_ui_filter_modal_browser import apply, choose, line, open_it
+
     st = samples
     acct = st.client.get("/filters")[0]
     with playwright_sync.sync_playwright() as p:
@@ -487,23 +498,15 @@ def test_a_sidebar_filter_set_before_sorting_is_still_set_after(samples):
         page = b.new_page(viewport=VIEW)
         open_portfolio(page, st.url)
         page.get_by_text("Level: ").first.wait_for(timeout=40000)
-        page.get_by_label("Account type").click()
-        page.get_by_role("option", name=acct["account_type"]).click()
+        open_it(page)
+        choose(page, "Account type", acct["account_type"])
+        apply(page)
         time.sleep(3)
-
-        def chosen():
-            return (
-                page.locator("[data-testid=stSidebar]")
-                .inner_text()
-                .replace("keyboard_double_arrow_left", "")
-                .strip()
-            )
-
-        before = chosen()
-        assert acct["account_type"] in before
+        before = line(page)
+        assert before.startswith("Included: 1 account type · ")
         click_header(page, 0, 0.5)
         time.sleep(3)
-        assert chosen() == before
+        assert line(page) == before
         b.close()
 
 
@@ -758,13 +761,18 @@ def test_the_scroll_happens_once_per_click_and_no_redraw_without_a_click_scrolls
 
         click_sector(0)
         title = sector_title(df, a)
-        # 1. a name typed in the sidebar, then Enter: the page stays where it is
+        # 1. a name typed in the filter modal, then Enter: the page stays where it is
+        from test_ui_filter_modal_browser import open_it
+
         main.evaluate("e => e.scrollTo(0, 0)")
-        field = page.get_by_label("Save current filters as")
+        open_it(page)
+        field = page.get_by_label("Save this selection as")
         field.fill("scroll probe")
         field.press("Enter")
         time.sleep(3)
-        assert main.evaluate("e => e.scrollTop") == 0, "typing in the sidebar scrolled the page"
+        assert main.evaluate("e => e.scrollTop") == 0, "typing in the modal scrolled the page"
+        page.keyboard.press("Escape")
+        time.sleep(1.5)
         # 2. another tab and back
         page.get_by_role("tab", name="Allocation").click()
         time.sleep(1.5)

@@ -284,6 +284,75 @@ def applied_filter(saved: dict, accounts: dict[str, str], types, institutions) -
     }
 
 
+# --- the "Included:" line above Portfolio's tabs (task 4.5) -----------------------------------
+EMPTY_SELECTION = {"accounts": [], "account_types": [], "institutions": []}
+
+
+def copy_selection(sel: dict) -> dict:
+    return {k: list(v) for k, v in sel.items()}
+
+
+NOTHING_MATCHES = "Nothing matches these filters."
+_MD_SPECIAL = "\\`*_{}[]<>#|~$"
+
+
+def md_text(text: str) -> str:
+    """A name shown inside markdown as typed: its markdown marks and dollar signs escaped."""
+    return "".join("\\" + c if c in _MD_SPECIAL else c for c in text)
+
+
+def selection_is_empty(sel: dict) -> bool:
+    return not any(sel[k] for k in EMPTY_SELECTION)
+
+
+def selection_counts(sel: dict) -> str:
+    """ "2 accounts, 1 institution": the counts of what is selected, singular and plural right."""
+    parts = []
+    for key, one, many in (
+        ("accounts", "account", "accounts"),
+        ("account_types", "account type", "account types"),
+        ("institutions", "institution", "institutions"),
+    ):
+        n = len(sel[key])
+        if n:
+            parts.append(f"{n} {one if n == 1 else many}")
+    return ", ".join(parts)
+
+
+def matching_accounts(options: list[dict], sel: dict) -> int:
+    """How many of the engine's accounts (`GET /filters`) the selection leaves: any of the chosen
+    values within a box, all three boxes together, as the engine's own filter."""
+    boxes = (("account_key", "accounts"), ("account_type", "account_types"),
+             ("institution", "institutions"))  # fmt: skip
+    return sum(all(not sel[k] or o[col] in sel[k] for col, k in boxes) for o in options)
+
+
+def applied_name(sel: dict, saved: list[dict], options: list[dict]) -> str | None:
+    """The saved filter whose selection now is exactly `sel`, or None. A saved filter with a
+    closed account is compared without it."""
+    labels = {o["account_key"]: o["label"] for o in options}
+    types = sorted({o["account_type"] for o in options})
+    insts = sorted({o["institution"] for o in options})
+    for f in saved:
+        now = applied_filter(f, labels, types, insts)
+        if all(set(now[k]) == set(sel[k]) for k in EMPTY_SELECTION):
+            return f["name"]
+    return None
+
+
+def included_line(sel: dict, saved: list[dict], options: list[dict], total_cents: int) -> str:
+    """ "Included: *what* · N of M accounts · $total" (markdown). *What* is "All accounts" for no
+    selection, a saved filter's name when the selection is exactly that filter's, else the
+    counts of what is selected."""
+    if selection_is_empty(sel):
+        what = "All accounts"
+    else:
+        name = applied_name(sel, saved, options)
+        what = md_text(name) if name is not None else selection_counts(sel)
+    n, m = matching_accounts(options, sel), len(options)
+    return f"**Included:** {what} · {n} of {m} accounts · **{md_text(fmt_money(total_cents))}**"
+
+
 def level_labels(kids: pd.DataFrame, level: str, names: dict[str, str] | None) -> list[str]:
     """The text shown for each row's group: the holding level shows names, not keys."""
     if level == "holding" and names is not None:

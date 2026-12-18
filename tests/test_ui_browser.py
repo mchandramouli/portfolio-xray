@@ -94,9 +94,9 @@ def test_drill_down_by_table_and_up_by_breadcrumb(app_url):
         click_first_row(page, "Source holding")
         assert level(page) == "Source holding"
 
-        crumbs = page.locator("[data-testid='stHorizontalBlock']").first.locator(
-            "button:not([disabled])"
-        )
+        crumbs = page.locator(
+            "[data-testid=stHorizontalBlock]:not(:has(.st-key-incl_change))"
+        ).first.locator("button:not([disabled])")
         for expect in ("Size", "Asset class"):  # back by the path above the table
             assert crumbs.count() >= 1
             crumbs.nth(crumbs.count() - 1).click()

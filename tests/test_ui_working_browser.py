@@ -349,9 +349,11 @@ def test_a_filter_change_redraws_every_tab_and_closes_a_sector_with_no_dollars(c
         page.get_by_text(title, exact=True).wait_for(timeout=20000)
         settle(page)
         calls = len(st.calls)
-        page.get_by_label("Account", exact=True).first.click()
-        page.get_by_role("option", name=only["label"]).click()
-        page.keyboard.press("Escape")
+        from test_ui_filter_modal_browser import apply, choose, open_it
+
+        open_it(page)
+        choose(page, "Account", only["label"])
+        apply(page)
         flt = exposures(st, account=[only["account_key"]])
         wait_grid_has(page, fr.fmt_money(fr.stock_dollars(flt)))
         settle(page)
