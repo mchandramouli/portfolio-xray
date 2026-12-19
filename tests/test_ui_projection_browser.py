@@ -230,7 +230,8 @@ def open_view(page, st):
 
 
 LINKS = {"mix": "proj_c_mix", "people": "proj_c_people", "savings": "proj_c_savings",
-         "w": "proj_c_w", "start": "proj_c_start"}  # fmt: skip
+         "w": "proj_c_w", "start": "proj_c_start", "stress": "proj_c_stress",
+         "plan": "proj_c_plan"}  # fmt: skip
 
 
 def link(page, name):
@@ -354,23 +355,39 @@ def dialog_bg(page):
 
 
 def mix_line(st, info, moved=None):
-    """Line 2 as the test works it out from its own call to GET /projection/mix-return."""
+    """Line 2 as the test works it out from its own call to GET /projection/mix-return: two
+    sentences, the second on its own line (the bullet's text has a line break between them)."""
     moved = moved or {}
     a = st.client.get("/projection/mix-return", **moved)
     now, then = round(a["compounded"], 2), round(a["history"], 2)
-    vs = f"{now - then:+.2f} vs history" if moved else "at history"
-    infl = moved.get("inflation", round(info["averages"]["inflation"]["compounded"], 2))
+    returns = [k for k in ("stocks", "bonds", "bills") if k in moved]
+    vs = f" ({round(now - then, 2) + 0:+.2f} vs history)" if returns else ""
+    home = {k: round(info["averages"][k]["compounded"], 2) for k in info["averages"]}
+    infl = moved.get("inflation", home["inflation"])
     m = info["mix"]
     shares = (
         f"Stocks {round(m['stocks'] * 100)}% · Bonds {round(m['bonds'] * 100)}% · "
         f"Cash {round(m['bills'] * 100)}%"
     )
-    names = {"stocks": "Stocks", "bonds": "Bonds", "bills": "Cash", "inflation": "Inflation"}
-    named = "".join(f" {names[k]} {moved[k]:.2f}%." for k in names if k in moved)
-    return (
-        f"Your mix compounds at {now:.2f}% a year ({vs}), {a['after_inflation']:.2f}% after "
-        f"inflation of {infl:.2f}%. {shares}.{named}"
+    label = "Your assumed returns" if returns else "Historical returns"
+    used = ", ".join(
+        f"{n} {moved.get(k, home[k]):.2f}%"
+        for n, k in (("Stocks", "stocks"), ("Bonds", "bonds"), ("Cash", "bills"))
     )
+    return (
+        f"Your mix ({shares}) compounds at {now:.2f}% a year{vs}, "
+        f"{a['after_inflation']:.2f}% after inflation of {infl:.2f}%.\n{label}: {used}."
+    )
+
+
+def small_line(info, a, infl):
+    """The assumptions window's small line, from the test's own numbers."""
+    m = info["mix"]
+    shares = (
+        f"Stocks {round(m['stocks'] * 100)}% · Bonds {round(m['bonds'] * 100)}% · "
+        f"Cash {round(m['bills'] * 100)}%"
+    )
+    return f"Your mix ({shares}), {a['after_inflation']:.2f}% after inflation of {infl:.2f}%."
 
 
 def start_line(info):
@@ -407,7 +424,7 @@ def saved_plan(st, sliders=None, **over):
 # --- task 4.4: the plan in sentences, each changed in a modal -----------------------------------
 @pytest.mark.parametrize("scheme", ["light", "dark"])
 @pytest.mark.parametrize("view", VIEWS, ids=["1280", "1024"])
-def test_the_first_time_shows_five_lines_no_sidebar_and_a_disabled_run(samples, view, scheme):
+def test_the_first_time_shows_six_lines_no_sidebar_and_a_disabled_run(samples, view, scheme):
     st = samples
     info = st.client.get("/projection")
     with playwright_sync.sync_playwright() as p:
@@ -424,15 +441,54 @@ def test_the_first_time_shows_five_lines_no_sidebar_and_a_disabled_run(samples, 
             "Set your retirement, and optionally your spouse's.",
             "You plan to save $0 a year until retirement starts.",
             "Set your withdrawal needs.",
+            "Stress test: none.",
         ]
-        assert [link(page, k).inner_text() for k in ("mix", "people", "savings", "w")] == [
-            "Change", "Set", "Change", "Set",
+        keys = ("mix", "people", "savings", "w", "stress")
+        assert [link(page, k).inner_text() for k in keys] == [
+            "Change", "Set", "Change", "Set", "Set",
         ]  # fmt: skip
         assert page.get_by_role("button", name="Run plan").is_disabled()
         assert page.get_by_text("Set the lines marked above to run the plan.").count() == 1
         assert page.get_by_text("Inputs changed").count() == 0
         assert non_get(st, before) == 0
         assert page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth")
+        b.close()
+
+
+@pytest.mark.parametrize("scheme", ["light", "dark"])
+def test_line_2_is_two_sentences_the_second_on_its_own_line_and_change_stays_on_the_row(
+    samples, scheme
+):
+    st = samples
+    info = st.client.get("/projection")
+    with playwright_sync.sync_playwright() as p:
+        b = p.chromium.launch(executable_path=SHELLS[-1])
+        for view in VIEWS:
+            page = b.new_page(viewport=view, color_scheme=scheme)
+            open_view(page, st)
+            assert lines(page)[1] == mix_line(st, info)
+            geo = page.evaluate(
+                """() => { const li = [...document.querySelectorAll('[data-testid=stMain] li')]
+                .filter(e => !e.closest('[data-testid=stExpander]'))[1];
+                const rects = [];
+                const w = document.createTreeWalker(li, NodeFilter.SHOW_TEXT);
+                for (let n = w.nextNode(); n; n = w.nextNode()) {
+                  const r = document.createRange(); r.selectNodeContents(n);
+                  for (const q of r.getClientRects()) rects.push([q.top, q.bottom]);
+                }
+                const link = document.querySelector('.st-key-proj_c_mix button')
+                  .getBoundingClientRect();
+                const row = li.getBoundingClientRect();
+                return {rects, link: [link.top, link.bottom], row: [row.top, row.bottom],
+                        sideways: document.documentElement.scrollWidth > innerWidth}; }"""
+            )
+            first, last = geo["rects"][0], geo["rects"][-1]
+            assert last[0] >= first[1] - 1, geo  # the second sentence's top is below the first's
+            middle = (geo["link"][0] + geo["link"][1]) / 2
+            assert geo["row"][0] - 2 <= middle <= geo["row"][1] + 2, geo  # "Change" on the row
+            assert not geo["sideways"]
+            no_error_block(page)
+            page.close()
         b.close()
 
 
@@ -616,12 +672,7 @@ def test_the_assumptions_modal_follows_the_boxes_flashes_on_a_change_and_saves_t
         a2 = st.client.get(MIXRET, stocks=8.0, inflation=4.5)
         assert st.calls_to(MIXRET, calls) == 1
         assert fig_text(page) == f"{round(a2['compounded'], 2):.2f}%"
-        shares = (
-            f"Stocks {round(info['mix']['stocks'] * 100)}% · "
-            f"Bonds {round(info['mix']['bonds'] * 100)}% · "
-            f"Cash {round(info['mix']['bills'] * 100)}%"
-        )
-        want_small = f"{shares} · {a2['after_inflation']:.2f}% after inflation"
+        want_small = small_line(info, a2, 4.5)
         assert dialog(page).get_by_text(want_small).count() == 1
         # plus and minus step by a tenth and land on a tenth: Streamlit rounds the stepped value to
         # one decimal, so from 4.53 plus gives 4.60 and minus gives 4.40
@@ -826,6 +877,7 @@ def test_a_reload_fills_the_lines_from_the_saved_plan_and_runs_nothing(samples):
             "You plan to save $25,000 a year until retirement starts.",
             "You want to withdraw 4.5% of the balance at the start of retirement, "
             "rising with inflation after that.",
+            "Stress test: none.",
         ]
         assert page.get_by_text("Press Run plan to see the result.").count() == 1
         assert page.get_by_role("button", name="Run plan").is_enabled()
@@ -887,7 +939,9 @@ def test_two_entries_show_the_engines_sentence_and_no_lines(samples):
         page = b.new_page(viewport=VIEWS[0])
         page.goto(st.url)
         page.get_by_role("link", name="Projection", exact=True).click(timeout=40000)
-        page.get_by_text("The projection file holds more than one plan").wait_for(timeout=20000)
+        page.get_by_text("The projection file holds more than one working plan").wait_for(
+            timeout=20000
+        )
         assert page.get_by_role("button", name="Run plan").count() == 0
         assert lines(page) == []
         no_error_block(page)

@@ -114,9 +114,9 @@ def test_no_link_without_a_saved_filter_and_the_modal_follows_the_choice(samples
         assert line_one(page) == want_line(start)
         avg = info["averages"]
         answer = st.client.get("/projection/mix-return", filter=NAME)
-        assert lines(page)[1].replace("\n", " ") == fr.mix_sentence(
-            start["mix"], answer, {}, avg
-        ).replace("**", "")
+        assert lines(page)[1] == fr.mix_sentence(start["mix"], answer, {}, avg).replace(
+            "**", ""
+        ).replace("  \n", "\n")
         page.get_by_text("What this projection assumes").click()
         page.get_by_text(fr.mix_line(start["mix"]), exact=False).wait_for(timeout=20000)
         no_error_block(page)

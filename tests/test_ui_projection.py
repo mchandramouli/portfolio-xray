@@ -332,28 +332,32 @@ def test_the_sliders_that_moved_are_those_off_their_compounded_average_to_two_de
 
 
 def test_at_history_there_is_no_difference_line():
-    c = fr.mix_card(MIX, answer(7.004, 7.001, 3.876))
+    c = fr.mix_card(MIX, answer(7.004, 7.001, 3.876), 3.04)
     assert c["figure"] == "7.00%" and c["diff"] is None and c["up"] is None
-    assert c["line"] == "Stocks 60% · Bonds 30% · Cash 10% · 3.88% after inflation"
+    assert (
+        c["line"] == "Your mix (Stocks 60% · Bonds 30% · Cash 10%), 3.88% after inflation of 3.04%."
+    )
 
 
 def test_a_figure_off_history_shows_the_signed_difference_and_its_direction():
-    up = fr.mix_card(MIX, answer(7.60, 7.00))
+    up = fr.mix_card(MIX, answer(7.60, 7.00), 3.04)
     assert up["diff"] == "+0.60 vs history" and up["up"] is True
-    down = fr.mix_card(MIX, answer(6.40, 7.00))
+    down = fr.mix_card(MIX, answer(6.40, 7.00), 3.04)
     assert down["diff"] == "-0.60 vs history" and down["up"] is False
 
 
 def test_the_difference_is_of_the_two_figures_as_shown():
     # 7.004 and 6.996 show as 7.00 and 7.00: no difference line
-    assert fr.mix_card(MIX, answer(7.004, 6.996))["diff"] is None
-    assert fr.mix_card(MIX, answer(7.006, 6.994))["diff"] == "+0.02 vs history"  # 7.01 vs 6.99
+    assert fr.mix_card(MIX, answer(7.004, 6.996), 3.04)["diff"] is None
+    assert (
+        fr.mix_card(MIX, answer(7.006, 6.994), 3.04)["diff"] == "+0.02 vs history"
+    )  # 7.01 vs 6.99
 
 
 def test_the_shares_are_whole_percents_and_no_mix_is_no_card():
-    c = fr.mix_card({"stocks": 0.647, "bonds": 0.177, "bills": 0.176}, answer())
-    assert c["line"].startswith("Stocks 65% · Bonds 18% · Cash 18% · ")
-    assert fr.mix_card(None, answer()) is None
+    c = fr.mix_card({"stocks": 0.647, "bonds": 0.177, "bills": 0.176}, answer(), 3.04)
+    assert c["line"].startswith("Your mix (Stocks 65% · Bonds 18% · Cash 18%), ")
+    assert fr.mix_card(None, answer(), 3.04) is None
 
 
 def test_the_flash_counter_rises_only_when_the_figure_changes_and_not_on_the_first_draw():
@@ -454,27 +458,44 @@ def test_lines_4_and_5():
     assert fr.withdrawal_sentence("dollars", None) == "Set your withdrawal needs."
 
 
-def test_line_2_at_history_names_the_figures_and_the_shares():
+def test_line_2_with_nothing_moved():
     a = {"compounded": 8.494, "history": 8.494, "after_inflation": 5.29}
     assert fr.mix_sentence(MIX, a, {}, AVG) == (
-        "Your mix compounds at **8.49%** a year (at history), **5.29%** after inflation of "
-        "3.04%. Stocks 60% · Bonds 30% · Cash 10%."
+        "Your mix (Stocks 60% · Bonds 30% · Cash 10%) compounds at **8.49%** a year, "
+        "**5.29%** after inflation of 3.04%.  \n"
+        "Historical returns: Stocks 10.02%, Bonds 4.53%, Cash 3.37%."
     )
 
 
-def test_line_2_with_assumptions_moved_gives_the_difference_and_names_each():
-    a = {"compounded": 7.0, "history": 8.0, "after_inflation": 2.4}
-    t = fr.mix_sentence(MIX, a, {"stocks": 8.0, "inflation": 4.5}, AVG)
-    assert t == (
-        "Your mix compounds at **7.00%** a year (-1.00 vs history), **2.40%** after inflation "
-        "of 4.50%. Stocks 60% · Bonds 30% · Cash 10%. Stocks 8.00%. Inflation 4.50%."
+def test_line_2_with_stocks_and_bonds_moved():
+    a = {"compounded": 6.92, "history": 9.13, "after_inflation": 3.77}
+    assert fr.mix_sentence(MIX, a, {"stocks": 7.0, "bonds": 5.0}, AVG) == (
+        "Your mix (Stocks 60% · Bonds 30% · Cash 10%) compounds at **6.92%** a year "
+        "(-2.21 vs history), **3.77%** after inflation of 3.04%.  \n"
+        "Your assumed returns: Stocks 7.00%, Bonds 5.00%, Cash 3.37%."
     )
-    up = fr.mix_sentence(MIX, {"compounded": 9.0, "history": 8.0, "after_inflation": 5.0},
-                         {"bonds": 6.0}, AVG)  # fmt: skip
-    assert "(+1.00 vs history)" in up and up.endswith("Bonds 6.00%.")
-    flat = {"compounded": 8.0, "history": 8.0, "after_inflation": 3.0}
-    only_inflation = fr.mix_sentence(MIX, flat, {"inflation": 5.0}, AVG)
-    assert "(+0.00 vs history)" in only_inflation and "inflation of 5.00%" in only_inflation
+
+
+def test_line_2_with_only_inflation_moved_has_no_bracket_and_keeps_the_historical_label():
+    a = {"compounded": 8.49, "history": 8.49, "after_inflation": 4.3}
+    assert fr.mix_sentence(MIX, a, {"inflation": 4.0}, AVG) == (
+        "Your mix (Stocks 60% · Bonds 30% · Cash 10%) compounds at **8.49%** a year, "
+        "**4.30%** after inflation of 4.00%.  \n"
+        "Historical returns: Stocks 10.02%, Bonds 4.53%, Cash 3.37%."
+    )
+
+
+def test_line_2_with_cash_alone_moved_and_a_move_that_leaves_the_figure_unchanged():
+    a = {"compounded": 8.6, "history": 8.49, "after_inflation": 5.4}
+    t = fr.mix_sentence(MIX, a, {"bills": 5.0}, AVG)
+    assert "(+0.11 vs history)" in t and t.endswith(
+        "Your assumed returns: Stocks 10.02%, Bonds 4.53%, Cash 5.00%."
+    )
+    flat = {"compounded": 8.494, "history": 8.494, "after_inflation": 5.29}
+    t = fr.mix_sentence(MIX, flat, {"stocks": 10.4}, AVG)
+    assert "(+0.00 vs history)" in t and "Your assumed returns: Stocks 10.40%," in t
+    low = {"compounded": 8.0, "history": 8.001, "after_inflation": 5.0}
+    assert "(+0.00 vs history)" in fr.mix_sentence(MIX, low, {"stocks": 9.0}, AVG)  # never -0.00
 
 
 def test_the_run_line_texts():
@@ -508,3 +529,12 @@ def test_the_body_carries_the_filter_only_when_the_plan_holds_one():
 def test_the_choice_text_in_the_modal():
     text = fr.start_choice_text({"start_cents": 100_000, "accounts": 1, "open_accounts": 11})
     assert text == "Starting balance **$1,000.00** · 1 of 11 open accounts"
+
+
+def test_the_headline_without_it_uses_the_same_wording_rule():
+    sc = {"key": "depression", "age": 60}
+    for without, text in ((0.9999, "more than 99%"), (0.0004, "less than 1%"), (0.87, "87%")):
+        r = {**result(0.5), "scenario": {**sc, "without_success_rate": without}}
+        assert fr.projection_headline(r, body()).endswith(
+            f" with the Great Depression starting at age 60. Without it: {text}."
+        )

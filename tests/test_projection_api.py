@@ -277,22 +277,23 @@ def test_the_read_and_the_write_are_under_one_lock(eng):
     seen = []
     from portfolio_xray.projection import plan as pf
 
-    real_load, real_save = pf.load, pf.save
+    real_load, real_save = pf.read_file, pf.save
 
     def load(path):
-        seen.append(("load", w._projection_mu.locked()))
+        seen.append(("read", w._projection_mu.locked()))
         return real_load(path)
 
     def save(path, plan):
         seen.append(("save", w._projection_mu.locked()))
         return real_save(path, plan)
 
-    pf.load, pf.save = load, save
+    pf.read_file, pf.save = load, save
     try:
         assert eng.post("/projection/run", json=plan_body()).status_code == 200
     finally:
-        pf.load, pf.save = real_load, real_save
-    assert seen == [("load", True), ("save", True)]
+        pf.read_file, pf.save = real_load, real_save
+    # the write reads the file inside itself (to keep the named plans): both under the lock
+    assert seen == [("save", True), ("read", True)]
 
 
 # --- task 4.2c ---------------------------------------------------------------------------------

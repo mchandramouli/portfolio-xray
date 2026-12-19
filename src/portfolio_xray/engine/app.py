@@ -29,6 +29,7 @@ from .models import (
     ImportBody,
     KeyBody,
     PlanBody,
+    PlanSaveBody,
     PurgeBody,
 )
 from .writes import ActionError
@@ -94,7 +95,7 @@ def create_app(
 
     @app.exception_handler(ActionError)
     async def action_error(_: Request, e: ActionError):
-        return JSONResponse({"error": str(e)}, status_code=400)
+        return JSONResponse({"error": str(e)}, status_code=getattr(e, "status", 400))
 
     @app.exception_handler(RequestValidationError)
     async def bad_body(_: Request, e: RequestValidationError):
@@ -331,21 +332,23 @@ def create_app(
     @app.get("/projection")
     def projection_get() -> dict:
         from ..projection import plan as plan_file
+        from ..projection import scenarios
         from ..projection.history import shipped
         from ..projection.simulate import averages
 
-        problem = None
         try:
-            saved = plan_file.load(eng.paths.projection_file)
-        except plan_file.InvalidSavedPlan as e:
-            saved, problem = None, str(e)
+            pf = plan_file.read_file(eng.paths.projection_file)
         except plan_file.PlanError as e:
             raise ApiError(str(e), 400) from None
+        saved, problem = pf.working, pf.problem
         mix, total = _mix()
         ok = not isinstance(mix, Exception)
         return {
             "plan": saved.to_dict() if saved else None,
             "plan_problem": problem,
+            "scenarios": scenarios.listing(shipped()),
+            "plans": [{"name": n, "plan": p.to_dict()} for n, p in pf.named],
+            "plans_left_out": pf.left_out,
             "averages": averages(shipped()),
             "start_cents": total,
             "mix": mix.weights() if ok else None,
@@ -424,6 +427,34 @@ def create_app(
             raise ApiError(str(e), 400) from None
         eng.writes.save_plan(plan)
         return report(result)
+
+    @app.post("/projection/plans")
+    def projection_plans_save(body: PlanSaveBody) -> dict:
+        """Save a plan under a name (a plan of that name is replaced) and make it the working
+        copy. It is checked as a run checks it; nothing is simulated."""
+        from ..projection import plan as plan_file
+        from ..projection.history import shipped
+        from ..projection.simulate import ShiftError, shifted
+
+        try:
+            plan = plan_file.from_dict(body.plan.model_dump(), date.today().year)
+            name = plan_file.clean_plan_name(body.name)
+        except plan_file.PlanError as e:
+            raise ApiError(str(e), 400) from None
+        mix, _ = _mix(plan.filter)
+        if isinstance(mix, Exception):
+            raise ApiError(str(mix), 400)
+        try:
+            shifted(shipped(), plan.sliders)
+        except ShiftError as e:
+            raise ApiError(str(e), 400) from None
+        eng.writes.save_named_plan(name, plan)
+        return {"saved": name}
+
+    @app.delete("/projection/plans/{name}")
+    def projection_plans_delete(name: str) -> dict:
+        eng.writes.delete_named_plan(name)
+        return {"deleted": True}
 
     @app.post("/backup")
     def backup() -> dict:

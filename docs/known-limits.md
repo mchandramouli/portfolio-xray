@@ -34,6 +34,8 @@ What is known to be wrong, missing or unverified in the app as it is. Planned fe
 ## Before beta
 - **The engine API has no login.** On a Python install any local program can call it, as it can already open the page. Decide whether a token is needed.
 - **The data provider's terms:** check that its per-stock data may be redistributed in the bundle.
+- **Stress tests (4.8):** the stretches are whole calendar years of the shipped table; one stretch per plan; its age is the first person's; years past the plan's end are cut off. A stretch is real history: one case among those the table holds, not a worst case.
+- **Saved plans (4.7):** a saved plan edited by hand into an invalid one is left out of the list and the page says so; it stays in the file as it was. No rename. A purge keeps saved plans.
 - **Projection history:** a written yes from the source's author (Aswath Damodaran) to ship his table, `projection/history.csv`. His pages state no terms.
 - **Database upgrades** start at beta. Until then a schema change means deleting the database and importing again.
 

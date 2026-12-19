@@ -23,6 +23,10 @@ from . import queries as q
 class ActionError(ValueError):
     """A refusal with a message fit to show the user."""
 
+    def __init__(self, message: str, status: int = 400):
+        super().__init__(message)
+        self.status = status
+
 
 class Writes:
     def __init__(self, engine):
@@ -228,21 +232,28 @@ class Writes:
         return {"deleted": name.strip()}
 
     # --- retirement projection ---------------------------------------------------------
-    def save_plan(self, plan) -> None:
-        """Read the file, then write it, under one lock. A file that cannot be read, or that
-        holds more than one plan, is refused and left byte for byte as it was. One entry that
-        is not a valid plan is replaced."""
+    def _plan_write(self, fn, *args) -> None:
+        """Read the file, then write it, under one lock. A file that cannot be read is refused
+        and left byte for byte as it was."""
         try:
             with self._projection_mu:
-                try:
-                    plan_file.load(self.paths.projection_file)
-                except plan_file.InvalidSavedPlan:
-                    pass  # one entry that is not a valid plan: this run replaces it
-                plan_file.save(self.paths.projection_file, plan)
+                fn(self.paths.projection_file, *args)
+        except plan_file.NotFound as e:
+            raise ActionError(str(e), 404) from None
         except plan_file.PlanError as e:
             raise ActionError(str(e)) from None
         except OSError:
             raise ActionError("The plan could not be saved.") from None
+
+    def save_plan(self, plan) -> None:
+        """A run's plan becomes the working copy; named plans are never touched."""
+        self._plan_write(plan_file.save, plan)
+
+    def save_named_plan(self, name: str, plan) -> None:
+        self._plan_write(plan_file.save_named, name, plan)
+
+    def delete_named_plan(self, name: str) -> None:
+        self._plan_write(plan_file.delete_named, name)
 
     # --- maintenance ------------------------------------------------------------------
     def purge(self, overrides: bool) -> dict:

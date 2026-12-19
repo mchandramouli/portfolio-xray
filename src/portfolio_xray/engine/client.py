@@ -64,6 +64,10 @@ class EngineClient:
         encoded here so the engine sees the whole name."""
         return self.delete(f"/saved-filters/{quote(name, safe='')}")
 
+    def delete_plan(self, name: str) -> Any:
+        """Delete a saved plan; the name is one path segment, encoded here."""
+        return self.delete(f"/projection/plans/{quote(name, safe='')}")
+
     def health(self) -> dict:
         return self.get("/health")
 

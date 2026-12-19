@@ -68,6 +68,11 @@ class PersonBody(_Body):
     ss_start_age: int = Field(default=67, ge=1, le=130)
 
 
+class ScenarioBody(_Body):
+    key: str = Field(max_length=40)
+    age: int = Field(ge=0, le=130)
+
+
 class PlanBody(_Body):
     people: list[PersonBody] = Field(min_length=1, max_length=2)
     savings_cents: int = Field(default=0, ge=0, le=10**13)
@@ -75,3 +80,10 @@ class PlanBody(_Body):
     withdrawal_percent: float | None = Field(default=None, ge=0, le=100)
     sliders: dict[str, float] = Field(default_factory=dict, max_length=4)
     filter: str | None = Field(default=None, max_length=200)
+    from_plan: str | None = Field(default=None, max_length=200)
+    scenario: ScenarioBody | None = None
+
+
+class PlanSaveBody(_Body):
+    name: str = Field(max_length=200)
+    plan: PlanBody

@@ -18,6 +18,7 @@ RAN = "proj_ran"  # {"body": the body last run, "result": the engine's answer}
 OPEN_N = "proj_open_n"  # raised each time a modal opens, so its boxes start from the plan again
 MIXRET = "proj_mixret"  # {what was asked: the engine's reply}, the last few
 FLASH_N = "proj_mix_n"
+NOTE = "proj_note"  # a sentence for the next draw: an Open whose run was refused
 START_NOW = "proj_start_now"  # the engine's answer for the plan's filter, as drawn on line 1
 GOOD, BAD = ":green", ":red"  # Streamlit's own text colours, made for each theme
 PERSON_KEYS = ("age", "retire", "to", "ss", "ssage")
@@ -55,20 +56,42 @@ def mix_answer(
     return kept[key]
 
 
+def plan_status(plan: dict, plans: list[dict], avg: dict, this_year: int) -> tuple:
+    """(name, changed): the saved plan the page's plan was opened from or saved as, and whether
+    the page's plan differs from it (compared as bodies, `from_plan` apart). A `from_plan` that
+    names no saved plan is no name."""
+    named = {p["name"]: p["plan"] for p in plans}
+    name = plan.get("from_plan")
+    if name not in named:
+        return None, False
+    if not fr.plan_ready(plan):
+        return name, True
+    then = fr.plan_content(fr.form_from_plan(named[name], this_year), avg, this_year)
+    return name, fr.plan_content(plan, avg, this_year) != then
+
+
 def render(client: EngineClient) -> None:
-    st.header("Retirement plan: Default")
     try:
         info = client.get("/projection")
     except EngineError as e:
+        st.header(fr.plan_heading(None, False))
         st.error(str(e))  # an unreadable file: the engine's sentence, and no lines
         return
     this_year = date.today().year
-    avg, saved = info["averages"], info["plan"]
-    if info.get("plan_problem"):
-        st.warning(info["plan_problem"])
+    avg, saved, plans = info["averages"], info["plan"], info.get("plans") or []
     if PLAN not in st.session_state:
         st.session_state[PLAN] = fr.form_from_plan(saved, this_year) if saved else fr.blank_plan()
     plan = st.session_state[PLAN]
+    name, changed = plan_status(plan, plans, avg, this_year)
+    title, link = st.columns([8, 1], vertical_alignment="center")
+    title.header(fr.plan_heading(name, changed))
+    open_plans = bool(plans) and link.button("Change", key="proj_c_plan", type="tertiary")
+    if info.get("plan_problem"):
+        st.warning(info["plan_problem"])
+    if info.get("plans_left_out"):
+        st.warning(fr.PLANS_LEFT_OUT)
+    if open_plans:
+        open_modal(plans_modal, client, info, name, changed)
 
     try:
         names = [f["name"] for f in client.get("/saved-filters")]
@@ -119,10 +142,18 @@ def render(client: EngineClient) -> None:
         plan["withdrawal"] is not None,
     ):
         open_modal(withdrawal_modal)
+    first_age = plan["people"][0]["age"] if plan["people"] else None
+    if row(
+        fr.stress_sentence(plan["scenario"], info["scenarios"], first_age, this_year),
+        "proj_c_stress",
+        plan["scenario"] is not None,
+    ):
+        open_modal(stress_modal, info, this_year)
 
     ready = fr.plan_ready(plan) and not gone
-    body = fr.projection_body(plan, avg, this_year) if ready else None
-    note = None
+    shown = {**plan, "from_plan": name}  # a name that is no saved plan is not sent
+    body = fr.projection_body(shown, avg, this_year) if ready else None
+    note = st.session_state.pop(NOTE, None)
     run, beside = st.columns([2, 6], vertical_alignment="center")
     if run.button("Run plan", type="primary", disabled=not ready, key="proj_run"):
         with st.spinner("Running 10,000 simulated futures…"):
@@ -136,13 +167,63 @@ def render(client: EngineClient) -> None:
         beside.caption(fr.NOT_READY)
     if note:
         beside.error(note)
-    if ready and ran is not None and body != ran["body"]:
+    if (
+        ready
+        and ran is not None
+        and fr.without_from_plan(body) != fr.without_from_plan(ran["body"])
+    ):
         beside.warning(fr.INPUTS_CHANGED)
-    if ready and ran is None and saved:
+    if ready and ran is None and saved and not note:
         beside.info(fr.PRESS_RUN)
+    save_controls(client, plan, name, changed, ready, avg, this_year)
     if ran is not None:
         result_panel(ran, this_year)
     fold(info)
+
+
+def save_controls(
+    client: EngineClient,
+    plan: dict,
+    name: str | None,
+    changed: bool,
+    ready: bool,
+    avg: dict,
+    this_year: int,
+) -> None:
+    """Under Run plan: "Save this plan as" for a plan with no name; "Save" and "Save as" for a
+    saved plan that was changed; nothing for a saved plan as it is. A save runs nothing and leaves
+    the result and "Inputs changed" as they are."""
+    if name is not None and not changed:
+        return
+    note = None
+
+    def save(as_name: str) -> None:
+        nonlocal note
+        try:
+            done = client.post(
+                "/projection/plans",
+                {"name": as_name, "plan": fr.plan_content(plan, avg, this_year)},
+            )
+        except EngineError as e:
+            note = f"Not saved: {e}"
+            return
+        plan["from_plan"] = done["saved"]
+        st.rerun()
+
+    if name is None:
+        a, b = st.columns([3, 1], vertical_alignment="bottom")
+        typed = a.text_input("Save this plan as", key="proj_save_name").strip()
+        if b.button("Save", key="proj_save", disabled=not ready or not typed):
+            save(typed)
+    else:
+        a, b, c = st.columns([1, 3, 1], vertical_alignment="bottom")
+        if a.button("Save", key="proj_save", disabled=not ready):
+            save(name)
+        typed = b.text_input("Save as", key="proj_save_as_name").strip()
+        if c.button("Save as", key="proj_save_as", disabled=not ready or not typed):
+            save(typed)
+    if note:
+        st.error(note)
 
 
 def row(text: str, key: str, is_set: bool = True) -> bool:
@@ -286,7 +367,10 @@ def assumptions_modal(client: EngineClient, info: dict) -> None:
         values[k] = ss[key + "_use"]
     moved = fr.moved_sliders(values, avg)
     try:
-        card = fr.mix_card(info["mix"], mix_answer(client, info["mix"], moved, info.get("filter")))
+        card = fr.mix_card(
+            info["mix"], mix_answer(client, info["mix"], moved, info.get("filter")),
+            values["inflation"],
+        )  # fmt: skip
     except EngineError:
         card = None
     if card:
@@ -303,6 +387,86 @@ def assumptions_modal(client: EngineClient, info: dict) -> None:
         plan["sliders"] = moved
         st.rerun()
     b.button("Reset to history", key=f"am_{n}_reset", on_click=reset)
+
+
+@st.dialog("Saved plans")
+def plans_modal(client: EngineClient, info: dict, name: str | None, changed: bool) -> None:
+    """Open one of the saved plans (and run it at once), or delete one. Opening a plan that
+    would lose what is on the page needs the tick "Open anyway"."""
+    ss = st.session_state
+    n, plan, this_year = ss[OPEN_N], ss[PLAN], date.today().year
+    names = [p["name"] for p in info["plans"]]
+    pick = st.selectbox(
+        "Saved plans", names, index=names.index(name) if name in names else 0,
+        key=f"pl_{n}_pick",
+    )  # fmt: skip
+    lost = fr.would_lose(name, changed, fr.plan_ready(plan))
+    sure = True
+    if lost:
+        st.markdown(lost)
+        sure = st.checkbox("Open anyway", key=f"pl_{n}_anyway")
+    if st.button("Open", type="primary", disabled=not sure, key=f"pl_{n}_open"):
+        stored = next(p["plan"] for p in info["plans"] if p["name"] == pick)
+        form = fr.form_from_plan({**stored, "from_plan": pick}, this_year)
+        ss[PLAN] = form
+        body = fr.projection_body(form, info["averages"], this_year)
+        ss.pop(RAN, None)  # the earlier result belonged to another plan
+        try:
+            with st.spinner("Running 10,000 simulated futures…"):
+                ss[RAN] = {"body": body, "result": client.post("/projection/run", body)}
+        except EngineError as e:
+            ss[NOTE] = f"Not run: {e}"
+        st.rerun()
+    st.divider()
+    d1, d2 = st.columns([3, 2], vertical_alignment="center")
+    ok = d1.checkbox(f"Yes, delete {fr.md_text(pick)}", key=f"pl_{n}_ok")
+    if d2.button("Delete plan", key=f"pl_{n}_delete", disabled=not ok):
+        try:
+            client.delete_plan(pick)
+        except EngineError as e:
+            st.error(str(e))
+        else:
+            st.rerun()  # the page keeps its plan; its heading reads Default if this was its name
+
+
+@st.dialog("Stress test")
+def stress_modal(info: dict, this_year: int) -> None:
+    """None, or one of five stretches of real years placed at an age (the first person's)."""
+    ss = st.session_state
+    n, plan, stretches = ss[OPEN_N], ss[PLAN], info["scenarios"]
+    labels = {x["key"]: fr.stretch_option(x) for x in stretches}
+    options = ["None", *labels.values()]
+    now = plan["scenario"]["key"] if plan["scenario"] else None
+    pick = st.selectbox(
+        "Stress test", options, index=options.index(labels[now]) if now in labels else 0,
+        key=f"sx_{n}_pick",
+    )  # fmt: skip
+    chosen = next((x for x in stretches if labels[x["key"]] == pick), None)
+    age = None
+    if chosen:
+        st.caption(fr.stretch_caption(chosen))
+        st.caption(fr.STRESS_NOTE)
+        span = fr.stress_start_age(plan, this_year)
+        key = f"sx_{n}_age"
+        if span is None:
+            st.number_input("Starting at your age", value=None, disabled=True, key=key)
+            st.caption(fr.STRESS_NEEDS_AGE)
+        else:
+            home, lo, hi = span
+            if key not in ss:
+                ss[key] = ss[key + "_use"] = home
+
+            def taken() -> None:
+                ss[key] = ss[key + "_use"] = fr.taken_age(ss[key], ss[key + "_use"], lo, hi)
+
+            st.number_input("Starting at your age", value=None, step=1, format="%d", key=key,
+                            on_change=taken)  # fmt: skip
+            age = ss[key + "_use"]
+    if st.button(
+        "Save", type="primary", key=f"sx_{n}_save", disabled=chosen is not None and age is None
+    ):
+        plan["scenario"] = {"key": chosen["key"], "age": int(age)} if chosen else None
+        st.rerun()
 
 
 # --- the result ----------------------------------------------------------------------------------

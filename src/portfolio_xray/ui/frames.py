@@ -289,7 +289,7 @@ def applied_filter(saved: dict, accounts: dict[str, str], types, institutions) -
 # Streamlit 1.67.0 publishes no link-colour variable, so the two values of a real markdown link are
 # written out. One rule, here; the keys it names are the buttons' keys.
 LINK_KEYS = ("incl_change", "proj_c_start", "proj_c_mix", "proj_c_people", "proj_c_savings",
-             "proj_c_w")  # fmt: skip
+             "proj_c_w", "proj_c_plan", "proj_c_stress")  # fmt: skip
 LINK_LIGHT, LINK_DARK = "rgb(36, 79, 180)", "rgb(133, 184, 248)"
 _SELECT = ", ".join(f".st-key-{k} button" for k in LINK_KEYS)
 _TEXT = ", ".join(f".st-key-{k} button p" for k in LINK_KEYS)
@@ -830,7 +830,7 @@ def blank_plan() -> dict:
     """The plan on the page before anything is set: no people, no withdrawal."""
     return {
         "people": None, "savings": 0, "mode": "dollars", "withdrawal": None, "sliders": {},
-        "filter": None,
+        "filter": None, "from_plan": None, "scenario": None,
     }  # fmt: skip
 
 
@@ -885,7 +885,17 @@ def projection_body(form: dict, averages: dict, this_year: int) -> dict:
         "withdrawal_cents": _cents(form["withdrawal"]) if dollars else None,
         "withdrawal_percent": None if dollars else float(form["withdrawal"]),
         "sliders": moved,
-    } | ({"filter": form["filter"]} if form.get("filter") else {})  # fmt: skip
+    } | (
+        ({"filter": form["filter"]} if form.get("filter") else {})
+        | ({"scenario": dict(form["scenario"])} if form.get("scenario") else {})
+        | ({"from_plan": form["from_plan"]} if form.get("from_plan") else {})
+    )  # fmt: skip
+
+
+def plan_content(form: dict, averages: dict, this_year: int) -> dict:
+    """The body without `from_plan`: what a plan is, as a saved plan holds it. "Changed", "Inputs
+    changed" and what a save stores all compare and send this."""
+    return {k: v for k, v in projection_body(form, averages, this_year).items() if k != "from_plan"}
 
 
 def form_from_plan(plan: dict, this_year: int) -> dict:
@@ -905,6 +915,8 @@ def form_from_plan(plan: dict, this_year: int) -> dict:
         "withdrawal": plan["withdrawal_percent"] if percent else plan["withdrawal_cents"] // 100,
         "sliders": dict(plan.get("sliders") or {}),
         "filter": plan.get("filter"),
+        "from_plan": plan.get("from_plan"),
+        "scenario": dict(plan["scenario"]) if plan.get("scenario") else None,
     }  # fmt: skip
 
 
@@ -950,9 +962,17 @@ def projection_headline(result: dict, body: dict) -> str:
     )
     people = body["people"]
     if len(people) == 1:
-        return f"{head} age {people[0]['plan_to_age']}"
-    a, b = (ages[-1] for ages in result["ages"])
-    return f"{head} {result['years'][-1]}, when you are {a} and your spouse is {b}"
+        text = f"{head} age {people[0]['plan_to_age']}"
+    else:
+        a, b = (ages[-1] for ages in result["ages"])
+        text = f"{head} {result['years'][-1]}, when you are {a} and your spouse is {b}"
+    s = result.get("scenario")
+    if s:
+        text += (
+            f" with {stretch_phrase(s['key'])} starting at age {s['age']}."
+            f" Without it: {success_text(s['without_success_rate'])}."
+        )
+    return text
 
 
 def whole_dollars(cents: int) -> str:
@@ -1028,6 +1048,22 @@ def hover_heads(result: dict, body: dict) -> list[str]:
     return out
 
 
+BAND_COLOR = "rgba(230,159,0,0.30)"  # amber: legible on a light and a dark page
+
+
+def stress_band(result: dict, heads: list[str]) -> tuple[int, int, str] | None:
+    """(first index, last index, legend text) of the plan's years the stress test covers."""
+    s = result.get("scenario")
+    if not s:
+        return None
+    ys = result["years"]
+    inside = [i for i, y in enumerate(ys) if s["start_year"] <= y <= s["end_year"]]
+    if not inside:
+        return None
+    text = f"{stretch_phrase(s['key'])} ({years_text(s['first_year'], s['last_year'])})"
+    return inside[0], inside[-1], text[0].upper() + text[1:]
+
+
 def projection_figure(result: dict, body: dict, this_year: int, today: bool):
     import plotly.graph_objects as go
 
@@ -1061,6 +1097,13 @@ def projection_figure(result: dict, body: dict, this_year: int, today: bool):
         fig.add_vline(x=at, line_dash="dot", line_color=MARKER_COLOR)
         fig.add_annotation(x=at, y=1, xref="x", yref="paper", text=label, textangle=-90,
                            showarrow=False, xanchor="right", yanchor="top", xshift=-2)  # fmt: skip
+    band = stress_band(result, heads)
+    if band:
+        fig.add_shape(type="rect", xref="x", yref="paper", x0=band[0], x1=band[1], y0=0, y1=1,
+                      fillcolor=BAND_COLOR, line={"width": 0}, layer="below")  # fmt: skip
+        fig.add_trace(go.Scatter(x=[heads[0]], y=[None], mode="markers", hoverinfo="skip",
+                                 marker={"symbol": "square", "size": 12, "color": BAND_COLOR},
+                                 name=band[2]))  # fmt: skip
     fig.update_layout(yaxis_title=unit, yaxis_tickprefix="$", yaxis_tickformat=",.0f",
                       height=380, margin={"t": 20, "b": 40}, hovermode="x unified",
                       legend={"orientation": "h", "y": -0.25})  # fmt: skip
@@ -1074,23 +1117,22 @@ def projection_figure(result: dict, body: dict, this_year: int, today: bool):
     return fig
 
 
-def mix_card(mix: dict | None, answer: dict) -> dict | None:
+def mix_card(mix: dict | None, answer: dict, inflation: float) -> dict | None:
     """What the sidebar shows above the sliders, from the engine's answer to
     GET /projection/mix-return: the figure, its difference from history (None while the two show
     the same to two decimals) with its direction, and the small line with the shares and the
-    figure after inflation."""
+    figure after inflation (of `inflation`, the box's value)."""
     if not mix:
         return None
     now, then = round(answer["compounded"], 2), round(answer["history"], 2)
-    shares = " · ".join(
-        f"{name} {round(mix[k] * 100)}%"
-        for name, k in (("Stocks", "stocks"), ("Bonds", "bonds"), ("Cash", "bills"))
-    )
     return {
         "figure": f"{now:.2f}%",
         "diff": f"{now - then:+.2f} vs history" if now != then else None,
         "up": None if now == then else now > then,
-        "line": f"{shares} · {answer['after_inflation']:.2f}% after inflation",
+        "line": (
+            f"Your mix ({mix_shares(mix)}), {answer['after_inflation']:.2f}% "
+            f"after inflation of {inflation:.2f}%."
+        ),
     }
 
 
@@ -1166,21 +1208,31 @@ def start_choice_text(answer: dict) -> str:
     )
 
 
-def mix_sentence(mix: dict, answer: dict, moved: dict, averages: dict) -> str:
-    """Line 2: what the mix compounds at, from the engine's answer to GET /projection/mix-return
-    for the plan's assumptions. "(at history)" while none is moved, else the signed difference;
-    each moved assumption is named after the shares."""
-    now, then = round(answer["compounded"], 2), round(answer["history"], 2)
-    vs = f"{now - then:+.2f} vs history" if moved else "at history"
-    inflation = moved.get("inflation", slider_home(averages, "inflation"))
-    shares = " · ".join(
+def mix_shares(mix: dict) -> str:
+    return " · ".join(
         f"{SERIES_NAMES[k]} {round(mix[k] * 100)}%" for k in ("stocks", "bonds", "bills")
     )
-    named = "".join(f" {SERIES_NAMES[k]} {moved[k]:.2f}%." for k in SLIDER_KEYS if k in moved)
+
+
+def mix_sentence(mix: dict, answer: dict, moved: dict, averages: dict) -> str:
+    """Line 2, two sentences in one bullet, the second on its own line. The first: the mix with
+    its shares, what it compounds at (with the signed difference from history only when a return
+    is moved) and the figure after inflation. The second: the three returns in use, "Historical
+    returns" while none is moved, "Your assumed returns" once any is. A moved inflation shows
+    only in the first sentence. From the engine's GET /projection/mix-return."""
+    now, then = round(answer["compounded"], 2), round(answer["history"], 2)
+    returns = [k for k in ("stocks", "bonds", "bills") if k in moved]
+    vs = f" ({round(now - then, 2) + 0:+.2f} vs history)" if returns else ""
+    inflation = moved.get("inflation", slider_home(averages, "inflation"))
+    label = "Your assumed returns" if returns else "Historical returns"
+    used = ", ".join(
+        f"{SERIES_NAMES[k]} {moved.get(k, slider_home(averages, k)):.2f}%"
+        for k in ("stocks", "bonds", "bills")
+    )
     return (
-        f"Your mix compounds at **{now:.2f}%** a year ({vs}), "
-        f"**{answer['after_inflation']:.2f}%** after inflation of {inflation:.2f}%. "
-        f"{shares}.{named}"
+        f"Your mix ({mix_shares(mix)}) compounds at **{now:.2f}%** a year{vs}, "
+        f"**{answer['after_inflation']:.2f}%** after inflation of {inflation:.2f}%.  \n"
+        f"{label}: {used}."
     )
 
 
@@ -1235,3 +1287,111 @@ def unmapped_line(unmapped_cents: int, total_cents: int) -> str | None:
         "Other and Unclassified. They have no return history of their own and follow the mix "
         "of the rest."
     )
+
+
+# --- plans (task 4.7) -----------------------------------------------------------------------------
+DEFAULT_PLAN = "Default"
+PLAN_NOT_SAVED = "This plan is not saved."
+
+
+PLANS_LEFT_OUT = "A saved plan in the file could not be read and is left out of the list."
+
+
+def without_from_plan(body: dict | None) -> dict | None:
+    return None if body is None else {k: v for k, v in body.items() if k != "from_plan"}
+
+
+def plan_heading(name: str | None, changed: bool) -> str:
+    """The heading: "Default", the saved plan's name, or the name and "(changed)"."""
+    if name is None:
+        return f"Retirement plan: {DEFAULT_PLAN}"
+    return f"Retirement plan: {md_text(name)}" + (" (changed)" if changed else "")
+
+
+def would_lose(name: str | None, changed: bool, filled: bool) -> str | None:
+    """The sentence when opening a plan would lose what is on the page, else None."""
+    if name is not None:
+        return f"Your changes to {md_text(name)} are not saved." if changed else None
+    return PLAN_NOT_SAVED if filled else None
+
+
+# --- stress tests (task 4.8) ----------------------------------------------------------------------
+STRETCH_PHRASES = {
+    "depression": "the Great Depression", "seventies": "the 1970s inflation",
+    "dotcom": "the dot-com bust", "crisis2008": "the 2008 financial crisis",
+    "y2022": "the year 2022",
+}  # fmt: skip
+NO_STRESS = "Stress test: none."
+STRESS_NEEDS_AGE = "Set your age first: the stress test starts at an age."
+STRESS_NOTE = "Those years are used as they happened; your assumptions do not change them."
+
+
+def stretch_phrase(key: str) -> str:
+    return STRETCH_PHRASES.get(key, key)
+
+
+def years_text(first: int, last: int) -> str:
+    return str(first) if first == last else f"{first}\u2013{last}"
+
+
+def stress_sentence(scenario: dict | None, stretches: list[dict], first_age: int | None,
+                    this_year: int) -> str:  # fmt: skip
+    """ "Stress test: the Great Depression (1929–1932) starting at age 60 (2028)."; none: "none"."""
+    if not scenario:
+        return NO_STRESS
+    found = next((x for x in stretches if x["key"] == scenario["key"]), None)
+    when = "" if found is None else f" ({years_text(found['first_year'], found['last_year'])})"
+    if found is not None and found["first_year"] == found["last_year"]:
+        when = ""
+    year = "" if first_age is None else f" ({this_year - first_age + scenario['age']})"
+    return (
+        f"Stress test: {stretch_phrase(scenario['key'])}{when} starting at age "
+        f"{scenario['age']}{year}."
+    )
+
+
+def stretch_option(x: dict) -> str:
+    return (
+        f"{x['label']} ({x['first_year']}\u2013{x['last_year']})"
+        if (x["first_year"] != x["last_year"])
+        else x["label"]
+    )
+
+
+def _pct(v: float) -> str:
+    t = f"{v:.1f}"
+    if float(t) == 0:
+        t = t.lstrip("-")
+    return t.replace("-", "\u2212") + "%"
+
+
+def stretch_caption(x: dict) -> str:
+    """ "Stocks: −8.3%, −25.1%. Inflation: 0.6%, −6.4%.": the years as they happened."""
+    return (
+        "Stocks: "
+        + ", ".join(_pct(y["stocks"]) for y in x["years"])
+        + ". Inflation: "
+        + ", ".join(_pct(y["inflation"]) for y in x["years"])
+        + "."
+    )
+
+
+def stress_start_age(plan: dict, this_year: int) -> tuple[int, int, int] | None:
+    """(box opens on, lowest, highest) for the stress test's starting age: the plan's value, else
+    your age in your retirement year (your age now if retired). None until your age is set."""
+    people = plan.get("people")
+    if not people or people[0].get("age") is None:
+        return None
+    age, to = int(people[0]["age"]), int(people[0]["plan_to_age"])
+    retire = [p["retire_year"] for p in people if p.get("retire_year") is not None]
+    home = age + (max(min(retire), this_year) - this_year if retire else 0)
+    now = plan["scenario"]["age"] if plan.get("scenario") else home
+    return max(age, min(to, now)), age, to
+
+
+def taken_age(typed, in_use: int, lo: int, hi: int) -> int:
+    """The age in use after something was typed: the typed age, or, for an emptied box or an age
+    outside the plan's years, the age that was in use."""
+    if typed is None or not lo <= typed <= hi:
+        return in_use
+    return int(typed)

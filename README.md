@@ -13,6 +13,10 @@ Screenshots are from the made-up sample statements the app is tested on, not a r
 
 ![Allocation](docs/screenshots/allocation.png)
 
+**Choose which accounts count.** Pick accounts, account types or brokerages, and save a selection under a name, such as your retirement accounts.
+
+![Accounts included](docs/screenshots/filter.png)
+
 **Looks through funds.** Each fund is opened up from its public filing, so the stocks inside it count as stocks. Sectors cover what you hold directly and through funds.
 
 ![Sectors](docs/screenshots/sectors.png)
@@ -40,6 +44,10 @@ Screenshots are from the made-up sample statements the app is tested on, not a r
 **Tells you what is left to do** after each import.
 
 ![Import status](docs/screenshots/import-status.png)
+
+**Will it last?** A retirement plan in plain sentences, run through 10,000 simulated futures drawn from whole historical years, starting from your real balances or a saved selection of accounts.
+
+![Retirement projection](docs/screenshots/projection.png)
 
 ## Brokerages
 Fidelity, Wealthscape (Fidelity's advisor platform), Wealthfront and Wells Fargo Advisors, plus a generic CSV template (`tests/fixtures/brokers/generic/template.csv` in the project) for anything else. More are added over time, each as a small plugin.

@@ -6,13 +6,14 @@ The rules of one path are in docs/tasks.md (task 4.2) and docs/design.md.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
 from .history import History
 from .mix import Mix
 from .plan import Plan
+from .scenarios import SERIES, STRETCHES
 
 SEED = 20261215  # one constant: the same inputs always give the same answer
 QUANTILES = {"p10": 10, "p50": 50, "p90": 90}
@@ -27,6 +28,7 @@ class Result:
     nominal: dict[str, np.ndarray]  # dollars, by year
     today: dict[str, np.ndarray]
     withdrawn: dict[str, np.ndarray]  # nominal / today: the planned amount, NaN before retirement
+    scenario: dict | None = None  # the stretch, the years it covers, and the rate without it
 
 
 class ShiftError(ValueError):
@@ -100,6 +102,34 @@ def draws(
     return {k: v[idx] for k, v in shifted(table, plan.sliders).items()}
 
 
+def apply_stretch(
+    table: History, plan: Plan, d: dict[str, np.ndarray], years: list[int]
+) -> tuple[int, int] | None:
+    """Overwrite, in every path, the plan's years the stretch covers with that calendar year's
+    values from the table as they happened: not drawn, and not shifted by the assumptions. The
+    years it would cover after the plan's end are cut off. Returns the first and last plan year it
+    covers, or None with no stretch (or none inside the plan)."""
+    if plan.scenario is None:
+        return None
+    _, first, last = STRETCHES[plan.scenario["key"]]
+    start = plan.people[0].birth_year + plan.scenario["age"]
+    covered = [t for t, year in enumerate(years) if start <= year <= start + (last - first)]
+    for t in covered:
+        row = table.years.index(first + years[t] - start)
+        for k in SERIES:
+            d[k][:, t] = getattr(table, k)[row]
+    return (years[covered[0]], years[covered[-1]]) if covered else None
+
+
+def scenario_info(table: History, plan: Plan, span: tuple[int, int], without: float) -> dict:
+    label, first, last = STRETCHES[plan.scenario["key"]]
+    return {
+        "key": plan.scenario["key"], "label": label, "age": plan.scenario["age"],
+        "first_year": first, "last_year": last, "start_year": span[0], "end_year": span[1],
+        "without_success_rate": without,
+    }  # fmt: skip
+
+
 def simulate(
     table: History,
     plan: Plan,
@@ -114,6 +144,7 @@ def simulate(
     years = list(range(this_year, plan.end_year() + 1))
     n = len(years)
     d = draws(table, plan, paths, n, seed)
+    span = apply_stretch(table, plan, d, years)
     ret = mix.stocks * d["stocks"] + mix.bonds * d["bonds"] + mix.bills * d["bills"]
     retire = max(min(p.retire_year for p in plan.people), this_year)
     savings = plan.savings_cents / 100.0
@@ -163,7 +194,12 @@ def simulate(
             "nominal": median_from(wanted_nominal, retire - this_year),
             "today": median_from(wanted_today, retire - this_year),
         },
-    )
+        None if span is None else scenario_info(
+            table, plan, span,
+            simulate(table, replace(plan, scenario=None), start, mix, paths, seed,
+                     this_year=this_year).success_rate,
+        ),
+    )  # fmt: skip
 
 
 def median_from(a: np.ndarray, first: int) -> np.ndarray:
@@ -197,7 +233,7 @@ def averages(table: History) -> dict[str, dict[str, float]]:
 
 def report(result: Result) -> dict:
     """The API's answer: balances in integer cents."""
-    return {
+    out = {
         "success_rate": result.success_rate,
         "paths": result.paths,
         "years": result.years,
@@ -206,3 +242,6 @@ def report(result: Result) -> dict:
         "today": {k: to_cents(v) for k, v in result.today.items()},
         "withdrawn": {k: to_cents_or_none(v) for k, v in result.withdrawn.items()},
     }
+    if result.scenario is not None:  # without a stretch the answer is as it always was
+        out["scenario"] = result.scenario
+    return out
