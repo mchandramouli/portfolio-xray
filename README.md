@@ -45,7 +45,7 @@ Screenshots are from the made-up sample statements the app is tested on, not a r
 
 ![Import status](docs/screenshots/import-status.png)
 
-**Will it last?** A retirement plan in plain sentences, run through 10,000 simulated futures drawn from whole historical years, starting from your real balances or a saved selection of accounts.
+**Will it last?** A retirement plan in plain sentences, run through 10,000 simulated futures drawn from whole historical years, starting from your real balances or a saved selection of accounts. Save plans under a name to compare them, and place a real stretch of history, such as the 1970s inflation, at an age you choose to see what it does.
 
 ![Retirement projection](docs/screenshots/projection.png)
 

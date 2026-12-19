@@ -968,10 +968,12 @@ def projection_headline(result: dict, body: dict) -> str:
         text = f"{head} {result['years'][-1]}, when you are {a} and your spouse is {b}"
     s = result.get("scenario")
     if s:
-        text += (
-            f" with {stretch_phrase(s['key'])} starting at age {s['age']}."
-            f" Without it: {success_text(s['without_success_rate'])}."
-        )
+        stretch = f"with {stretch_phrase(s['key'])} starting at age {s['age']}"
+        without = success_text(s["without_success_rate"])
+        if len(people) == 1:
+            text += f" {stretch}. Without it: {without}."
+        else:  # after the two ages the stretch gets its own sentence, or it reads as the spouse's
+            text += f". That is {stretch}; without it: {without}."
     return text
 
 

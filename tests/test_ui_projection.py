@@ -531,6 +531,26 @@ def test_the_choice_text_in_the_modal():
     assert text == "Starting balance **$1,000.00** · 1 of 11 open accounts"
 
 
+def test_with_a_spouse_the_stress_test_is_its_own_sentence():
+    """After "your spouse is 95" the stretch must not read as the spouse's."""
+    two = {"people": [{"plan_to_age": 95}, {"plan_to_age": 95}]}
+    r = {"success_rate": 0.75, "paths": 10_000, "years": [2026, 2066], "ages": [[58, 98], [55, 95]],
+         "scenario": {"key": "seventies", "age": 63, "without_success_rate": 0.96}}  # fmt: skip
+    assert fr.projection_headline(r, two) == (
+        "75% of 10,000 simulated futures last to 2066, when you are 98 and your spouse is 95. "
+        "That is with the 1970s inflation starting at age 63; without it: 96%."
+    )
+    plain = {k: v for k, v in r.items() if k != "scenario"}
+    assert fr.projection_headline(plain, two) == (
+        "75% of 10,000 simulated futures last to 2066, when you are 98 and your spouse is 95"
+    )
+    one = {"people": [{"plan_to_age": 95}]}
+    assert fr.projection_headline({**r, "ages": [[58, 98]]}, one) == (
+        "75% of 10,000 simulated futures last to age 95 with the 1970s inflation starting at "
+        "age 63. Without it: 96%."
+    )
+
+
 def test_the_headline_without_it_uses_the_same_wording_rule():
     sc = {"key": "depression", "age": 60}
     for without, text in ((0.9999, "more than 99%"), (0.0004, "less than 1%"), (0.87, "87%")):
