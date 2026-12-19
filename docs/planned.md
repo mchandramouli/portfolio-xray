@@ -2,26 +2,37 @@
 
 Not built. Nothing here is built from until it is broken into tasks in a new `docs/tasks.md`. When a feature is built, its design moves into [design.md](design.md) and leaves this file.
 
-Order agreed with the user (2026-12-07): the retirement projection, then MCP sources, then the agent. The rest is unscheduled.
+Order agreed with the user: Phase 5 below (2026-12-19), then MCP sources, then the agent (2026-12-07). The rest is unscheduled. The retirement projection (Monte Carlo) is built; it is in [design.md](design.md).
 
-## 1. Retirement projection (Monte Carlo)
-A view that answers: with this portfolio and these withdrawals, how likely is the money to last?
+## 1. Phase 5: income projection, and additions to retirement plans
+Stated by the user on 2026-12-09 and 2026-12-19. Nothing below is designed in detail; each open point is decided with the user, one at a time, before a task is written.
 
-Being built as Phase 4 (tasks 4.1 to 4.4 in [tasks.md](tasks.md)). Decided by the user on 2026-12-05 and 2026-12-15.
+### 1a. Income projection
+A view that answers: what income does this portfolio pay in a year, from dividends and interest, on current data?
 
-**Built (tasks 4.2, 4.3):** the method, the shipped data, the mix and the engine calls are in [design.md](design.md) ("Retirement projection"). Before beta: a written yes from Damodaran (see known-limits).
+- Dividends from stocks, ETFs and funds; interest from bonds and cash.
+- Close, not exact. The user accepts that.
+- The person gives the least possible: the app finds the rates itself.
+- **Spike first:** where the rates come from. Not checked: the data provider (a dividend rate and yield per stock, a yield per fund) and the SEC fund filings already read (each bond's coupon and maturity). Run it on the sample holdings, outside the repo.
+- Open: its place in the menu and its name ("Income Projection"); whether it follows the Portfolio filter; whether it feeds the retirement plan.
 
-**Built (task 4.3):** the inputs, the sliders, the result and the left-out list are in [design.md](design.md) ("Retirement projection", "Web app") and [user-guide.md](user-guide.md).
+### 1b. Rename "Projection" to "Retirement Plans"
+The menu link, so "Income Projection" can sit beside it. The first small task of the phase.
 
-**Money:** paths are floats, a written exception to the cents rule for the simulation only. The API still answers in integer cents.
+### 1c. 25th and 75th percentiles
+Beside the 10th, the median and the 90th, for a person who does not want to plan on the worst case or on the median.
 
-**Scenarios (task 4.4, the user's idea of 2026-12-15):** a dropdown of historical stretches (Great Depression, the 1970s, the dot-com bust, 2008) applied as a block of actual years at an age the user picks, with the success rate shown with and without it.
+- The engine answers five percentiles by year.
+- The chart gets an inner band, 25th to 75th.
+- Open: the table. Five balance columns do not fit at 1024 wide (three already overflow by 2 px with a spouse).
 
-Likely follow-ups, named by the user on 2026-12-15, not tasks yet:
-- **Named plans.** The default is history. A person changes a retirement or Social Security age, a slider, or adds a scenario such as the Great Depression at 60, and saves it under a name; the last run stays the working copy. The scenario of task 4.4 is stored inside the plan so a named plan carries it.
-- **Run on a named filter,** to leave out money that is not for retirement: a 529, an HSA, a brokerage account set aside for a child's college.
+### 1d. Compare plans
+A link that opens a view where a person picks a few saved plans and sees them side by side: one plan per row.
 
-Possible later: a second mode that replays actual market years in order, starting from each historical year; drawing blocks of years instead of single years; a tax model; an "other income" row.
+- Columns asked for: until when the 10th percentile, the median and the 90th last; their balances; the return assumptions.
+- Results are not stored, so each picked plan is run.
+- "Lasts until" is not an engine answer today. It can be the first year that percentile's balance reaches zero.
+- Open: where the link sits; which balance (at retirement, at the end); how many plans at once; whether the success rate and the stress test are columns.
 
 ## 2. MCP sources
 Pull holdings from a brokerage's MCP server instead of a file.
@@ -92,3 +103,14 @@ Guardrails:
 | A separate lookup-cache database | A possible later change, with the bundle |
 | A token for the engine API | Decide before beta |
 | More brokerages | Not a phase: a plugin file, a scrubbed sample and the contract tests, at any time |
+| Retirement plans: more modes | Replaying actual market years in order from each historical year; drawing blocks of years; a tax model; an "other income" row; a rename of a saved plan |
+
+## Ideas, not decided
+Given by the user (2026-12-09, 2026-12-12). To be discussed and placed in a phase; not designed.
+
+| Idea | Note |
+|---|---|
+| Spend classification | From card and bank statements: what is spent on what, feeding the withdrawal of a retirement plan. No double counting: a payment from the bank to a card is not spend; every card charge is. From the bank only direct payments, checks and cash count |
+| Net worth tracker | Monthly, assets and liabilities, investment real estate included. What is needed is unknown |
+| A connector to accounts (Plaid or like it) | Pulls data without a file. It conflicts with the promise that statements and numbers never leave the computer; the user is undecided |
+| Principal brokerage | Waits for a sample file from the alpha tester |

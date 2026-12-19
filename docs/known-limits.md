@@ -18,10 +18,18 @@ What is known to be wrong, missing or unverified in the app as it is. Planned fe
 - **Drilling by clicking the chart** is not offered; the chart is a picture.
 
 ## What the page gets wrong
-- **A plan saved before 4.3d** holds assumption values that meant simple averages. They are now read as compounded returns; moving them in the assumptions window and running again replaces them.
+- **A plan file written before 2026-12-17** holds assumption values that meant simple averages. They are now read as compounded returns; moving them in the assumptions window and running again replaces them.
 - **The assumptions boxes' plus and minus** step a tenth, but Streamlit rounds the stepped value to one decimal: from 4.53 plus gives 4.60 and minus gives 4.40.
 - **A scroll made about half a second after OK on Classify lands in the wrong place.** After OK in the Classify modal the whole view is redrawn and is for a moment shorter than the window's scroll position; a wheel scroll that lands in that moment is clamped. Measured 2026-12-09 at 1280x500: a 150 px scroll up 0.6 s after OK ended at 232 where 426 was expected, 2 of 2; at 0.1, 0.3, 1.0 and 1.5 s after OK it was right. Nothing is lost or saved wrongly. Not measured at other window heights. Two fixes (3.41, 3.42 part h) did not close it.
-- **Chart markers one year apart sit close, and their labels touch at 1024 wide** (4.3c). Each label is upright beside its own line, and two lines one year apart are closer together than a label is wide. Not measured at other sizes.
+- **Chart markers one year apart sit close, and their labels touch at 1024 wide.** Each label is upright beside its own line, and two lines one year apart are closer together than a label is wide. Not measured at other sizes.
+
+## Retirement plans and saved filters
+- **Stress tests:** the stretches are whole calendar years of the shipped table; one stretch per plan; its age is the first person's; years past the plan's end are cut off. A stretch is real history: one case among those the table holds, not a worst case.
+- **Saved plans:** a saved plan edited by hand into an invalid one is left out of the list and the page says so; it stays in the file as it was. No rename. A purge keeps saved plans.
+- **A saved filter made on an account that is already closed** is accepted, is not listed, and stays in the file until the next time filters are cleaned (an account closed, a type changed, a held statement discarded, the engine started).
+- **An import does not clean saved filters.**
+- **After a purge** saved filters stay in the file, unlisted, and are listed again when the same accounts are imported again.
+- **A saved filter whose boxes together leave no account** (each box still has a value, but no account matches all of them) is refused as a plan's starting balance with "There are no stocks, bonds or cash in your open accounts to project from.", which does not name the filter as the cause.
 
 ## Samples and brokers
 - Fidelity: only the 401(k) layout has been seen. A brokerage-account export (tickers, `SPAXX**`, several accounts) has not. **To do:** the user will bring one; it is scrubbed outside the repo first, and only the scrubbed file is committed and tested. The report is the same one as for a 401(k), with the account number and name in its first two columns.
@@ -34,8 +42,6 @@ What is known to be wrong, missing or unverified in the app as it is. Planned fe
 ## Before beta
 - **The engine API has no login.** On a Python install any local program can call it, as it can already open the page. Decide whether a token is needed.
 - **The data provider's terms:** check that its per-stock data may be redistributed in the bundle.
-- **Stress tests (4.8):** the stretches are whole calendar years of the shipped table; one stretch per plan; its age is the first person's; years past the plan's end are cut off. A stretch is real history: one case among those the table holds, not a worst case.
-- **Saved plans (4.7):** a saved plan edited by hand into an invalid one is left out of the list and the page says so; it stays in the file as it was. No rename. A purge keeps saved plans.
 - **Projection history:** a written yes from the source's author (Aswath Damodaran) to ship his table, `projection/history.csv`. His pages state no terms.
 - **Database upgrades** start at beta. Until then a schema change means deleting the database and importing again.
 
@@ -47,7 +53,7 @@ What is known to be wrong, missing or unverified in the app as it is. Planned fe
 - Power loss, or the Docker VM dying, during a run.
 - Streamlit versions between the floor (1.56) and the locked 1.67.0.
 - A person other than the author following the user guide from nothing with real statements.
-- **The dark theme** for the Classify modal and the Account settings rows (3.41, 3.42), and for the Projection view (4.3): never looked at.
+- **The dark theme** for the Classify modal and the Account settings rows (3.41, 3.42): never looked at.
 - **One browser test is unsteady:** `test_picking_a_type_saves_once_shows_saved_and_survives_a_reload` failed once in a full-suite run at its first check and passed 7 of 7 on its own. Cause not found; it reads the row once without waiting.
 
 ## Git
